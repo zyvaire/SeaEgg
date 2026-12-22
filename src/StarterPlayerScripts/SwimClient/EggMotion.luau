@@ -24,8 +24,12 @@ function EggMotion.ease(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- Seconds from the hands to the sand. Heavier eggs are put down more slowly.
-function EggMotion.duration(distance: number, height: number): number
+-- Seconds from the hands to the sand and at rest there. Heavier eggs are put down more slowly. Never over 0.42, so
+-- that the hatch keeps its place in the server's 0.9 s.
+function EggMotion.duration(distance: number, height: number, near: boolean): number
+	if near then
+		return math.min(0.42, 0.37 + (height - 2.1) * 0.03)
+	end
 	return math.clamp(0.28 + distance * 0.009 + (height - 2.1) * 0.03, 0.22, 0.42)
 end
 

@@ -13,6 +13,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/SwimClient/EggHandling.luau` | `...SwimClient.EggHandling` | ModuleScript |
 | `src/StarterPlayerScripts/SwimClient/EggMotion.luau` | `...SwimClient.EggMotion` | ModuleScript |
 | `src/StarterPlayerScripts/SwimClient/ArmSolve.luau` | `...SwimClient.ArmSolve` | ModuleScript |
+| `src/StarterPlayerScripts/SwimClient/EggWater.luau` | `...SwimClient.EggWater` (sand and bubbles, cosmetic only) | ModuleScript |
 | `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/ReefDetail.luau` | `StarterPlayer.StarterPlayerScripts.ReefDetail` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/BaseMarker.luau` | `StarterPlayer.StarterPlayerScripts.BaseMarker` (cosmetic only) | LocalScript |

@@ -13,6 +13,8 @@ type Diver = {
 	humanoid: Humanoid?,
 	joints: { [string]: any }, -- AnimationConstraint or Motor6D; both expose Transform
 	pitch: number,
+	tip: number, -- degrees per second the pitch is changing by
+	bank: number, -- radians rolled into a turn, only with something in hand
 	effort: number,
 	phase: number,
 	hold: number, -- 0 to 1, how far the arms have closed round it
@@ -52,6 +54,8 @@ local function track(character: Model)
 		humanoid = nil,
 		joints = {},
 		pitch = Config.HoverPitch,
+		tip = 0,
+		bank = 0,
 		effort = 0,
 		phase = 0,
 		hold = 0,
@@ -88,10 +92,24 @@ local function pose(diver: Diver, dt: number)
 		0,
 		Config.MaxPitch
 	)
+	local character = root.Parent :: Model
+	local burden = Handling.burden(character) -- a big egg makes the body slower to tip and the kicks longer
+	local rush = math.clamp(velocity.Magnitude / Config.Speed - 1, 0, 1) * diver.hold -- dashing with something in hand
+	targetPitch += (Config.MaxPitch - targetPitch) * rush * 0.6
 	local blend = 1 - math.exp(-8 * dt)
-	diver.pitch += (targetPitch - diver.pitch) * blend
+	local rate = 14 - 5 * burden
+	local left = math.min(dt, 0.1)
+	while left > 0 do -- eases in as well as out, so hover, swim, dive and dash run into each other
+		local step = math.min(left, 1 / 90)
+		left -= step
+		diver.tip += ((targetPitch - diver.pitch) * rate * rate - diver.tip * 2 * rate) * step
+		diver.pitch += diver.tip * step
+	end
+	diver.pitch = math.clamp(diver.pitch, 0, Config.MaxPitch)
+	local turn = math.clamp(root.AssemblyAngularVelocity.Y * 0.05, -0.22, 0.22) * forward * diver.hold
+	diver.bank += (turn - diver.bank) * (1 - math.exp(-(7 - 3 * burden) * dt))
 	diver.effort += (math.clamp(math.max(forward, math.abs(climb)), 0, 1) - diver.effort) * blend
-	diver.phase += dt * (2.5 + 9 * diver.effort)
+	diver.phase += dt * (2.5 + 9 * diver.effort) * (1 - 0.22 * burden + 0.35 * rush)
 
 	local pitch = math.rad(diver.pitch)
 	local effort = diver.effort
@@ -103,18 +121,17 @@ local function pose(diver: Diver, dt: number)
 		local anchor = if hip:IsA("AnimationConstraint")
 			then (if hip.Attachment0 then hip.Attachment0.Position else Vector3.zero)
 			else hip.C0.Position
-		local rotation = CFrame.Angles(-pitch, 0, 0)
+		local rotation = CFrame.Angles(0, 0, diver.bank) * CFrame.Angles(-pitch, 0, 0)
 		hip.Transform = CFrame.new(rotation * anchor - anchor) * rotation
 	end
 
 	-- Carrying: both arms reach out ahead to the egg and the legs do the work.
-	local character = root.Parent :: Model
 	local held = character:FindFirstChild("CarriedEgg") or character:FindFirstChild("HeldItem")
 	local carrying = held ~= nil and not Handling.released(held)
 	diver.hold += ((if carrying then 1 else 0) - diver.hold) * (1 - math.exp(-10 * dt))
 	local hold = diver.hold
 
-	local kick = 0.12 + 0.3 * effort
+	local kick = (0.12 + 0.3 * effort) * (1 + 0.3 * burden)
 	for side, sign in { Left = 1, Right = -1 } do
 		local swing = wave * sign
 		set(diver, side .. "Hip", CFrame.Angles(swing * kick, 0, 0))

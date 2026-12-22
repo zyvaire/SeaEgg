@@ -235,7 +235,8 @@ function Placement.update()
 	local home = if item and root then ownPlot() else nil
 	local origin = if home then (home:FindFirstChild("Origin") :: BasePart).CFrame else nil
 	local active = false
-	if item and root and home and origin and ground and not busy and not Hotbar.isBagOpen() and not player:GetAttribute("CarriedEgg") then
+	local filming = HatchView.filming() -- the cinematic camera points elsewhere, so a click then must only skip it
+	if item and root and home and origin and ground and not busy and not filming and not Hotbar.isBagOpen() and not player:GetAttribute("CarriedEgg") then
 		local x, z = PlacementRules.toLocal(origin, root.Position)
 		active = math.abs(x) <= 58 and z >= -4 and z <= 148
 		if active then
@@ -275,7 +276,7 @@ function Placement.update()
 		if ghost then
 			clearGhost()
 		end
-		Hotbar.setHint(if item and not busy then (if item.kind == "Egg" then "Take it to your reef to hatch it" else "Take it to your reef to let it swim") else "")
+		Hotbar.setHint(if item and not busy and not filming then (if item.kind == "Egg" then "Take it to your reef to hatch it" else "Take it to your reef to let it swim") else "")
 	end
 	context.Enabled = active
 	buttons.Enabled = active and UserInputService.PreferredInput == Enum.PreferredInput.Touch

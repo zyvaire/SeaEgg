@@ -50,6 +50,11 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/Placement.luau` | `...Collection.Placement` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchSpectacle.luau` | `...Collection.HatchSpectacle` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchView.luau` | `...Collection.HatchView` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchSupernova.luau` | `...Collection.HatchSupernova` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchMoves.luau` | `...Collection.HatchMoves` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchLines.luau` | `...Collection.HatchLines` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchDirector.luau` | `...Collection.HatchDirector` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchCollapse.luau` | `...Collection.HatchCollapse` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/MutationFx.luau` | `...Collection.MutationFx` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Labels.luau` | `...Collection.Labels` | ModuleScript |

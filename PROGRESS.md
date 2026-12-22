@@ -1,8 +1,83 @@
 # Sea Egg | Handoff
 
-Current task: 07B — Hatching effects, on top of 07. Built and tested in Studio. Awaiting owner review.
+Current task: 07D — Complete egg hatching system, on top of 07B. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 07D | Complete hatching system · 2026-12-22
+
+Branch `task/07-hatch-complete`, on top of 07B, with `task/07-hatch-handoff` merged in. Brief: `Tasks/07D-START-HERE.md`. Not published, not merged.
+
+### What a hatch looks like now
+
+- **Seven egg hatches (your own eggs):** Sunstripe sunburst, Anemone tentacles, Coral branches, Shell fan, Sting lightning, Crown, Prism crystals. Each has its own build-up and hit time, 0.5 to 2 s, and the creature stays readable for about 1.5 s after.
+- **Mutation layers on top:** Silver crescents, Golden rain, Diamond facets, Rainbow ribbons.
+- **Abyssal: the 5.4 s Supernova.** Cracks, blade of light, growing black hole with disk and lightning, collapse, one empty beat, column, five shockwaves, portrait with a broken halo, then the camera returns.
+- **Other players see Collapse**, a 2.45 s black hole, from their own camera. It is also the fallback.
+- **Reduced, Off and reduced-motion** keep the short reveal from 07B and never take the camera.
+- The server, hatch time (0.9 s), odds, rewards and swimming are unchanged.
+
+### Differences from the supplied files
+
+- Lines are solid colour on sand, because added light turns white there. A dark blue disc behind the creature gives contrast. The Supernova uses added light on its own dark stage.
+- The dark stage fades nearby parts and labels on the owner's screen only, and puts them back afterwards.
+- The Supernova camera starts only if the diver is at rest. Any key, click, movement or respawn gives it back in about 0.25 s.
+
+### Bugs found and fixed while testing
+
+- A second Abyssal egg hatched during the first lost its camera.
+- A click to skip the Supernova also put the new creature down, far from where the player meant. Placing now waits until the camera is back.
+- Rainbow ribbons and Sting's lightning crossed the creature's face.
+- The "YOUR REEF" label showed over the Supernova.
+
+Paths, all in `src/StarterPlayerScripts/Collection/`: new `HatchLines`, `HatchMoves`, `HatchDirector`, `HatchSupernova`, `HatchCollapse`; changed `HatchView`, `HatchSpectacle` (cleanup after 7 s), `Placement`. No asset was uploaded.
+
+### Live gameplay tests (real server hatch of a Sunstripe egg)
+
+| Test | Observed | Result |
+|---|---|---|
+| Hatch and place with real key and click, Normal | One creature in the hotbar, then placed | Pass |
+| Abyssal with a real key and click (mutation forced by a Studio-only switch) | Full Supernova, camera back, one creature | Pass |
+| Five hatches in a row | Five creatures, no shows left | Pass |
+| Abyssal then Abyssal; Abyssal, Golden, Abyssal | One show at a time, camera restored, one creature each | Pass after fix |
+| Creature placed during the show: Golden, Rainbow, Abyssal early and late, Titanic Rainbow, Titanic Abyssal | Show gone within 0.1 s, camera normal | Pass |
+| Swim key during the Supernova | Camera back 0.23 s later, diver moved | Pass |
+| Click during the Supernova | Camera back 0.24 s later, nothing placed | Pass after fix |
+| Reset during the Supernova | Creature kept, camera and hidden parts restored | Pass |
+| `Reduced` and `Off`, Rainbow and Abyssal | No new show, camera never taken | Pass |
+| Two clients, one Golden and two Abyssal | Owner 3 creatures, watcher 0. Watcher's camera did not move | Pass |
+
+### Temporary previews (client only, stand-ins for the six unfinished eggs and creatures)
+
+All 42 combinations ran on the final code in phone emulation, with no errors in the output. On desktop the 35 non-Abyssal ones and all seven Abyssal ones also ran, before the last small fixes; 11 non-Abyssal ones were recorded again after them. Frames of each egg were looked at. Titanic Abyssal was previewed too. The preview scripts have been removed and no production config was changed.
+
+### Cost, measured in Studio
+
+| Case | Peak beams | Frame time, mean / 95% / worst |
+|---|---|---|
+| Desktop, stage one | 211 (Rainbow Coral) | 16.7 / 18.2 / 20.0 ms |
+| Desktop, Supernova | 302 | 16.7 / 17.9 / 21.2 ms (worst: Titanic) |
+| Desktop, watching Collapse | not counted | 16.7 / 17.8 / 19.2 ms |
+| Phone emulation 705 × 338, stage one, 35 in view | 129 | 16.7 / 17.8 / 19.8 ms |
+| Phone emulation, Supernova | 146 | 16.7 / 17.8 / 19.1 ms |
+
+- Beam peaks are **above** the brief's offline figures (208 desktop, 115 touch). Coral and the Supernova are the heavy ones.
+- Frame rate is capped at 60 and phone emulation uses this PC's hardware, so this does not show how a real phone performs.
+- In the two-client test the watcher's window ran at about 15 frames a second for part of the time. That looks like Studio slowing a window in the background, but it was not proven. The same view alone in the main window held 60.
+
+### Captures, `Captures/07-hatch-system`
+
+- Live: `live-hatch.mp4`, `live-abyssal.mp4` (owner view), `two-players.mp4` (watcher view, partly behind their own diver).
+- Previews: `mutations.mp4` (Sunstripe × 5, then Anemone, Coral, Shell), `eggs-watcher.mp4` (Sting, Crown, Prism, then Collapse as a watcher sees it), `phone.mp4`.
+- Frame sheets: `live-abyssal`, `mutations`, `eggs-watcher`, `phone-eggs`, `abyssal-other-eggs`. `grid-normal-silver` and `grid-golden-diamond` were taken before the lightning fix.
+
+### Still needed
+
+- `AbyssalSupernova.wav` and `AbyssalCollapse.wav` are in the repository but not uploaded; that needs the owner's approval. Existing sounds play instead. Once uploaded, a Sound with that name inside `Collection` is picked up.
+- Real egg and creature models for the other six species.
+- By hand: a real phone, how the sound feels, a gamepad, touch to skip, more than two players.
+
+**Next task:** owner review of 07D.
 
 ## 07B | Hatching effects · 2026-12-22
 

@@ -198,7 +198,7 @@ function HatchSpectacle.new(parent: Instance, hatch: Hatch, middle: Vector3, sca
 	root.Size = Vector3.one * 0.1
 	root.CFrame = CFrame.new(middle)
 	root.Parent = parent
-	Debris:AddItem(root, 4)
+	Debris:AddItem(root, 7)
 	active[root] = { own = mine, tier = tier }
 
 	local unit = math.max(scale, 0.8) ^ 0.95 -- a touch under proportion, so a Titanic show still fits the screen

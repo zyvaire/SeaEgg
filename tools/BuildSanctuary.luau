@@ -19,10 +19,11 @@ local FIRST_ROW = 34 -- near edge of row 1
 local LAST_EDGE = FIRST_ROW + PLOT_W * 4 + ROW_GAP * 3 -- 500
 local SAFE_LINE = LAST_EDGE + 8
 local ARCH = LAST_EDGE + 24
-local STUB_END = ARCH + 90
+local REEF_END = ARCH + 316 -- end of the swimmable Coral Reef, which BuildCoralReef fills
+local REEF_HALF = 150
 local HOME_END = -24
 local HALF = LANE / 2 + PLOT_D + 6 -- swimmable half width
-local MID_Z = (HOME_END + STUB_END) / 2
+local MID_Z = (HOME_END + REEF_END) / 2
 local CEILING = 100
 
 local C = {
@@ -164,9 +165,9 @@ return function()
 	---------------------------------------------------------------- floor, bounds and water
 	local ground = group(root, "Ground")
 	local solid = { CanCollide = true, CanQuery = true }
-	local length = STUB_END + 20 - (HOME_END - 20)
+	local length = REEF_END + 130 - (HOME_END - 20) -- runs on under the Kelp Forest hint
 	part(ground, "SandFloor", Vector3.new(HALF * 2 + 60, 4, length),
-		CFrame.new(0, FLOOR - 2, (STUB_END + HOME_END) / 2), C.sand,
+		CFrame.new(0, FLOOR - 2, HOME_END - 20 + length / 2), C.sand,
 		{ CanCollide = true, CanQuery = true, Material = Enum.Material.Sand, CastShadow = false })
 	part(ground, "OuterSeabed", Vector3.new(2000, 1, 2000), CFrame.new(0, FLOOR - 2, MID_Z), rgb(72, 140, 160),
 		{ Material = Enum.Material.Sand, CastShadow = false })
@@ -179,19 +180,19 @@ return function()
 	end
 	for _, side in { -1, 1 } do
 		barrier("SideWall", side * (HALF + 2), side * (HALF + 2), HOME_END, ARCH)
-		barrier("StubWall", side * 52, side * 52, ARCH, STUB_END)
+		barrier("ReefWall", side * (REEF_HALF + 2), side * (REEF_HALF + 2), ARCH, REEF_END)
 		barrier("ExitShoulder", math.min(side * 25, side * HALF), math.max(side * 25, side * HALF), ARCH, ARCH)
 	end
 	barrier("HomeWall", -HALF, HALF, HOME_END, HOME_END)
-	barrier("StubEnd", -52, 52, STUB_END, STUB_END)
-	part(bounds, "SwimCeiling", Vector3.new(HALF * 2 + 8, 4, length), CFrame.new(0, FLOOR + CEILING + 2, (STUB_END + HOME_END) / 2), C.teal, wall)
+	barrier("ReefEnd", -REEF_HALF, REEF_HALF, REEF_END, REEF_END)
+	part(bounds, "SwimCeiling", Vector3.new(HALF * 2 + 8, 4, length), CFrame.new(0, FLOOR + CEILING + 2, HOME_END - 20 + length / 2), C.teal, wall)
 
 	---------------------------------------------------------------- water
 	-- ReefAmbience draws moving light onto CausticSheet and Surface on each client.
 	local water = group(root, "Water", "Model")
 	water.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	part(water, "CausticSheet", Vector3.new(HALF * 2, 0.05, STUB_END - HOME_END),
-		CFrame.new(0, FLOOR + 0.1, (STUB_END + HOME_END) / 2), C.cream, { Transparency = 1, CastShadow = false })
+	part(water, "CausticSheet", Vector3.new(HALF * 2, 0.05, REEF_END - HOME_END),
+		CFrame.new(0, FLOOR + 0.1, MID_Z), C.cream, { Transparency = 1, CastShadow = false })
 	local SURFACE = FLOOR + CEILING + 24
 	part(water, "Surface", Vector3.new(2000, 1, 2000), CFrame.new(0, SURFACE, MID_Z), rgb(14, 104, 150),
 		{ Material = Enum.Material.Neon, CastShadow = false })
@@ -200,11 +201,11 @@ return function()
 	for _, turn in { 0, 90, 180, 270 } do
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 		local out = CFrame.Angles(0, rad(turn), 0) * CFrame.Angles(math.pi / 2, 0, 0) -- beams spread along local Y
-		a.CFrame, b.CFrame = out * CFrame.new(250, 0, 0), out * CFrame.new(1000, 0, 0)
+		a.CFrame, b.CFrame = out * CFrame.new(400, 0, 0), out * CFrame.new(1000, 0, 0)
 		a.Parent, b.Parent = far, far
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = a, b
-		beam.Width0, beam.Width1 = 500, 2000
+		beam.Width0, beam.Width1 = 800, 2000
 		beam.Segments = 6
 		beam.LightInfluence = 0
 		beam.Color = ColorSequence.new(rgb(112, 196, 224))
@@ -405,13 +406,13 @@ return function()
 	-- Two receding ridges. Colour, not detail, carries the distance.
 	local distance = group(root, "Distance")
 	for layer = 1, 2 do
-		for i = 1, 26 do
-			local a = i / 26 * math.pi * 2 + layer * 0.12
+		for i = 1, 32 do
+			local a = i / 32 * math.pi * 2 + layer * 0.12
 			local reach = if layer == 1 then 1 else 1.42
 			local tall = random:NextNumber(46, 92) * (0.8 + layer * 0.25)
 			local kind = ({ "Boulder2", "Boulder3", "Spire2", "Boulder1", "Boulder3" })[i % 5 + 1]
 			local wide = random:NextNumber(80, 130)
-			local p = stone(distance, kind, math.sin(a) * 350 * reach, MID_Z + math.cos(a) * 480 * reach, Vector3.new(wide, tall, wide), 1, i * 1.3)
+			local p = stone(distance, kind, math.sin(a) * 350 * reach, MID_Z + math.cos(a) * ((REEF_END - HOME_END) / 2 + 161) * reach, Vector3.new(wide, tall, wide), 1, i * 1.3)
 			p.Name = "FarRidge"
 			p.Color = C.far[layer]
 			p.CastShadow = false
@@ -441,7 +442,7 @@ return function()
 		end
 	end
 
-	---------------------------------------------------------------- exit arch and stub
+	---------------------------------------------------------------- exit arch
 	local exit = group(root, "ExitArch", "Model")
 	local RADIUS, SPRING = 27, 16 -- inner opening is about 48 wide
 	for _, side in { -1, 1 } do
@@ -528,18 +529,6 @@ return function()
 	end
 	part(safe, "Band", Vector3.new(LANE - 4, 0.08, 3), CFrame.new(0, FLOOR + 0.18, SAFE_LINE), C.teal,
 		{ Material = Enum.Material.Neon, Transparency = 0.72, CastShadow = false })
-
-	local stub = group(root, "ReefApproachStub", "Model")
-	for _, s in {
-		{ "Boulder2", 64, 34, 28, 26, 30, 1 }, { "Spire1", 74, 62, 30, 70, 30, 2 }, { "Boulder1", 60, 84, 24, 20, 26, 3 },
-		{ "Slab1", -68, 30, 36, 14, 34, 3 }, { "Boulder3", -74, 58, 34, 40, 34, 4 }, { "Spire2", -64, 86, 24, 58, 26, 1 },
-	} do
-		stone(stub, s[1], s[2], ARCH + s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.2, 0.04)
-	end
-	garden(stub, 48, ARCH + 48, 1, 3)
-	garden(stub, -48, ARCH + 40, 1, 2)
-	kelpBed(stub, 50, ARCH + 70, 4, 1.1)
-	kelpBed(stub, -50, ARCH + 68, 4, 1)
 
 	---------------------------------------------------------------- plots
 	-- Amber cap that sits on a post: a wooden tray, a glowing block and a small lid.
@@ -929,12 +918,16 @@ return function()
 		bubbles.Parent = vent
 	end
 
-	-- Smooth shells: simple gems beyond 130 studs on clams and 420 on the much larger arch.
+	-- Smooth shells: simple gems beyond 130 studs on clams, lighter balls beyond 110 on the much larger arch.
 	for _, d in root:GetDescendants() do
 		local mesh = d:IsA("SpecialMesh") and d.Parent
 		if mesh and (mesh.Parent == exit or mesh.Parent.Name == "ClamIncubator") then
-			-- Slightly smaller, because the gem's flat sides sit outside the round shape.
-			addFar(mesh, kit.OrbFar, if mesh.Parent == exit then 420 else 130).Size *= 0.94
+			if mesh.Parent == exit then
+				addFar(mesh, kit.OrbMid, 110)
+			else
+				-- Slightly smaller, because the gem's flat sides sit outside the round shape.
+				addFar(mesh, kit.OrbFar, 130).Size *= 0.94
+			end
 		end
 	end
 	-- Every client needs the arch at once, because it is the landmark from spawn.

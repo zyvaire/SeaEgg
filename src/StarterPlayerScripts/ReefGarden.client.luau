@@ -4,6 +4,12 @@ local Tags=game:GetService("CollectionService")
 local Run=game:GetService("RunService")
 local Gui=game:GetService("GuiService")
 local touch=game:GetService("UserInputService").TouchEnabled
+local settings=UserSettings():GetService("UserGameSettings")
+-- Phones and low graphics get fewer fish, one shaft and slower updates.
+local function lite()
+	local level=settings.SavedQualityLevel.Value
+	return touch or (level>0 and level<=3)
+end
 local shared=game.ReplicatedStorage:WaitForChild("SeaEgg")
 if not shared:GetAttribute("CoralReef09Ready") then return end
 local kit=shared:WaitForChild("Reef09Garden")
@@ -39,14 +45,14 @@ local function make(site,origin)
 		plant.Parent=folder
 		table.insert(state.plants,{plant,cf,height,i,if kelp then 0.085 else 0.019})
 	end
-	for i=1,(if touch then 6 else 10) do
+	for i=1,(if lite() then 6 else 10) do
 		local fish=kit.SunDart:Clone()
 		fish:ScaleTo(fish:GetScale()*(0.8+0.18*math.sin(i*42)))
 		fish.PrimaryPart.CastShadow=false
 		fish.Parent=folder
 		table.insert(state.school,fish)
 	end
-	for i=1,(if touch then 1 else 2) do
+	for i=1,(if lite() then 1 else 2) do
 		local pin=Instance.new("Part")
 		pin.Anchored=true
 		pin.CanQuery,pin.CanTouch,pin.CanCollide=false,false,false
@@ -87,7 +93,7 @@ Run.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
-	if draw<1/(if touch then 20 else 30) then return end
+	if draw<1/(if lite() then 20 else 30) then return end
 	draw=0
 	local t=if Gui.ReducedMotionEnabled then 0 else workspace:GetServerTimeNow()% (math.pi*200)
 	for site,s in live do

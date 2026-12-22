@@ -94,7 +94,7 @@ local function floor(x,z)
 	return hit.Position
 end
 -- The first is on the opposite bank. Keep the entire centre and broken arch clear.
-for _,site in {{"EmberGarden",sign*67,660},{"MoonBasin",sign*79,787}} do
+for _,site in {{"EmberGarden",sign*66,672},{"MoonBasin",sign*79,787}} do
 	local name,x,z=table.unpack(site)
 	local middle=floor(x,z)
 	assert((middle-king).Magnitude>75,"Too close to King Puffer")

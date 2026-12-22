@@ -26,6 +26,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ServerScriptService/SeaEgg/GuardianBrain.luau` | `ServerScriptService.SeaEgg.GuardianBrain` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/GuardianNav.luau` | `ServerScriptService.SeaEgg.GuardianNav` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/KingPufferPose.luau` | `ReplicatedStorage.SeaEgg.KingPufferPose` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/ReefGuardianPose.luau` | `ReplicatedStorage.SeaEgg.ReefGuardianPose` | ModuleScript |
+| `src/StarterPlayerScripts/ReefGarden.client.luau` | `StarterPlayer.StarterPlayerScripts.ReefGarden` (cosmetic only) | LocalScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -78,6 +80,8 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PrepareAssets.luau` | `ServerStorage.SeaEggTools.PrepareAssets` | ModuleScript |
 | `tools/PrepareKingPuffer.luau` | `ServerStorage.SeaEggTools.PrepareKingPuffer` | ModuleScript |
 | `tools/PrepareCollection.luau` | `ServerStorage.SeaEggTools.PrepareCollection` | ModuleScript |
+| `tools/InstallReef09.luau` | Command bar, once, in Edit | not installed |
+| `tools/DressReef09.luau` | `ServerStorage.SeaEggTools.DressReef09` | ModuleScript |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
@@ -93,6 +97,34 @@ require(t.BuildSanctuary:Clone())()
 `tools/MakeMutationTextures.ps1` makes the three images in `Models/Mutations`. Uploaded as Overlay 94522541062837, Metal 97173759469439, Glow 116129884939919.
 
 Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the original look), `BuildTestLane.luau` and `RemoveTestLane.luau` (Task 01 lane, now removed from the place).
+
+## Coral Reef 09 assets
+
+Uploaded to the place owner's account from `Models/CoralReef`. Originals stay in `ServerStorage.Reef09Imports`. Install order: import, sync sources, `InstallReef09`, then `DressReef09`.
+
+| Model | Mesh | Texture |
+|---|---|---|
+| AnemoneEgg | 89627007913819 | 114054777970813 |
+| Clownfish | 105734766874112 | 114054777970813 |
+| CoralEgg | 98987676659784 | 133681810445881 |
+| Butterflyfish | 109096707005964 | 133681810445881 |
+| ShellEgg | 139163045666981 | 132232450547749 |
+| SeaTurtle | 84083718364896 | 132232450547749 |
+| StingEgg | 104785005448968 | 87825296984512 |
+| Stingray | 77958569816817 | 87825296984512 |
+| CrownEgg | 105355441545320 | 109790767899740 |
+| RoyalPuffer | 121718234864723 | 109790767899740 |
+| PrismEgg | 116815795522424 | 132883048127406 |
+| CrystalPuffer | 136672400523571 | 132883048127406 |
+| FanCoral | 74228548340669 | 79524734533940 |
+| RibbonKelp | 92314171340386 | 79524734533940 |
+| SunDart | 130181994701242 | 79524734533940 |
+| EmberShelf | 74487690033828 | 126773029694527 |
+| MoonShelf | 71100109832545 | 100755975942287 |
+| EmberLion, texture 112019093406079 | Body 116411249471956, WingL 87358210860262, WingR 107001041808791, Tail 137921652382707, Eyes 116162828202263, Lids 93338937296711, Bite 102651126413017 | |
+| MoonManta, texture 80469622219441 | Body 89339923121581, WingL 138111658268400, WingR 132884257996030, Tail 85848529043719, Eyes 110112719996902, Lids 93338937296711, Bite 102651126413017 | |
+
+`ReplicatedStorage.SeaEgg` attribute `CoralReef09Ready` turns the new nests and species on. `SeaEggCoralReef` attribute `Reef09Moved` keeps `DressReef09` from moving old coral twice.
 
 ## Studio hierarchy
 

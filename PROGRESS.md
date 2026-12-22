@@ -1,8 +1,86 @@
 # Sea Egg | Handoff
 
-Current task: 08B — Premium egg handling polish, on top of 08. Built and tested in Studio. Awaiting owner review.
+Current task: 09 — Coral Reef expansion. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 09 | Coral Reef expansion · 2026-12-22
+
+Branch `task/09-coral-reef-studio`, from `task/09-coral-reef`, on top of 08B. Brief: `Tasks/09-CORAL-REEF.md`. Place saved as version 78; version 69 is the 08B rollback point. Not published, not merged.
+
+### What is in the reef now
+
+- **Seven eggs, seven creatures:** all 19 supplied GLB models are imported and used. No placeholders. SunnyPuff, its egg and King Puffer are unchanged.
+- **Ember Garden**, guarded by Ember Lion, on the outbound left at (66, 672). **Moon Basin**, guarded by Moon Manta, further in at (79, 787). Three eggs each, so 11 wild eggs instead of 5.
+- **Nests:** each egg has a sand cup with a worn stone rim and short coral, the guardian has a swept bed, and rocks and coral form a pocket behind it. Built from the existing reef kits plus the supplied shelves, kelp and fan coral. The lane side is open.
+- **Life:** two schools of sun darts, swaying kelp and fans, light shafts, sleeping guardians that settle onto the sand and breathe.
+
+Paths: new `ReefGuardianPose`, `ReefGarden`, `tools/InstallReef09`, `tools/DressReef09`; changed `CreatureConfig`, `EggConfig`, `EggService`, `GuardianVisual`, `SwimClient/EggMotion`. No new remote.
+
+### Differences from the supplied files
+
+- **Ember Garden moved** from (67, 660) to (66, 672). At 660 it stood inside the large table coral.
+- **`tools/DressReef09` is new.** It also moved five existing pieces that stood inside a nest or hid its eggs: three coral clusters and two kelp groups. Nothing was deleted.
+- **`GuardianVisual`** waits for both rigs on a slow join, so a new guardian can never appear as King Puffer.
+- **`ReefGuardianPose`** lets a sleeping guardian rest on the sand. It hovered before.
+- **`ReefGarden`** also does less work at low graphics levels, not only on touch.
+- **`EggMotion`** measures each shell all the way round. The new shells are ribbed, and measuring one side only left palms up to 0.32 studs inside the Titanic Sting Egg and uneven on the Coral Egg. Now at most 0.06 for every egg. The hold itself is the same.
+
+### Passed (observed in Studio)
+
+| Check | Result |
+|---|---|
+| Spawn table | 7 entries. 40,000 rolls: 40.1, 25.0, 15.0, 10.1, 5.9, 2.9, 1.0 % |
+| Config tables | Egg and creature configs agree, all finished |
+| Hands on shell | All 7 eggs at Small, Normal, Titanic: within 0.06 studs |
+| Hatching | All 7 on normal timing. Full Abyssal for Sea Turtle and Crystal Puffer. `Reduced` setting for the 6 new species, Normal and Abyssal, camera never moved |
+| Mutations | All 42 looks side by side, eyes clear in each |
+| Both guardians | Sleep, wake, anger, chase, lunge, catch, return, sleep. Ember Lion's lunge was dodged, Moon Manta's hit |
+| Drawn guardian and real body | Within 1.6 studs while chasing. Up to 4.9 asleep, by design: it rests on the sand under the hidden body |
+| Eyes | Never open and closed together in 2,341 frames |
+| Sockets | Titanic eggs fit all 6. Each was stolen and returned |
+| Ways out | Two from each nest, swum to the safe line or the open lane |
+| Drop, death, early placement | Egg back in its nest, back in its nest, refused with the egg kept |
+| King Puffer | Steal, chase, safe line as before |
+| Two clients | Two nests robbed at once, each guardian kept its own thief. Four simultaneous grabs at one nest under a 3G-like delay: one winner each time |
+| Phone emulation, lowest graphics | Stolen by touch, two lunges dodged, egg secured. 60 fps |
+| Streaming | Swim home and back: rigs, nests and garden return, no duplicates |
+| Clean Play from the saved place | 11 eggs, 3 guardians, Output empty |
+
+**Performance**, ten fixed cameras, same path as 08B: 60 fps at every view (capped), worst frame 19.0 ms. Triangles 220k to 284k on average, busiest view 413k to 518k. Draw calls 506 to 519.
+
+### Limits and remaining issues
+
+- **Economy:** 11 wild eggs instead of 5, and rarer species in the pool, mean more income per trip. Income, chances and cooldowns were not touched.
+- In the two-nest test the second diver was caught because the swim key did not reach that window. Both chases did overlap.
+- During the two-client test Roblox logged that optimized copies of the new textures did not exist yet. The textures drew correctly.
+- The nest sign and warnings use King Puffer's distances for all three. The numbers are the same today.
+- Movement in the recordings was steered by a script with real key and touch input. Creatures for the base clip were placed by script.
+
+### Pending, needs a person
+
+- A real phone and a gamepad.
+- The device's own Reduce Motion switch with the new garden. Studio cannot turn it on from a script.
+- Owner's eye on guardian size and difficulty.
+
+### Captures, `Captures/09-coral-reef`
+
+| File | Shows |
+|---|---|
+| `overhead-full-biome-map.jpg`, `overhead-full-biome.mp4` | The whole reef from above. Water surface, haze, caustics and light shafts hidden for this view only |
+| `overhead-lane-ingame-water.jpg` | From just under the surface, haze thinned |
+| `reef-flythrough.mp4` | Gate, arch, all three nests, real in-game look |
+| `ember-escape.mp4`, `ember-caught.mp4`, `ember-lunge-dodged.mp4` | Ember Lion |
+| `moon-escape.mp4`, `moon-caught.mp4`, `moon-lunge-hit.mp4` | Moon Manta |
+| `seven-hatches-side.mp4` | Every species hatching, from the side |
+| `abyssal-turtle-and-crystal-puffer.mp4` | Two full Abyssal hatches |
+| `creatures-on-base.mp4` | The six new creatures living on a reef |
+| `phone-lowest-graphics-escape.mp4` | Touch controls, lowest graphics |
+| `two-players-race.mp4` | Two divers, one egg |
+
+Stills show the nests, the awake guardians, Titanic eggs and all species in all mutations. `frames-*.jpg` are key-moment sheets.
+
+**Next task:** owner review of 09.
 
 ## 08B | Premium egg handling polish · 2026-12-22
 
@@ -99,7 +177,6 @@ Two clients, watched from the second player:
 
 Twelve `frames-*.jpg` sheets show key moments. Forced sizes and mutations, fixed camera angles and starting positions used temporary test helpers, since removed.
 
-**Next task:** owner review of 08B.
 
 ## 08 | Realistic egg handling · 2026-12-22
 

@@ -18,11 +18,17 @@ function Pose.bind(model: Model)
 	local base: {[string]: CFrame} = {}
 	for key, part in pieces do base[key] = frame:ToObjectSpace(part.CFrame) end
 	local unit = pieces.Body.Size.X / (if manta then 2.86 else 3.82)
+	-- The server body rests 7.9 studs above the sand to suit King Puffer. Asleep, these two lie lower.
+	local rest = unit * (if manta then 1.42 else 0.72)
+	local sunk, drawn = rest, os.clock()
 	return function(at: CFrame,t: number,alert: number,open: boolean,lunge: number)
 		local a = math.clamp(alert,0,1)
 		local surge = math.sin(t*math.pi*4)
 		local wave = math.sin(t*math.pi)
-		local body = at*CFrame.new(0,0.26*wave,-lunge*1.6)*CFrame.Angles(0.036*wave,0,0.039*wave)
+		local now = os.clock()
+		sunk += (rest*(1-a)^2-sunk)*(1-math.exp(-5*(now-drawn)))
+		drawn = now
+		local body = at*CFrame.new(0,0.26*wave-sunk,-lunge*1.6)*CFrame.Angles(0.036*wave,0,0.039*wave)
 		for key, part in pieces do
 			local offset = base[key]
 			local hidden = (key=="Eyes" and a<=0.22) or (key=="Lids" and a>0.22) or (key=="Bite" and not open)
@@ -31,7 +37,7 @@ function Pose.bind(model: Model)
 			if key=="WingL" or key=="WingR" then
 				local side = math.sign(offset.X)
 				local hinge = Vector3.new(side*unit*0.92,0,0)
-				local flap = if manta then 0.21*wave+0.23*a*surge else 0.05*wave+0.22*a
+				local flap = if manta then (0.07+0.14*a)*wave+0.23*a*surge else 0.05*wave+0.22*a
 				local fold = if manta then 0 else (1-a)*0.53+0.1*surge
 				offset = CFrame.new(hinge)*CFrame.Angles(0,-side*fold,side*flap)*CFrame.new(-hinge)*offset
 			elseif key=="Tail" then

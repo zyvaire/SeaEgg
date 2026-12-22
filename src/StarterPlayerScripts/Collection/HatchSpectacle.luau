@@ -92,6 +92,109 @@ local function drawRing(list,center,u,v,r,phase,gap,width,alpha)
   arc(s,center,u,v,r,phase+(i-1)*tau/#list,tau/#list-gap,width,width,alpha)
  end
 end
+-- Abyssal timeline is relative to the release. Fold the shell into a moving accretion disc.
+-- Use the same pooled beams for infall and for the final ejecta.
+local function singularity(root,orb,halo,orbit,streams,rays,bolts,rings,glints,floor,r,lite)
+ local violet=rgb(131,42,255)
+ local magenta=rgb(255,67,195)
+ local disk={}
+ for i=1,(lite and 2 or 5) do
+  disk[i]=ring(root,({rgb(255,200,255),magenta,violet,rgb(114,83,255),rgb(238,87,255)})[i],4)
+ end
+ local rim=ring(root,white,4)
+ local cracks={}
+ for i=1,(lite and 4 or 8) do
+  local c={}
+  for k=1,4 do c[k]=strip(root,k==1 and white or (i%2==0 and magenta or violet)) end
+  cracks[i]=c
+ end
+ local function floorFx(t,amount)
+  for i,c in ipairs(cracks) do
+   local angle=i*tau/#cracks+.15*sin(i*94)
+   local d=X*cos(angle)+Z*sin(angle)
+   local v=Z*cos(angle)-X*sin(angle)
+   local p=floor
+   for j,seg in ipairs(c) do
+    local q=floor+(d*(j*.49+.14*sin(i*34+j*54))+v*(.26*sin(i*45+j*93)))*r
+    local a=amount*(.81+.19*sin(i*3+j*2+t*12))
+    line(seg,p,q,r*(5-j)*.009,r*(4-j)*.009,a)
+    p=q
+   end
+  end
+ end
+ return function(seconds,right,up,dir)
+  local t=seconds+2.45
+  local load=smooth(t/.55)
+  local grow=smooth((t-.36)/.44)
+  local collapse=smooth((t-1.96)/.42)
+  local s=(1-collapse)*grow
+  local hold=1-smooth((t-2.25)/.18)
+  local turn=t*4.6+collapse*3
+  local origin=floor+Y*r*(.58+.94*grow+.068*sin(t*5)*s)
+  local rad=r*(.03+.65*s+.06*sin(t*8)*s)
+  local tilt=.37+.14*sin(t*3.3)
+  local u=right*cos(tilt)+up*sin(tilt)
+  local v=(-right*sin(tilt)+up*cos(tilt))*.34+dir*.940425
+  local active=seconds<0
+  local pulse=1-smooth((seconds-.12)/.55)
+  floorFx(t,grow*pulse)
+  local power=hold*grow
+  for i,loop in ipairs(disk) do
+   local rr=rad*(1.27+.22*i+.045*sin(t*6+i))
+   drawRing(loop,origin,u,v,rr,turn*(.48+.2*i)+i,.05*i,r*(.098-.012*i),power*(1.04-.095*i))
+  end
+  drawRing(rim,origin,right,up,rad*1.015,0,0,r*.045,power)
+  if not active then return end
+  orb.Size=Vector3.one*math.max(.03,2*rad)
+  orb.Position=root.Position+origin
+  orb.Transparency=1-power
+  drawRing(halo,origin,right,up,rad*1.075,0,0,r*.115,power*.77)
+  drawRing(orbit,origin,u,v,rad*1.85,-turn*.47,.07,r*.025,power*.94)
+  for i,pair in ipairs(streams) do
+   local phase=turn*(.8+.06*i)+i*1.65
+   local n=cos(.17*i+.34*sin(2*t+i))
+   local rr=r*(.14+s*(1.45+.31*i))
+   local v2=v*n+u:Cross(v)*math.sqrt(math.max(0,1-n*n))
+   local mid=origin-Y*(r*.2*(i-1)*s)
+   arc(pair[1],mid,u,v2,rr,phase,3,.001,r*.106,power*.85)
+   arc(pair[2],mid,u,v2,rr*.975,phase+.18,2.82,.002,r*.023,power)
+  end
+  for i,ray in ipairs(rays) do
+   local progress=(t*(.84+.07*(i%7))+i*.618)%1
+   local phase=2.4*i+progress*2.55+t*.5
+   local reach=(1-progress)^1.55*(2.55+.7*sin(i*57))+.14+.52*grow
+   local angle=phase-.13
+   local q=origin+(right*cos(phase)+up*sin(phase)*.74+dir*.38*sin(i*39))*reach*r
+   local p=origin+(right*cos(angle)+up*sin(angle)*.74+dir*.38*sin(i*39))*(reach+.26)*r
+   line(ray,p,q,.002,r*.028,load*hold*sin(progress*math.pi))
+  end
+  for i,bolt in ipairs(bolts) do
+   local a=i*tau/#bolts+turn*.47
+   local p=floor+(X*cos(a)+Z*sin(a))*r*(1+.27*sin(a*3))
+   local start=p
+   for j,seg in ipairs(bolt) do
+    local f=j/#bolt
+    local angle=a+f*3.8
+    local q=start*(1-f)+origin*f+(X*cos(angle)+Z*sin(angle))*(r*.39*sin(f*math.pi))
+        +right*(r*.091*sin(j*63+i*17+t*16)*sin(f*math.pi))
+    line(seg,p,q,r*.019,r*.046,power*(.69+.27*cos(t*5+i)))
+    p=q
+   end
+  end
+  for i,list in ipairs(rings) do
+   local f=(t*.78+i/#rings)%1
+   drawRing(list,floor+Y*(i*.042),X,Z,r*(.3+2.65*(1-f)),turn,.045,r*.02,power*.56*sin(f*math.pi))
+  end
+  for i,pair in ipairs(glints) do
+   local a=turn*.52+2.4*i
+   local mid=origin+(u*cos(a)+v*sin(a))*r*(1.3+.28*(i%4))
+   local h=power*r*(.05+.055*sin(turn*2+i))
+   line(pair[1],mid-up*h,mid+up*h,r*.015,r*.015,power)
+   line(pair[2],mid-right*h,mid+right*h,r*.015,r*.015,power)
+  end
+ end
+end
+
 local active={}
 local FX={}
 function FX.new(parent,hatch,middle,scale)
@@ -118,7 +221,7 @@ function FX.new(parent,hatch,middle,scale)
  local rainbow=hatch.mutation=="Rainbow"
  local root=solid("SeaEggHatchVFX",parent)
  root.CFrame=CFrame.new(middle)
- Debris:AddItem(root,3.5)
+ Debris:AddItem(root,6)
  active[root]=mine
  local floor=hatch.at.Position-middle+Y*.13
  local unit=math.clamp(scale,.78,2.3)
@@ -157,6 +260,10 @@ function FX.new(parent,hatch,middle,scale)
    glints[i]={strip(root,white),strip(root,i%2==0 and accent or primary)}
   end
  end
+ local vortex=nil
+ if abyss and eclipse then
+  vortex=singularity(root,eclipse,halo,orbit,streamers,rays,bolts,rings,glints,floor,radius,lite)
+ end
  local function render(seconds,center)
   if not root.Parent then return end
   local camera=workspace.CurrentCamera
@@ -169,6 +276,10 @@ function FX.new(parent,hatch,middle,scale)
   if up.Magnitude<.02 then return end
   up=up.Unit
   right=dir:Cross(up).Unit
+  if vortex then
+   vortex(seconds,right,up,dir)
+   if seconds<0 then return end
+  end
   local r=radius
   local origin=center-middle
   local pre=seconds<0
@@ -183,7 +294,7 @@ function FX.new(parent,hatch,middle,scale)
    drawRing(halo,back,right,up,r,0,0,.036*unit,.38*a)
    return
   end
-  local size=pre and (1.7-1.05*charge) or (.65+.68*punch-.13*smooth((s-.22)/.36))
+  local size=vortex and (.08+1.27*punch-.13*smooth((s-.22)/.36)) or pre and (1.7-1.05*charge) or (.65+.68*punch-.13*smooth((s-.22)/.36))
   drawRing(halo,back,right,up,r*size,0,.008,unit*(.055+.12*a),a)
   if orbit then
    drawRing(orbit,back,right,up,r*(size+.16),seconds*1.8,.125,.09*unit,.93*a)
@@ -192,7 +303,7 @@ function FX.new(parent,hatch,middle,scale)
    local er=r*size*.94
    eclipse.Size=Vector3.one*(er*2)
    eclipse.Position=center+dir*(er+r*.76)
-   eclipse.Transparency=1-.93*a
+   eclipse.Transparency=1-.86*a*punch
   end
   for i,list in ipairs(rings) do
    local t=(s-(i-1)*.078)/(.64+.05*i)

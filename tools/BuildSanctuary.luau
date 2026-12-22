@@ -528,6 +528,16 @@ return function()
 		end
 	end
 
+	-- The imported fence has its own post caps, so only the light is added there.
+	local capped = assets ~= nil and assets:FindFirstChild("ReefFence") ~= nil
+	local function postLamp(parent, cframe, size, lit)
+		if not capped then
+			lantern(parent, cframe, size, lit)
+		elseif lit then
+			light(part(parent, "PostLight", Vector3.one * 0.2, cframe * CFrame.new(0, 0.6, 0), C.cream, { Transparency = 1, CastShadow = false }), rgb(255, 176, 90), 15, 0.8)
+		end
+	end
+
 	-- Imported asset at `cframe` (its floor centre), or nil when it has not been imported yet.
 	local function imported(parent, name, cframe)
 		local source = assets and assets:FindFirstChild(name)
@@ -618,12 +628,12 @@ return function()
 		for i = 0, PLOT_W / 8 - 1 do
 			local along = -PLOT_W / 2 + 4 + i * 8
 			fence(fences, at(along, 0, PLOT_D))
-			lantern(lamps, at(along - 4, 4, PLOT_D), 1, false)
+			postLamp(lamps, at(along - 4, 4, PLOT_D), 1, false)
 			if math.abs(along) > GATE / 2 then
 				fence(fences, at(along, 0, 0))
 			end
 			if i > 0 and math.abs(along - 4) > GATE / 2 then
-				lantern(lamps, at(along - 4, 4, 0), 1, false)
+				postLamp(lamps, at(along - 4, 4, 0), 1, false)
 			end
 		end
 		for i = 0, PLOT_D / 8 - 1 do
@@ -631,13 +641,13 @@ return function()
 			fence(fences, at(-PLOT_W / 2, 0, deep) * CFrame.Angles(0, math.pi / 2, 0))
 			fence(fences, at(PLOT_W / 2, 0, deep) * CFrame.Angles(0, -math.pi / 2, 0))
 			-- Only a few posts carry a real light, so the plot glows cheaply.
-			lantern(lamps, at(-PLOT_W / 2, 4, deep - 4), if i == 0 then 1.25 else 1, i % 6 == 0)
-			lantern(lamps, at(PLOT_W / 2, 4, deep + 4), 1, i % 6 == 5)
+			postLamp(lamps, at(-PLOT_W / 2, 4, deep - 4), if i == 0 then 1.25 else 1, i % 6 == 0)
+			postLamp(lamps, at(PLOT_W / 2, 4, deep + 4), 1, i % 6 == 5)
 		end
-		for _, corner in { { PLOT_W / 2, 0 }, { -PLOT_W / 2, PLOT_D }, { PLOT_W / 2, PLOT_D } } do
+		for _, corner in if capped then {} else { { PLOT_W / 2, 0 }, { -PLOT_W / 2, PLOT_D }, { PLOT_W / 2, PLOT_D } } do
 			part(fences, "CornerPost", Vector3.new(1.5, 4, 1.5), at(corner[1], 2, corner[2]), C.wood, { Material = Enum.Material.Wood })
 		end
-		lantern(lamps, at(PLOT_W / 2, 4, 0), 1.25, true)
+		postLamp(lamps, at(PLOT_W / 2, 4, 0), 1.25, true)
 
 		local gateModel = group(model, "Gate", "Model")
 		for _, x in { -GATE / 2, GATE / 2 } do
@@ -701,7 +711,7 @@ return function()
 		-- Upgrade pad with its own simple hitbox.
 		local pad = group(model, "UpgradePad", "Model")
 		local padAt = at(-25, 0, -4.6)
-		if not imported(pad, "UpgradePad", padAt) then
+		if not imported(pad, "UpgradePad", padAt * CFrame.Angles(0, math.pi, 0)) then
 			local temp = group(pad, "TEMP_UpgradePad", "Model")
 			disc(temp, "Base", 0.7, 6, padAt * CFrame.new(0, 0.35, 0) * UPRIGHT, C.stoneDark)
 			for i = 1, 10 do

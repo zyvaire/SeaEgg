@@ -4,6 +4,36 @@ Current task: 02 — sanctuary lobby and first plot. Visual refinement built and
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
+## 02 | Custom models · 2026-12-22
+
+The four GLBs from `Models/` replaced every `TEMP_` stand-in. The owner approved uploading them to the kxcxine account, and approved the plot size.
+
+| Model | Roblox asset ID | Size in Studio |
+|---|---|---|
+| ReefFence | 113579656587541 | 8 studs between posts, 4 high |
+| UpgradePad | 139766192302755 | 5 studs across |
+| SunnyPuff | 102213305201433 | 4 studs wide |
+| SunstripeEgg | 82113099587354 | 3 studs high |
+
+- Roblox also made one shared texture image, 71374899723207. All four models passed moderation.
+- `ServerStorage.SeaEggTools.PrepareAssets` loads and sizes them into `ServerStorage.SeaEggAssets`. They are local copies, not linked packages.
+- The fence has its own post caps, so the old amber lanterns stay only on the gate. The warm post lights remain.
+- Studio refused to share the repo's `Models` folder, so identical copies are in the owner's Documents, in `SeaEgg Models`. The repo files are unchanged.
+
+| Test | Observed | Result |
+|---|---|---|
+| Stand-ins left | 0 | Pass |
+| Texture, size and facing | All four correct after the texture loads | Pass |
+| Lane and plot sweep, 8-stud sphere | Clear | Pass |
+| Reset twice | One mover, one sanctuary | Pass |
+| Four main views | 60 fps, worst frame 19 ms, up to 403k triangles and 564 draw calls | Pass on this PC |
+| Lowest graphics and emulated Galaxy A06 | Fence, sign and pad readable | Pass, emulated only |
+| Studio Output | No game errors or warnings | Pass |
+
+Pending: a real phone, gamepad, and two clients with this scene. Neighbouring fence modules overlap at shared posts, with no flicker seen in the captures.
+
+Captures: `Captures/02-custom-models/`.
+
 ## 02 | Bigger plots · 2026-12-22
 
 The owner asked for more room because the animals will be big. These dimensions replace the ones in the older sections below.
@@ -206,7 +236,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Import the four GLB models once Studio can read the Models folder, replace the stand-ins, and recapture the finished plot. Do not start the reef approach before owner approval.
+Owner visual review of the finished plot with its custom models. Do not copy it to the other seven plots or start the reef approach before approval.
 
 ## Report after each session
 

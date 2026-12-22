@@ -16,18 +16,20 @@ There are no server scripts or remotes.
 
 ## Edit-mode tools
 
-The two builders are ModuleScripts that never run in game. Each returns a function.
+The three builders are ModuleScripts that never run in game. Each returns a function.
 
 | Local file | Studio path | Type |
 |---|---|---|
 | `tools/BuildReefKit.luau` | `ServerStorage.SeaEggTools.BuildReefKit` | ModuleScript |
 | `tools/BuildSanctuary.luau` | `ServerStorage.SeaEggTools.BuildSanctuary` | ModuleScript |
+| `tools/PrepareAssets.luau` | `ServerStorage.SeaEggTools.PrepareAssets` | ModuleScript |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary`, so manual edits inside it are lost.
 
 ```lua
 local t = game.ServerStorage.SeaEggTools
 require(t.BuildReefKit:Clone())()
+require(t.PrepareAssets:Clone())() -- loads the four uploaded models
 require(t.BuildSanctuary:Clone())()
 ```
 
@@ -39,7 +41,7 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding GateAnchor, SignAnchor, UpgradeAnchor, PetAreaAnchor, IncubatorAnchor and TrainerAnchor
 - `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish)
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings
-- `ServerStorage.SeaEggAssets`: reserved for the imported GLBs, not created yet. The builder uses Models named `ReefFence`, `UpgradePad`, `SunnyPuff` and `SunstripeEgg` from here, pivoted at floor centre. Without them it builds `TEMP_` stand-ins
+- `ServerStorage.SeaEggAssets`: the imported `ReefFence`, `UpgradePad`, `SunnyPuff` and `SunstripeEgg`, sized and pivoted at floor centre. Without them the builder makes `TEMP_` stand-ins
 
 ## Place settings changed
 

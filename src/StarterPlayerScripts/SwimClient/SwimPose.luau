@@ -14,6 +14,8 @@ type Diver = {
 	pitch: number,
 	effort: number,
 	phase: number,
+	egg: Instance?, -- the egg this diver carries, added and removed by the server
+	hold: number, -- 0 to 1, how far the arms have closed round it
 	connection: RBXScriptConnection,
 }
 
@@ -27,6 +29,8 @@ local function register(diver: Diver, instance: Instance)
 		diver.humanoid = instance
 	elseif instance:IsA("BasePart") and instance.Name == "HumanoidRootPart" then
 		diver.root = instance
+	elseif instance:IsA("Model") and instance.Name == "CarriedEgg" then
+		diver.egg = instance
 	elseif instance:IsA("LocalScript") and instance.Name == "Animate" then
 		instance.Enabled = false -- walk/idle tracks would only be overwritten below
 	end
@@ -50,6 +54,8 @@ local function track(character: Model)
 		pitch = Config.HoverPitch,
 		effort = 0,
 		phase = 0,
+		egg = nil,
+		hold = 0,
 		connection = character.DescendantAdded:Connect(function(instance)
 			register(diver, instance)
 		end),
@@ -100,6 +106,11 @@ local function pose(diver: Diver, dt: number)
 		hip.Transform = CFrame.new(rotation * anchor - anchor) * rotation
 	end
 
+	-- Carrying: both arms reach out ahead to the egg and the legs do the work.
+	local carrying = diver.egg ~= nil and diver.egg.Parent ~= nil
+	diver.hold += ((if carrying then 1 else 0) - diver.hold) * (1 - math.exp(-10 * dt))
+	local hold = diver.hold
+
 	local kick = 0.12 + 0.3 * effort
 	for side, sign in { Left = 1, Right = -1 } do
 		local swing = wave * sign
@@ -107,8 +118,9 @@ local function pose(diver: Diver, dt: number)
 		set(diver, side .. "Knee", CFrame.Angles(-0.12 - 0.35 * effort * math.max(0, -swing), 0, 0))
 		set(diver, side .. "Ankle", CFrame.Angles(-0.5 - 0.4 * effort, 0, 0))
 		local spread = 0.45 + 0.3 * effort + 0.06 * math.sin(diver.phase * 0.5)
-		set(diver, side .. "Shoulder", CFrame.Angles(0.2 + 0.25 * effort, 0, -sign * spread))
-		set(diver, side .. "Elbow", CFrame.Angles(0.3, 0, 0))
+		local free = CFrame.Angles(0.2 + 0.25 * effort, 0, -sign * spread)
+		set(diver, side .. "Shoulder", free:Lerp(CFrame.Angles(2.65, 0, sign * 0.05), hold))
+		set(diver, side .. "Elbow", CFrame.Angles(0.3 + 0.1 * hold, 0, 0))
 		set(diver, side .. "Wrist", CFrame.identity)
 	end
 	set(diver, "Waist", CFrame.Angles(0.12 * effort, 0, 0))

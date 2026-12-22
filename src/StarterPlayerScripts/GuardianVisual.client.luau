@@ -1,62 +1,102 @@
 --!strict
--- Cosmetic only, on this client. Draws the King Puffer asleep at each GuardianAnchor. No AI, damage or
--- collision. In Studio only, the Workspace attribute KingPufferPreview plays the demo: true loops it,
--- a number from 0 to 8 holds that moment, and nil goes back to sleep.
+-- Cosmetic only, on this client. Draws each guardian where the server says it is, in the pose its state
+-- calls for. No AI, damage or collision. It follows the server's persistent Body part (tag
+-- SeaEggGuardianBody), never the nest, so a nest streaming out cannot remove a guardian mid-chase.
+-- In Studio only, the Workspace attribute KingPufferPreview plays the demo on a sleeping guardian: true
+-- loops it, a number from 0 to 8 holds that moment, and nil goes back to sleep.
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local TAG = "SeaEggGuardian" -- on the GuardianAnchor attachment, which leaves and returns with streaming
-local ASLEEP, AWAKE = 7.9, 11 -- body centre above the bed; it lifts off the sand to make room for its spikes
-local FORWARD = 2 -- the tail is longer than the nose, so this keeps it off the rocks behind
-local ANIMATE_WITHIN = 260 -- studs; farther away it holds still
+local TAG = "SeaEggGuardianBody"
+local PREVIEW_RISE = 3.1
+local ANIMATE_WITHIN = 260 -- studs; farther away it holds its pose
 local HIDE_BEYOND = 520
 local LOOP = 8 -- seconds; every wave in the pose repeats within this
+local FOLLOW = 18 -- how quickly the drawing catches up with the server, per second
+local SNAP = 60 -- studs; farther than this it jumps
+
+-- How awake each state looks, and how fast it gets there. Eyes switch open at 0.22.
+local LOOKS: { [string]: { alert: number, rate: number, open: boolean } } = {
+	Sleeping = { alert = 0, rate = 1.5, open = false },
+	Waking = { alert = 0.3, rate = 6, open = false },
+	Angry = { alert = 1, rate = 1.6, open = true },
+	Chasing = { alert = 1, rate = 4, open = false },
+	Lunging = { alert = 1, rate = 6, open = true },
+	Recovering = { alert = 0.75, rate = 1.5, open = false },
+	Returning = { alert = 0.4, rate = 0.8, open = false },
+}
 
 local folder = ReplicatedStorage:WaitForChild("SeaEgg")
 local Pose = require(folder:WaitForChild("KingPufferPose")) :: any
+local Config = require(folder:WaitForChild("EggConfig"))
 local template = folder:WaitForChild("KingPuffer") :: Model
 local STUDIO = RunService:IsStudio()
+local WINDUP = Config.Nests.CoralReef.guardian.LungeWindup
 
-type Guardian = { model: Model, pose: (CFrame, number, number, boolean, number) -> (), base: CFrame }
-local guardians: { [Attachment]: Guardian } = {}
+type Guardian = {
+	model: Model,
+	pose: (CFrame, number, number, boolean, number) -> (),
+	shown: CFrame,
+	alert: number,
+	lunge: number,
+}
+local guardians: { [BasePart]: Guardian } = {}
 
 local function ramp(t: number, from: number, to: number): number
 	local v = math.clamp((t - from) / (to - from), 0, 1)
 	return v * v * (3 - 2 * v)
 end
 
-local function apply(g: Guardian, t: number, alert: number, open: boolean, lunge: number)
-	g.pose(g.base + Vector3.yAxis * (ASLEEP + (AWAKE - ASLEEP) * alert), t, alert, open, lunge)
+local function approach(from: number, to: number, most: number): number
+	return from + math.clamp(to - from, -most, most)
 end
 
-local function draw(g: Guardian, now: number)
-	local preview = if STUDIO then workspace:GetAttribute("KingPufferPreview") else nil
+local function draw(g: Guardian, body: BasePart, dt: number)
+	local now = os.clock()
+	local state = body:GetAttribute("State") :: string
+	local preview = if STUDIO and state == "Sleeping" then workspace:GetAttribute("KingPufferPreview") else nil
 	if preview == true or type(preview) == "number" then
 		local t = if type(preview) == "number" then preview else now % LOOP
 		local alert = ramp(t, 1.65, 2.3) - ramp(t, 5.9, 7.35)
 		local lunge = ramp(t, 4.2, 4.6) - ramp(t, 4.6, 5.4)
-		apply(g, t, alert, t >= 2.05 and t <= 5.2, lunge)
-	else
-		apply(g, now % LOOP, 0, false, 0)
+		g.pose(body.CFrame + Vector3.yAxis * (PREVIEW_RISE * alert), t, alert, t >= 2.05 and t <= 5.2, lunge)
+		return
 	end
+	local look = LOOKS[state] or LOOKS.Sleeping
+	g.alert = approach(g.alert, look.alert, look.rate * dt)
+	local at = g.shown
+	local lungeTo = 0
+	if state == "Lunging" then
+		local age = workspace:GetServerTimeNow() - (body:GetAttribute("StateAt") :: number)
+		if age < WINDUP then
+			-- The warning: it shudders in place, harder and harder.
+			local shake = 0.5 * math.clamp(age / WINDUP, 0, 1)
+			at *= CFrame.new(math.sin(now * 61) * shake, math.sin(now * 47) * shake, 0)
+		else
+			lungeTo = 0.45
+		end
+	end
+	g.lunge = approach(g.lunge, lungeTo, 3 * dt)
+	g.pose(at, now % LOOP, g.alert, look.open, g.lunge)
 end
 
-local function add(anchor: Instance)
-	if not anchor:IsA("Attachment") or guardians[anchor] then
+local function add(body: Instance)
+	if not body:IsA("BasePart") or guardians[body] then
 		return
 	end
 	local model = template:Clone()
-	local g: Guardian = { model = model, pose = Pose.bind(model), base = anchor.WorldCFrame * CFrame.new(0, 0, -FORWARD) }
-	draw(g, os.clock()) -- already in place and asleep when it first appears
-	guardians[anchor] = g
+	local g: Guardian = { model = model, pose = Pose.bind(model), shown = body.CFrame, alert = 0, lunge = 0 }
+	g.alert = (LOOKS[body:GetAttribute("State") :: string] or LOOKS.Sleeping).alert -- right for late joiners
+	draw(g, body, 0)
+	guardians[body] = g
 end
 
-local function remove(anchor: Instance)
-	local g = guardians[anchor :: Attachment]
+local function remove(body: Instance)
+	local g = guardians[body :: BasePart]
 	if g then
-		guardians[anchor :: Attachment] = nil
+		guardians[body :: BasePart] = nil
 		g.model:Destroy()
 	end
 end
@@ -64,23 +104,24 @@ end
 ContentProvider:PreloadAsync({ template })
 CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
 CollectionService:GetInstanceRemovedSignal(TAG):Connect(remove)
-for _, anchor in CollectionService:GetTagged(TAG) do
-	add(anchor)
+for _, body in CollectionService:GetTagged(TAG) do
+	add(body)
 end
 
-RunService.PreRender:Connect(function()
-	local camera = workspace.CurrentCamera
-	local eye = camera.CFrame
-	for _, g in guardians do
-		local offset = g.base.Position - eye.Position
+RunService.PreRender:Connect(function(dt)
+	local eye = workspace.CurrentCamera.CFrame
+	for body, g in guardians do
+		local target = body.CFrame
+		g.shown = if (target.Position - g.shown.Position).Magnitude > SNAP then target else g.shown:Lerp(target, 1 - math.exp(-FOLLOW * dt))
+		local offset = g.shown.Position - eye.Position
 		local away = offset.Magnitude
 		local shown = away < HIDE_BEYOND
 		if shown ~= (g.model.Parent ~= nil) then
 			g.model.Parent = if shown then workspace else nil
 		end
-		-- Skip it when it is far away or entirely behind the camera.
-		if away < ANIMATE_WITHIN and offset:Dot(eye.LookVector) > -30 then
-			draw(g, os.clock())
+		-- A moving guardian is always placed. A sleeping one is skipped when far away or behind the camera.
+		if shown and (body:GetAttribute("State") ~= "Sleeping" or g.alert > 0 or (away < ANIMATE_WITHIN and offset:Dot(eye.LookVector) > -30)) then
+			draw(g, body, dt)
 		end
 	end
 end)

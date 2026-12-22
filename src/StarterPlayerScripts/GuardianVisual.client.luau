@@ -32,6 +32,7 @@ local folder = ReplicatedStorage:WaitForChild("SeaEgg")
 local Pose = require(folder:WaitForChild("KingPufferPose")) :: any
 local Config = require(folder:WaitForChild("EggConfig"))
 local template = folder:WaitForChild("KingPuffer") :: Model
+local ReefPose = require(folder:WaitForChild("ReefGuardianPose")) :: any
 local STUDIO = RunService:IsStudio()
 local WINDUP = Config.Nests.CoralReef.guardian.LungeWindup
 
@@ -86,8 +87,11 @@ local function add(body: Instance)
 	if not body:IsA("BasePart") or guardians[body] then
 		return
 	end
-	local model = template:Clone()
-	local g: Guardian = { model = model, pose = Pose.bind(model), shown = body.CFrame, alert = 0, lunge = 0 }
+	local name = if body.Parent then body.Parent.Name else ""
+	local rig = if name == "MoonManta" or name == "EmberLion" then folder:FindFirstChild(name) else nil
+	local model = if rig and rig:IsA("Model") then rig:Clone() else template:Clone()
+	local pose = if model.Name == template.Name then Pose.bind(model) else ReefPose.bind(model)
+	local g: Guardian = { model = model, pose = pose, shown = body.CFrame, alert = 0, lunge = 0 }
 	g.alert = (LOOKS[body:GetAttribute("State") :: string] or LOOKS.Sleeping).alert -- right for late joiners
 	draw(g, body, 0)
 	guardians[body] = g

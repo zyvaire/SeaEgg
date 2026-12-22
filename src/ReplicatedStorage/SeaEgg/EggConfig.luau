@@ -56,19 +56,28 @@ local KingPuffer: Guardian = {
 	TireMax = 28,
 }
 
+-- Reuse King Puffer's wake, chase, catch and recovery tuning for this art pass.
+local ember = table.clone(KingPuffer)
+ember.name = "Ember Lion"
+local moon = table.clone(KingPuffer)
+moon.name = "Moon Manta"
 local nests: { [string]: Nest } = {
+	EmberGarden = { guardian = ember, biome = "CoralReef" },
+	MoonBasin = { guardian = moon, biome = "CoralReef" },
 	CoralReef = { guardian = KingPuffer, biome = "CoralReef" },
 }
 
 -- Each egg always holds the same species. `model` is looked up in SeaEgg.Models.Eggs.
+-- Written in Edit mode by the asset installer after validating both model folders.
+local expanded = script.Parent:GetAttribute("CoralReef09Ready") == true
 local eggs: { [string]: EggKind } = {
 	SunstripeEgg = { name = "Sunstripe Egg", species = "SunnyPuff", model = "SunstripeEgg", finished = true },
-	AnemoneEgg = { name = "Anemone Egg", species = "Clownfish", model = "AnemoneEgg", finished = false },
-	CoralEgg = { name = "Coral Egg", species = "Butterflyfish", model = "CoralEgg", finished = false },
-	ShellEgg = { name = "Shell Egg", species = "SeaTurtle", model = "ShellEgg", finished = false },
-	StingEgg = { name = "Sting Egg", species = "Stingray", model = "StingEgg", finished = false },
-	CrownEgg = { name = "Crown Egg", species = "RoyalPuffer", model = "CrownEgg", finished = false },
-	PrismEgg = { name = "Prism Egg", species = "CrystalPuffer", model = "PrismEgg", finished = false },
+	AnemoneEgg = { name = "Anemone Egg", species = "Clownfish", model = "AnemoneEgg", finished = expanded },
+	CoralEgg = { name = "Coral Egg", species = "Butterflyfish", model = "CoralEgg", finished = expanded },
+	ShellEgg = { name = "Shell Egg", species = "SeaTurtle", model = "ShellEgg", finished = expanded },
+	StingEgg = { name = "Sting Egg", species = "Stingray", model = "StingEgg", finished = expanded },
+	CrownEgg = { name = "Crown Egg", species = "RoyalPuffer", model = "CrownEgg", finished = expanded },
+	PrismEgg = { name = "Prism Egg", species = "CrystalPuffer", model = "PrismEgg", finished = expanded },
 }
 
 return table.freeze({

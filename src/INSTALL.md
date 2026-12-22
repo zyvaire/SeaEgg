@@ -11,6 +11,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/SwimClient/SwimMover.luau` | `...SwimClient.SwimMover` | ModuleScript |
 | `src/StarterPlayerScripts/SwimClient/SwimPose.luau` | `...SwimClient.SwimPose` | ModuleScript |
 | `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/ReefDetail.luau` | `StarterPlayer.StarterPlayerScripts.ReefDetail` (cosmetic only) | LocalScript |
 
 There are no server scripts or remotes.
 
@@ -39,7 +40,7 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 
 - `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, ReefApproachStub, Plots, Home
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding GateAnchor, SignAnchor, UpgradeAnchor, PetAreaAnchor, IncubatorAnchor and TrainerAnchor
-- `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish)
+- `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish), plus simple `...Far` versions for distance
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings
 - `ServerStorage.SeaEggAssets`: the imported `ReefFence`, `UpgradePad`, `SunnyPuff` and `SunstripeEgg`, sized and pivoted at floor centre. Without them the builder makes `TEMP_` stand-ins
 
@@ -54,3 +55,4 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 - `ReplicatedStorage.SwimContext` (InputContext) and `PlayerGui.SwimTouchControls`: once per session.
 - `SwimAttachment`, `SwimDrive`, `SwimBuoyancy`, `SwimAlign` under HumanoidRootPart: once per character.
 - Light strands inside `SeaEggSanctuary.Water`: added and removed by `ReefAmbience` as the camera moves.
+- `Workspace.DistantArch`: a local copy of the arch, shown by `ReefDetail` only when the camera is far from it.

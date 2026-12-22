@@ -1,5 +1,6 @@
 -- Edit-mode builder for ServerStorage.SeaEggKit: original reef pieces, each one a single reusable
 -- solid model. BuildSanctuary clones, scales and colours them. Run this before BuildSanctuary.
+-- Pieces ending in Far have the same outline in far fewer triangles; ReefDetail shows them at a distance.
 -- Kelp blades come in three sections with a Joint attribute so ReefAmbience can sway them.
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -26,11 +27,13 @@ return function()
 		return p
 	end
 
+	local coarse = false -- while true, round rods become plain bars
 	local function rod(a, b, thickness)
+		local wide = if coarse then thickness * 0.88 else thickness
 		return block(
-			Vector3.new((b - a).Magnitude, thickness, thickness),
+			Vector3.new((b - a).Magnitude, wide, wide),
 			CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0),
-			Enum.PartType.Cylinder
+			if coarse then Enum.PartType.Block else Enum.PartType.Cylinder
 		)
 	end
 
@@ -113,12 +116,14 @@ return function()
 			grow(parts, random, to, turned, length * random:NextNumber(0.7, 0.8), thickness * 0.82, depth - 1, flat)
 		end
 	end
+	for _, suffix in { "", "Far" } do
+	coarse = suffix == "Far"
 	for index, starts in { { -0.5, 0.45 }, { -0.75, 0, 0.8 } } do
 		local parts, random = {}, Random.new(index * 7)
 		for _, angle in starts do
 			grow(parts, random, Vector3.zero, Vector3.new(math.sin(angle), math.cos(angle), 0), 2.6, 1.05, if index == 1 then 3 else 2, true)
 		end
-		finish("FanCoral" .. index, union(parts))
+		finish("FanCoral" .. index .. suffix, union(parts))
 	end
 	do
 		local parts, random = {}, Random.new(4)
@@ -126,7 +131,7 @@ return function()
 			local a = i * 1.257
 			grow(parts, random, Vector3.zero, Vector3.new(math.cos(a) * 0.65, 1, math.sin(a) * 0.65).Unit, 2.4, 1, 1, false)
 		end
-		finish("Staghorn", union(parts))
+		finish("Staghorn" .. suffix, union(parts))
 	end
 
 	-- Plate coral: tilted shelves on a short stem.
@@ -134,10 +139,17 @@ return function()
 		local parts = { rod(Vector3.zero, Vector3.new(0, 4.6, 0), 1.3) }
 		for i, spec in { { 0.5, 1.7, 0.3, 6.4 }, { -0.8, 3, -0.5, 5 }, { 0.4, 4.3, 0.2, 3.6 } } do
 			local at = CFrame.new(spec[1], spec[2], spec[3]) * CFrame.Angles(0.14 * (-1) ^ i, i, 0.12) * CFrame.Angles(0, 0, math.pi / 2)
+			if coarse then
+				-- Two crossed squares make an eight-sided shelf.
+				local flat = Vector3.new(0.45, spec[4] * 0.8, spec[4] * 0.8)
+				table.insert(parts, block(flat, at))
+				table.insert(parts, block(flat, at * CFrame.Angles(math.pi / 4, 0, 0)))
+				continue
+			end
 			table.insert(parts, block(Vector3.new(0.45, spec[4], spec[4]), at, Enum.PartType.Cylinder))
 			table.insert(parts, block(Vector3.new(0.5, spec[4] * 0.62, spec[4] * 0.62), at * CFrame.new(-0.3, 0, 0), Enum.PartType.Cylinder))
 		end
-		finish("PlateCoral", union(parts))
+		finish("PlateCoral" .. suffix, union(parts))
 	end
 
 	-- Tube sponge: leaning tubes with hollow mouths.
@@ -151,8 +163,10 @@ return function()
 			table.insert(tubes, rod(top - up * 0.5, top, spec[4] * 1.25))
 			table.insert(holes, rod(top - up * 1.6, top + up * 0.3, spec[4] * 0.72))
 		end
-		finish("TubeSponge", union(tubes):SubtractAsync(holes))
+		finish("TubeSponge" .. suffix, if coarse then union(tubes) else union(tubes):SubtractAsync(holes))
 	end
+	end
+	coarse = false
 
 	-- A blade is a chain of short segments that follow a curve and overlap.
 	local function ribbon(parts, at, phase, count, step, width, first, total, curl)
@@ -182,14 +196,15 @@ return function()
 			solid:SetAttribute("Joint", joint - centre)
 		end
 	end
-	do
+	for _, suffix in { "", "Far" } do
 		local parts = {}
+		local joints = if suffix == "Far" then 2 else 4
 		for i = 0, 8 do
 			local a = i * 2.4
 			local r = 0.35 * math.sqrt(i)
-			ribbon(parts, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), a, 4, 0.8 + i % 3 * 0.18, 0.55, 1, 4, 0.5)
+			ribbon(parts, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), a, joints, (0.8 + i % 3 * 0.18) * 4 / joints, 0.55, 1, joints, 0.5)
 		end
-		finish("SeaGrass", union(parts))
+		finish("SeaGrass" .. suffix, union(parts))
 	end
 
 	-- Fish face -Z. They are stretched to shape when placed.
@@ -205,14 +220,42 @@ return function()
 		}, Vector3.zero))
 	end
 
-	do
+	for _, suffix in { "", "Far" } do
+		coarse = suffix == "Far"
 		local arms = {}
 		for i = 0, 4 do
 			local a = CFrame.Angles(0, i * math.pi * 0.4, 0)
 			table.insert(arms, rod(Vector3.new(0, 0.2, 0), a:VectorToWorldSpace(Vector3.new(0, 0.1, -1.5)), 0.62))
+			if coarse then
+				continue
+			end
 			table.insert(arms, ball(a:VectorToWorldSpace(Vector3.new(0, 0.1, -1.5)), 0.62))
 		end
-		finish("Starfish", union(arms))
+		finish("Starfish" .. suffix, union(arms))
+	end
+	coarse = false
+
+	-- A rounded gem stands in for distant smooth ellipsoids.
+	do
+		local solid = block(Vector3.one * 4, CFrame.new())
+		for _, turn in { CFrame.Angles(math.pi / 4, 0, 0), CFrame.Angles(0, math.pi / 4, 0), CFrame.Angles(0, 0, math.pi / 4) } do
+			solid = solid:IntersectAsync({ block(Vector3.one * 4, turn) })
+			solid.Parent = scratch
+		end
+		solid.SmoothingAngle = 60
+		finish("OrbFar", solid)
+	end
+
+	-- Rails and braces of one 8-stud fence module, without its post.
+	do
+		local bars = {}
+		for _, y in { 0.75, 3.05 } do
+			table.insert(bars, block(Vector3.new(8, 0.32, 0.32), CFrame.new(0, y, 0)))
+		end
+		for _, side in { -1, 1 } do
+			table.insert(bars, block(Vector3.new(7.6, 0.28, 0.2), CFrame.new(0, 1.9, side * 0.1) * CFrame.Angles(0, 0, side * 0.29)))
+		end
+		finish("FenceRailsFar", union(bars, Vector3.new(0, 1.9, 0)))
 	end
 
 	scratch:Destroy()

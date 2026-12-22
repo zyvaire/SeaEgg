@@ -1,8 +1,41 @@
 # Sea Egg | Handoff
 
-Current task: 02 — sanctuary lobby and first plot. Visual refinement built and tested in Studio. Awaiting owner review. The four GLB models are still blocked on Studio file access.
+Current task: 02 — sanctuary lobby and first plot. Eight finished plots with custom models, lightened for phones. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 02 | Phone performance and distant arch · 2026-12-22
+
+- New cosmetic client script `ReefDetail`. Fences, coral, sponges, sea grass, starfish, clams, puffers and arch shells swap to simple shapes at a distance. The swap is at 115 studs for most pieces, 130 for clams, 230 for puffers and 300 for the arch. Low graphics swap at 65% of that.
+- `BuildReefKit` makes the simple `...Far` shapes. `BuildSanctuary` places them invisibly beside the detailed parts. They have no collision, touch or query.
+- Roblox stopped drawing the arch about 500 studs away on lowest graphics. While the camera is more than 440 studs from it, `ReefDetail` shows a copy scaled to 80% toward the camera, so it has the same apparent size and position.
+- `ExitArch` now streams as Persistent, so every client has it from the start.
+
+| Triangles | Before | After |
+|---|---|---|
+| Spawn, Automatic | 919k | 397k |
+| Return, Automatic | 893k | 424k |
+| Mid lane, Automatic | 429k | 239k |
+| Spawn, lowest graphics | 705k | 315k |
+| Return, lowest graphics | 724k | 345k |
+
+The mid-lane and lowest-graphics "after" figures were taken before the puffer swap moved from 115 to 230 studs, so they may now be slightly higher. That change added about 14k to 19k on Automatic. Draw calls did not improve: 444 to 580 across the views.
+
+| Test | Observed | Result |
+|---|---|---|
+| Swapping | 4,172 tagged parts correct at spawn, mid lane, inside a plot, and back at spawn | Pass |
+| Arch on lowest graphics | Visible from spawn, also on an emulated Galaxy A06 | Pass, emulated only |
+| Arch handover | Copy and real arch look the same on either side of the swap | Pass in stills |
+| Frame rate | 60 fps, worst frame 20 ms | Pass on this PC |
+| 8-stud sphere sweep | Lane to Z 500 and all eight gates clear | Pass |
+| Reset twice | One mover, one sanctuary, one arch copy | Pass |
+| Studio Output | No game errors or warnings | Pass |
+
+Known limits: on lowest graphics the far rocks around the arch are still not drawn, so it stands against open water from spawn. Swaps were checked in stills, not by watching for popping during a swim.
+
+Pending: a real phone, gamepad, and two clients with this scene.
+
+Captures: `Captures/02-phone-performance/`. `spawn-lowest-graphics` and `gate` were taken before the puffer change.
 
 ## 02 | Eight finished plots · 2026-12-22
 
@@ -258,7 +291,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Lower the triangle count for phones and make the shell arch visible from spawn on lowest graphics, then test on a real phone. Do not start the reef approach before owner approval.
+Test on a real phone and watch for popping during a full swim out and back. Do not start the reef approach before owner approval.
 
 ## Report after each session
 

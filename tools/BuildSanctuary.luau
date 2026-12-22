@@ -113,6 +113,25 @@ return function()
 		return l
 	end
 
+	-- Pairs a detailed part with a simple one of the same size, place and colour. The simple one is
+	-- invisible in the saved place; ReefDetail swaps them on each client by distance.
+	local function addFar(near, simple, farAt)
+		local far = simple:Clone()
+		far.Name = near.Name .. "Far"
+		far.Size = near.Size
+		far.CFrame = near.CFrame
+		far.Color = near.Color
+		far.Material = near.Material
+		far.CastShadow = false
+		far.Transparency = 1
+		far:SetAttribute("FarAt", farAt)
+		near:SetAttribute("FarAt", farAt)
+		near:AddTag("SeaEggNear")
+		far:AddTag("SeaEggFar")
+		far.Parent = near.Parent
+		return far
+	end
+
 	-- Kit piece standing on `at` (its base), scaled per axis.
 	local function piece(parent, kind, at, scale, color, name, sink)
 		local p = kit[kind]:Clone()
@@ -121,6 +140,9 @@ return function()
 		p.Color = color
 		p.CFrame = at * CFrame.new(0, p.Size.Y * (0.5 - (sink or 0)), 0)
 		p.Parent = parent
+		if kit:FindFirstChild(kind .. "Far") then
+			addFar(p, kit[kind .. "Far"])
+		end
 		return p
 	end
 
@@ -551,7 +573,24 @@ return function()
 
 	-- One 8-stud fence module centred on `cframe`, posts at each end, running along its X axis.
 	local function fence(parent, cframe)
-		if imported(parent, "ReefFence", cframe) then
+		local module = imported(parent, "ReefFence", cframe)
+		if module then
+			module.PrimaryPart:SetAttribute("FarAt", 115)
+			module.PrimaryPart:AddTag("SeaEggNear")
+			local function simple(p)
+				p.CastShadow = false
+				p.Transparency = 1
+				p:SetAttribute("FarAt", 115)
+				p:AddTag("SeaEggFar")
+				p.Parent = module
+			end
+			local rails = kit.FenceRailsFar:Clone()
+			rails.CFrame = cframe * CFrame.new(0, 1.9, 0)
+			rails.Color = rgb(176, 84, 44)
+			simple(rails)
+			simple(part(module, "PostFar", Vector3.new(0.95, 3.5, 0.95), cframe * CFrame.new(-4, 1.75, 0), rgb(126, 54, 34)))
+			simple(part(module, "RopeFar", Vector3.new(1.15, 0.5, 1.15), cframe * CFrame.new(-4, 2.95, 0), C.rope))
+			simple(part(module, "CapFar", Vector3.new(1, 0.55, 1), cframe * CFrame.new(-4, 3.72, 0), rgb(236, 204, 120)))
 			return
 		end
 		local m = group(parent, "TEMP_ReefFence", "Model")
@@ -796,7 +835,16 @@ return function()
 		-- One stationary pet shows scale. Not a gameplay pet.
 		local pets = group(model, "PetPreview", "Model")
 		local petAt = at(4, 5, 58) * CFrame.Angles(0, math.pi + rad(24), 0)
-		if not imported(pets, "SunnyPuff", petAt) then
+		local pet = imported(pets, "SunnyPuff", petAt)
+		if pet then
+			local body = addFar(pet.PrimaryPart, kit.OrbFar, 230)
+			body.Size *= Vector3.new(0.86, 0.94, 0.94)
+			body.Color = C.yellow
+			local belly = addFar(pet.PrimaryPart, kit.OrbFar, 230)
+			belly.Size *= Vector3.new(0.84, 0.72, 0.92)
+			belly.CFrame *= CFrame.new(0, pet.PrimaryPart.Size.Y * -0.14, 0)
+			belly.Color = C.cream
+		else
 			local puff = group(pets, "TEMP_SunnyPuff", "Model")
 			ellipsoid(puff, "Body", Vector3.new(4, 3.4, 3.8), petAt * CFrame.new(0, 1.7, 0), C.yellow)
 			ellipsoid(puff, "Belly", Vector3.new(3.4, 2.5, 3.4), petAt * CFrame.new(0, 1.25, -0.35), rgb(255, 244, 214))
@@ -855,6 +903,16 @@ return function()
 		bubbles.LightInfluence = 0.5
 		bubbles.Parent = vent
 	end
+
+	-- Smooth shells: simple gems beyond 130 studs on clams and 300 on the much larger arch.
+	for _, d in root:GetDescendants() do
+		local mesh = d:IsA("SpecialMesh") and d.Parent
+		if mesh and (mesh.Parent == exit or mesh.Parent.Name == "ClamIncubator") then
+			addFar(mesh, kit.OrbFar, if mesh.Parent == exit then 300 else 130)
+		end
+	end
+	-- Every client needs the arch at once, because it is the landmark from spawn.
+	exit.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 
 	local previous = workspace:FindFirstChild("SeaEggSanctuary")
 	if previous then

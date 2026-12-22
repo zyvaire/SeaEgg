@@ -2,6 +2,7 @@
 -- Imported models are used from ServerStorage.SeaEggAssets when present; otherwise a simple
 -- stand-in named TEMP_<asset> is built. Rebuilding replaces the previous sanctuary only.
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local rgb = Color3.fromRGB
@@ -54,6 +55,8 @@ return function()
 	local kit = assert(ServerStorage:FindFirstChild("SeaEggKit"), "Run BuildReefKit first")
 	local assets = ServerStorage:FindFirstChild("SeaEggAssets")
 	local random = Random.new(2026)
+	-- A fresh copy, so edits to the layout apply without restarting Studio.
+	local layout = require(ReplicatedStorage.SeaEgg.BaseLayout:Clone())
 
 	local root = Instance.new("Model")
 	root.Name = "SeaEggSanctuary"
@@ -627,18 +630,41 @@ return function()
 
 		local origin = part(model, "Origin", Vector3.new(1, 0.2, 1), frame, C.teal, { Transparency = 1, CastShadow = false })
 		model.PrimaryPart = origin
-		for name, spot in {
-			GateAnchor = { 0, 0, 0 },
-			SignAnchor = { -14.6, 0, -1.5 },
-			UpgradeAnchor = { -25, 0, -4.6 },
-			PetAreaAnchor = { 0, 0, 60 },
-			IncubatorAnchor = { -37, 0, 124 },
-			TrainerAnchor = { 34, 0, 126 },
-		} do
+		-- Attachment points for gameplay, from ReplicatedStorage.SeaEgg.BaseLayout.
+		local function anchor(name, spot)
 			local a = Instance.new("Attachment")
 			a.Name = name
-			a.CFrame = CFrame.new(spot[1], spot[2], -spot[3])
+			a.CFrame = CFrame.new(spot.at * Vector3.new(1, 1, -1)) * CFrame.Angles(0, rad(spot.yaw), 0)
 			a.Parent = origin
+			return a
+		end
+		for name, spot in layout.Stations do
+			anchor(name .. "Anchor", spot)
+		end
+		-- Smoothed sand marks where creatures will rest.
+		local spots = group(model, "CreatureSpots", "Model")
+		for i, spot in layout.Creatures do
+			anchor("CreatureAnchor" .. i, spot)
+			disc(spots, "Spot" .. i, 0.12, layout.CreatureRadius * 2 - 4, at(spot.at.X, -0.02, spot.at.Z) * UPRIGHT,
+				C.sand:Lerp(rgb(150, 120, 100), 0.22), { Material = Enum.Material.Sand, CastShadow = false })
+		end
+		-- The server enables this while the base has an owner.
+		local spawnSpot = layout.Stations.Spawn
+		local baseSpawn = Instance.new("SpawnLocation")
+		baseSpawn.Name = "BaseSpawn"
+		baseSpawn.Anchored = true
+		baseSpawn.CanCollide = false
+		baseSpawn.CanTouch = false
+		baseSpawn.CanQuery = false
+		baseSpawn.Neutral = true
+		baseSpawn.Enabled = false
+		baseSpawn.Duration = 0
+		baseSpawn.Transparency = 1
+		baseSpawn.Size = Vector3.new(6, 0.4, 6)
+		baseSpawn.CFrame = at(spawnSpot.at.X, spawnSpot.at.Y, spawnSpot.at.Z) * CFrame.Angles(0, rad(spawnSpot.yaw), 0)
+		baseSpawn.Parent = model
+		for _, child in baseSpawn:GetChildren() do
+			child:Destroy()
 		end
 
 		------------------------------------------------------------ the finished plot
@@ -699,11 +725,11 @@ return function()
 		gui.LightInfluence = 0.2
 		gui.Parent = face
 		local label = Instance.new("TextLabel")
-		label.Name = "PlotName"
-		label.Position = UDim2.fromScale(0.28, 0.12)
-		label.Size = UDim2.fromScale(0.68, 0.76)
+		label.Name = "OwnerName" -- BaseSign fills in the owner
+		label.Position = UDim2.fromScale(0.32, 0.12)
+		label.Size = UDim2.fromScale(0.65, 0.5)
 		label.BackgroundTransparency = 1
-		label.Text = if index == 1 then "My Reef" else "Reef " .. index -- placeholder until plots have owners
+		label.Text = "Unclaimed"
 		label.TextColor3 = rgb(255, 250, 236)
 		label.TextScaled = true
 		label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
@@ -712,6 +738,35 @@ return function()
 		stroke.Color = C.woodDark
 		stroke.Thickness = 5
 		stroke.Parent = label
+		local caption = label:Clone()
+		caption.Name = "ReefNumber"
+		caption.Position = UDim2.fromScale(0.32, 0.64)
+		caption.Size = UDim2.fromScale(0.65, 0.24)
+		caption.Text = "Reef " .. index
+		caption.TextColor3 = rgb(255, 222, 168)
+		caption.UIStroke.Thickness = 3
+		caption.Parent = gui
+		local portrait = Instance.new("ImageLabel")
+		portrait.Name = "Portrait"
+		portrait.AnchorPoint = Vector2.new(0.5, 0.5)
+		portrait.Position = UDim2.fromScale(0.165, 0.5)
+		portrait.Size = UDim2.fromOffset(112, 112)
+		portrait.BackgroundColor3 = rgb(196, 236, 240)
+		portrait.Visible = false
+		portrait.Parent = gui
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = portrait
+		local rim = Instance.new("UIStroke")
+		rim.Color = C.rope
+		rim.Thickness = 6
+		rim.Parent = portrait
+		local initial = label:Clone()
+		initial.Name = "Initial"
+		initial.Position = UDim2.fromScale(0.15, 0.2)
+		initial.Size = UDim2.fromScale(0.7, 0.6)
+		initial.Text = ""
+		initial.Parent = portrait
 		-- Front face looks along board -Z, so its left edge is board +X.
 		local emblem = piece(sign, "FanCoral1", board * CFrame.new(3.75, -1.2, -0.42), Vector3.new(0.24, 0.34, 0.2), C.cream, "CoralEmblem")
 		emblem.CastShadow = false
@@ -774,14 +829,6 @@ return function()
 		end
 		local cushion = ellipsoid(clam, "WarmHeart", Vector3.new(6.6, 1.7, 5.4), clamAt * CFrame.new(0, 4, -0.7), rgb(255, 150, 120), { CastShadow = false })
 		light(cushion, rgb(255, 150, 130), 16, 0.7).Name = "IncubatorGlow"
-		local eggAt = clamAt * CFrame.new(0, 4.6, -0.9)
-		if not imported(clam, "SunstripeEgg", eggAt) then
-			local egg = group(clam, "TEMP_SunstripeEgg", "Model")
-			ellipsoid(egg, "Shell", Vector3.new(2.7, 3.4, 2.7), eggAt * CFrame.new(0, 1.6, 0), rgb(255, 238, 200))
-			for _, band in { { 0.95, 2.5 }, { 1.85, 2.74 } } do
-				disc(egg, "Stripe", 0.42, band[2], eggAt * CFrame.new(0, band[1], 0) * UPRIGHT, C.yellow)
-			end
-		end
 
 		-- Current trainer: a glowing glass flow tube held by banded collars. Swimmers face along local X.
 		local trainer = group(model, "CurrentTrainer", "Model")
@@ -831,28 +878,6 @@ return function()
 		stream.Speed = NumberRange.new(LONG / 1.6)
 		stream.SpreadAngle = Vector2.zero
 		stream.Parent = flow
-
-		-- One stationary pet shows scale. Not a gameplay pet.
-		local pets = group(model, "PetPreview", "Model")
-		local petAt = at(4, 5, 58) * CFrame.Angles(0, math.pi + rad(24), 0)
-		local pet = imported(pets, "SunnyPuff", petAt)
-		if pet then
-			local body = addFar(pet.PrimaryPart, kit.OrbFar, 230)
-			body.Size *= Vector3.new(0.86, 0.94, 0.94)
-			body.Color = C.yellow
-			local belly = addFar(pet.PrimaryPart, kit.OrbFar, 230)
-			belly.Size *= Vector3.new(0.84, 0.72, 0.92)
-			belly.CFrame *= CFrame.new(0, pet.PrimaryPart.Size.Y * -0.14, 0)
-			belly.Color = C.cream
-		else
-			local puff = group(pets, "TEMP_SunnyPuff", "Model")
-			ellipsoid(puff, "Body", Vector3.new(4, 3.4, 3.8), petAt * CFrame.new(0, 1.7, 0), C.yellow)
-			ellipsoid(puff, "Belly", Vector3.new(3.4, 2.5, 3.4), petAt * CFrame.new(0, 1.25, -0.35), rgb(255, 244, 214))
-			for _, x in { -1, 1 } do
-				ellipsoid(puff, "Eye", Vector3.new(0.5, 0.7, 0.4), petAt * CFrame.new(x * 0.85, 2.2, -1.75), rgb(30, 30, 50))
-				ellipsoid(puff, "Fin", Vector3.new(1.5, 1, 0.4), petAt * CFrame.new(x * 2.2, 1.7, 0) * CFrame.Angles(0, 0, x * 0.4), rgb(255, 160, 60))
-			end
-		end
 
 		-- Planting stays in the back corners. The middle is open for pets and large eggs.
 		local plants = group(model, "Planting", "Model")
@@ -904,11 +929,12 @@ return function()
 		bubbles.Parent = vent
 	end
 
-	-- Smooth shells: simple gems beyond 130 studs on clams and 300 on the much larger arch.
+	-- Smooth shells: simple gems beyond 130 studs on clams and 420 on the much larger arch.
 	for _, d in root:GetDescendants() do
 		local mesh = d:IsA("SpecialMesh") and d.Parent
 		if mesh and (mesh.Parent == exit or mesh.Parent.Name == "ClamIncubator") then
-			addFar(mesh, kit.OrbFar, if mesh.Parent == exit then 300 else 130)
+			-- Slightly smaller, because the gem's flat sides sit outside the round shape.
+			addFar(mesh, kit.OrbFar, if mesh.Parent == exit then 420 else 130).Size *= 0.94
 		end
 	end
 	-- Every client needs the arch at once, because it is the landmark from spawn.

@@ -12,8 +12,15 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/SwimClient/SwimPose.luau` | `...SwimClient.SwimPose` | ModuleScript |
 | `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/ReefDetail.luau` | `StarterPlayer.StarterPlayerScripts.ReefDetail` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/BaseMarker.luau` | `StarterPlayer.StarterPlayerScripts.BaseMarker` (cosmetic only) | LocalScript |
+| `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
+| `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/BaseStations.luau` | `ServerScriptService.SeaEgg.BaseStations` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/BaseSign.luau` | `ServerScriptService.SeaEgg.BaseSign` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/BasePreview.luau` | `ServerScriptService.SeaEgg.BasePreview` | ModuleScript |
 
-There are no server scripts or remotes.
+There are no remotes. `BuildSanctuary` also reads `BaseLayout`, so install it before rebuilding.
 
 ## Edit-mode tools
 
@@ -39,7 +46,7 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 ## Studio hierarchy
 
 - `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, ReefApproachStub, Plots, Home
-- `Plots.Plot01` to `Plot08`: each has an `Origin` part holding GateAnchor, SignAnchor, UpgradeAnchor, PetAreaAnchor, IncubatorAnchor and TrainerAnchor
+- `Plots.Plot01` to `Plot08`: each has an `Origin` part holding one `<Station>Anchor` per station and `CreatureAnchor1` to `6`, a `BaseSpawn`, and at run time a `Contents` folder that is emptied when the owner leaves
 - `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish), plus simple `...Far` versions for distance
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings
 - `ServerStorage.SeaEggAssets`: the imported `ReefFence`, `UpgradePad`, `SunnyPuff` and `SunstripeEgg`, sized and pivoted at floor centre. Without them the builder makes `TEMP_` stand-ins

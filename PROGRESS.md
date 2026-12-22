@@ -1,8 +1,47 @@
 # Sea Egg | Handoff
 
-Current task: 02 — sanctuary lobby and first plot. Eight finished plots with custom models, lightened for phones. Awaiting owner review.
+Current task: 03 — base ownership and personal sanctuaries. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 03 | Base ownership and personal sanctuaries · 2026-12-22
+
+Branch `task/03-base-ownership`, from the latest `task/02-sanctuary`. Awaiting owner review. No economy, stealing, hatching or biome work.
+
+- **Ownership:** `BaseService` gives each joining player the first free base, sets their respawn there, and empties and releases it when they leave. Only the server writes ownership. There are no remotes.
+- **Full server:** an extra player starts in the lane as a visitor with a short note, and gets the next base that opens.
+- **Signs:** the owner's display name, portrait and reef number. Free bases say "Unclaimed" and show the carved coral. Studio test players have no portrait, so they show an initial.
+- **Marker:** "YOUR REEF" is seen only by the owner. It is screen UI that follows the base, so it stays one size at any distance.
+- **Stations:** `BaseLayout` places Incubator, Income, Trainer, Upgrade, Spawn, Delivery, Gate and Sign attachments, plus six creature positions with 16 studs of free space around each. Add entries there for more creatures, then rebuild. Income, Delivery and Spawn are attachment points only and have no visible model yet.
+- **Rules:** future actions should call `BaseStations.canUse(player, base, station)` on the server first. It checks owner, alive and distance.
+- **Preview mode:** set the Workspace attribute `SeaEggPreview` to true before Play to fill every base with demo creatures and eggs. Live bases start empty.
+- **Distant arch:** its shells now swap at 420 studs instead of 300 and match the outline better, because the old swap looked chunky.
+
+| Test | Observed | Result |
+|---|---|---|
+| Two clients | Different bases, correct signs, both spawn inside their own | Pass |
+| Stations | All 8 usable by the owner, all 8 refused at the other player's base, refused when too far | Pass |
+| Client tampering | A client changed its own base number, another base's owner and sign. The server and other client saw no change | Pass |
+| Reset | Both players, twice, returned to their own base with one mover | Pass |
+| Leaving | Base emptied, clean-up ran, sign back to Unclaimed | Pass |
+| Joining after a leave | New player got the freed base | Pass |
+| Full server | Third real client with the other bases marked taken by a test script: became a visitor, then got the freed base and respawned in it | Pass, partly simulated |
+| Creature positions | Six placed, a seventh refused | Pass |
+| Paths | 8-stud sweep from the lane through each gate to its clam and trainer: clear | Pass |
+| Full swim with keys | Base, lane, arch, back to the base gate at 60 fps, worst frame 22 ms | Pass on this PC |
+| Pop-in | 431 on-screen swaps in that swim, the largest about 90 px. Arch adjusted afterwards and checked in stills only | Owner check |
+| Emulated Galaxy A06 | Spawn, camera and marker correct | Pass, emulated only |
+| Studio Output | No script errors or warnings from the game. The two-client windows each logged one failed load of texture 71374899723207; the models still showed their texture | Note |
+
+Known limits:
+
+- The place allows 60 players but has eight bases. The owner needs to set the maximum to 8 in the experience settings. Until then, extra players are visitors.
+- Eight real clients were not run, because the PC had about 6 GB of memory free with two.
+- This Studio version did not draw always-on-top BillboardGuis, even in a bare test, which is why the marker is screen UI.
+
+Pending: a real phone, gamepad, eight real players, and the owner's own look at pop-in.
+
+Captures: `Captures/03-base-ownership/`. The creatures in `full-server-visitor` and `visitor-gets-freed-base` were placed by the test.
 
 ## 02 | Phone performance and distant arch · 2026-12-22
 
@@ -291,7 +330,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Test on a real phone and watch for popping during a full swim out and back. Do not start the reef approach before owner approval.
+Owner review of the personal bases, including a real phone test. Do not start the first biome or the economy before approval.
 
 ## Report after each session
 

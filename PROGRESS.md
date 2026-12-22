@@ -1,8 +1,73 @@
 # Sea Egg | Handoff
 
-Current task: 07 — Dynamic eggs, free placement, instant hatching, mutations and collection. Built and tested in Studio. Awaiting owner review.
+Current task: 07B — Hatching effects, on top of 07. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 07B | Hatching effects · 2026-12-22
+
+Branch `task/07-hatch-vfx`, on top of Task 07. Brief: `Tasks/07B-HATCH-VFX.md`. Awaiting owner review. Not published.
+
+### What changed from the supplied files
+
+The supplied `HatchSpectacle` and `HatchView` were installed as written and tested first. All six hatches ran without errors, but the effect was hardly visible: its beams use added light, which turns white on the pale sand. The drawing was therefore rebuilt, keeping the design, timing and limits of the brief.
+
+- **Solid colour instead of added light**, so purple, cyan and gold stay that colour on sand and sky.
+- **From Diamond or Epic up:** a dark portal behind the creature, a light or deep glow that sets the creature off, and colour staining the sand inside the first shockwave.
+- **Abyssal:** black portal, violet and cyan ribbons, crystals, six lightning bolts, four shockwaves. **Rainbow:** a full spectrum round the portal, with crystals and rays in every hue.
+- Ribbons are tapered and whirl off the rim. Crystals have a lit side. Silver and Golden have rings, ribbons and crystals but no portal, so each step up is clearly stronger.
+- Shell pieces that would fly at the camera go sideways, so the face stays clear.
+- The creature is lifted to the middle of the portal for rare hatches.
+- **Preview:** while your own reveal runs, the see-through placement preview hides and only its ring shows. You can still place at once.
+- **Announcement banner:** moved to the top edge. On a phone it lay across the creature. It keeps its old place while an egg is being carried.
+- **Hatching in a hurry:** at most two of your own shows run at once and the plainest gives way, so a Normal hatch cannot cut off an Abyssal one.
+
+Paths: `src/StarterPlayerScripts/Collection/HatchSpectacle.luau`, `HatchView.luau`, `Placement.luau` and `src/StarterPlayerScripts/EggClient/EggHud.luau`. No server script, chance, income, inventory rule or camera was changed. No asset was uploaded.
+
+### Tests, observed in Studio
+
+| Test | Observed | Result |
+|---|---|---|
+| Six mutations, Normal size, same framing | All hatched, face visible in the frames checked, strength rises with rarity | Pass |
+| Titanic Abyssal and Titanic Rainbow, placed with a real click | Recorded. The Abyssal one was then placed again with a second click | Pass |
+| Titanic at the side fence and in the back corner | Hatched and stayed readable; spots over the edge were refused as before | Pass |
+| Legendary rarity without a mutation | Gold version of the portal, seen as a held test frame only | Pass, dev only |
+| Six eggs placed 0.2 s apart, mixed mutations | 6 creatures, never more than 2 shows, no shells left | Pass |
+| Same egg placed twice | Second refused | Pass |
+| Bag full at 40 | Egg swapped for its creature, still 40 | Pass |
+| Reset in the middle of a reveal | One creature kept, nothing left behind | Pass |
+| `SeaEggHatchFX` = `Reduced` | One thin still ring, 4 beams | Pass |
+| `SeaEggHatchFX` = `Off` | No effect, hatch works | Pass |
+| Two clients close together | Watcher saw the lighter version, their camera did not move, only the owner got the creature | Pass |
+| No `AbyssalBloom` sound present | Existing sounds are used, no errors | Pass |
+| Output during all runs | Empty | Pass |
+
+The fence, bag, reset, Reduced and Off tests ran before the last small change (two shows at once). The hurry test was repeated after it.
+
+### Cost
+
+| Case | Objects | Frame time, mean / 95% / worst |
+|---|---|---|
+| Desktop, six hatches in a row | up to 662 | 16.67 / 18.13 / 22.49 ms |
+| Desktop, two shows at once | 1,025 | 16.67 / 18.06 / 20.16 ms |
+| Phone emulation, 705 × 338, lighter version | 364 | 16.66 / 18.06 / 19.00 ms |
+
+Script time on this PC per frame: Normal 0.05 ms, Diamond 0.16, Abyssal 0.18, Rainbow 0.24. Building a show takes 0.7 to 3 ms once. Frame rate is capped at 60, and phone emulation uses this PC's processor and graphics, so these numbers do not show how a real phone performs.
+
+### Captures, `Captures/07-hatch-vfx`
+
+- `titanic-abyssal.mp4`, `titanic-rainbow.mp4`: real clicks, normal camera, normal speed.
+- `six-mutations.mp4`: all six in order, eggs placed by a test script.
+- `phone-emulated.mp4`, `02-phone-emulated.jpg`: Studio's phone emulation, not a real device.
+- `01-abyssal-corner.jpg` (taken before the banner moved), `03-watcher-view.jpg`, `04-reduced-motion.jpg`.
+- `05-legendary-dev.jpg`: a frozen test frame, not gameplay. No Legendary species is finished yet.
+
+Mutations and sizes were forced with the Studio-only switches. They are unset and the place is saved in Edit mode.
+
+### Pending
+
+- `Models/HatchFX/AbyssalBloom.wav` is not uploaded. It needs the owner's approval. The code picks it up when a Sound named `AbyssalBloom` is added under `HatchView`.
+- Frame rate on a real phone, how the sounds feel, and more than two players.
 
 ## 07 | Dynamic eggs, free placement, instant hatching, mutations and collection · 2026-12-22
 

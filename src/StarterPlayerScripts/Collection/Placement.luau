@@ -12,6 +12,7 @@ local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local UiKit = require(shared:WaitForChild("UiKit"))
+local HatchView = require(script.Parent.HatchView)
 local Hotbar = require(script.Parent.Hotbar)
 
 local player = Players.LocalPlayer
@@ -254,6 +255,9 @@ function Placement.update()
 			local height = if item.kind == "Creature" then ItemModels.hover(item.species, model) else 0
 			local bob = if item.kind == "Creature" and not GuiService.ReducedMotionEnabled then math.sin(os.clock() * 2) * 0.25 else 0
 			model:PivotTo(PlacementRules.toWorld(origin, px, pz, yaw, height + bob))
+			local hidden = HatchView.covers(at, Items.radius(item)) -- only the ring shows during a reveal; placing still works
+			model.Parent = if hidden then nil else workspace
+			disc.Visible = not hidden
 			anchor.CFrame = CFrame.new(at + Vector3.yAxis * 0.12)
 			local colour = if ok then UiKit.Green else UiKit.Coral
 			rim.Color3, disc.Color3 = colour, colour

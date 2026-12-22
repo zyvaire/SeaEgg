@@ -9,7 +9,6 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Spectacle = require(script.Parent.HatchSpectacle)
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local EggConfig = require(shared:WaitForChild("EggConfig"))
@@ -17,7 +16,7 @@ local ItemModels = require(shared:WaitForChild("ItemModels"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local EggEffects = require(script.Parent.Parent:WaitForChild("EggClient"):WaitForChild("EggEffects"))
-
+local HatchSpectacle = require(script.Parent.HatchSpectacle)
 local MutationFx = require(script.Parent.MutationFx)
 
 export type Hatch = {
@@ -103,6 +102,13 @@ local function wait(untilTime: number, run: (t: number) -> boolean?) -- returnin
 	end
 end
 
+local stage: { at: Vector3, radius: number }? = nil -- where this player's own reveal is running
+
+-- True while a creature is being revealed here. The placement preview keeps out of its way until then.
+function HatchView.covers(at: Vector3, radius: number): boolean
+	return stage ~= nil and ((at - stage.at) * Vector3.new(1, 0, 1)).Magnitude < stage.radius + radius
+end
+
 function HatchView.play(hatch: Hatch)
 	if (workspace.CurrentCamera.CFrame.Position - hatch.at.Position).Magnitude > SEEN_WITHIN then
 		return
@@ -110,6 +116,8 @@ function HatchView.play(hatch: Hatch)
 	local calm = GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("SeaEggHatchFX") == "Reduced"
 	local mutation = MutationConfig.ById[hatch.mutation]
 	local scale = SizeConfig.ById[hatch.size].scale
+	local own = if hatch.owner == Players.LocalPlayer.UserId then { at = hatch.at.Position, radius = 4 * scale } else nil
+	stage = own or stage
 	local egg = ItemModels.egg(hatch.egg, hatch.size)
 	egg:PivotTo(hatch.at)
 	egg.Parent = workspace
@@ -120,18 +128,19 @@ function HatchView.play(hatch: Hatch)
 	folder.Name = "HatchShell"
 	folder.Parent = workspace
 	Debris:AddItem(folder, 4)
-	local ok, result = pcall(Spectacle.new, folder, hatch, middle.Position, scale)
-	local visual: any = result
-	if not ok then
-		warn("Hatch VFX setup failed", visual)
-		visual = nil
+	-- The light show must never stop a hatch, so an error in it only turns it off.
+	local built, spectacle: any = pcall(HatchSpectacle.new, folder, hatch, middle.Position, scale)
+	if not built then
+		warn("Hatch effects failed to start:", spectacle)
+		spectacle = nil
 	end
-	local function drawFX(t: number, center: Vector3)
-		if type(visual) == "function" then
-			local success, reason = pcall(visual, t, center)
-			if not success then
-				warn("Hatch VFX playback failed", reason)
-				visual = nil
+	local lift = if spectacle then spectacle.lift else 0
+	local function draw(seconds: number, centre: Vector3) -- seconds from the burst
+		if spectacle then
+			local drawn, problem = pcall(spectacle.draw, seconds, centre)
+			if not drawn then
+				warn("Hatch effects stopped:", problem)
+				spectacle = nil
 			end
 		end
 	end
@@ -168,7 +177,7 @@ function HatchView.play(hatch: Hatch)
 		local sway = if calm then 0 else math.sin(t * 34) * 0.13 * (0.4 + t)
 		egg:PivotTo(hatch.at * CFrame.Angles(sway * 0.5, 0, sway))
 		light.Brightness = t
-		drawFX(-0.52 + t*0.28, middle.Position)
+		draw(-0.52 + t * 0.28, middle.Position)
 	end)
 
 	-- 2. The seams open and light shows through. The inner ball is what glows.
@@ -195,7 +204,7 @@ function HatchView.play(hatch: Hatch)
 		end
 		core.CFrame = now
 		light.Brightness = 1 + t
-		drawFX(-0.24 + t*0.24, middle.Position)
+		draw(-0.24 + t * 0.24, middle.Position)
 	end)
 
 	-- 3. Burst. The creature swells out while the shell drifts away.
@@ -212,7 +221,7 @@ function HatchView.play(hatch: Hatch)
 	end
 	local creature = ItemModels.creature(hatch.species, hatch.size, hatch.mutation)
 	local full = creature:GetScale()
-	local rise = hatch.at.Position.Y + ItemModels.hover(hatch.species, creature) + 1
+	local rise = hatch.at.Position.Y + math.max(ItemModels.hover(hatch.species, creature) + 1, lift)
 	local rest = CFrame.new(hatch.at.X, rise, hatch.at.Z) * hatch.at.Rotation
 	local shine = Instance.new("PointLight")
 	shine.Color = mutation.colour
@@ -223,7 +232,16 @@ function HatchView.play(hatch: Hatch)
 	creature:PivotTo(middle)
 	creature.Parent = workspace
 	local spin = {}
+	local view = workspace.CurrentCamera.CFrame
+	local toCamera = middle:VectorToObjectSpace((view.Position - middle.Position).Unit)
+	local aside = middle:VectorToObjectSpace(view.RightVector)
 	for i, piece in pieces do
+		local toward = piece.out:Dot(toCamera)
+		if toward > 0 then -- shell flying at the viewer would cover the face, so it goes sideways instead
+			local flat = piece.out - toCamera * toward
+			flat = if flat.Magnitude > 0.1 then flat.Unit else aside
+			piece.out = flat * piece.out.Magnitude
+		end
 		spin[i] = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5
 	end
 	local function drift(t: number) -- seconds since the burst
@@ -240,7 +258,7 @@ function HatchView.play(hatch: Hatch)
 		creature:ScaleTo(full * (0.25 + 0.75 * back))
 		creature:PivotTo(middle:Lerp(rest, 1 - (1 - t) ^ 2))
 		core.Transparency = math.min(1, t * 3)
-		drawFX(t * 0.38, creature:GetPivot().Position)
+		draw(t * 0.38, creature:GetPivot().Position)
 		drift(t * 0.38)
 	end)
 	core:Destroy()
@@ -257,14 +275,17 @@ function HatchView.play(hatch: Hatch)
 		local s = t * 1.7
 		creature:PivotTo(rest * CFrame.new(0, math.sin(s * 3) * 0.25, 0) * CFrame.Angles(0, if calm then 0 else math.sin(s * 2.2) * 0.35, 0))
 		shine.Brightness = 1.2 * (1 - t)
-		drawFX(0.38 + s, creature:GetPivot().Position)
+		draw(0.38 + s, creature:GetPivot().Position)
 		drift(0.38 + s)
 		for _, part in CollectionService:GetTagged("SeaEggCreature") do
 			placed = placed or (part:IsA("BasePart") and (part.Position - hatch.at.Position).Magnitude < 5 * scale)
 		end
 		return placed
 	end)
-	drawFX(3, creature:GetPivot().Position)
+	draw(3, creature:GetPivot().Position)
+	if stage == own then
+		stage = nil
+	end
 	local from = creature:GetPivot()
 	wait(if placed then 0.01 else 0.3, function(t)
 		local character = mine and mine.Character
@@ -277,4 +298,3 @@ function HatchView.play(hatch: Hatch)
 end
 
 return HatchView
-

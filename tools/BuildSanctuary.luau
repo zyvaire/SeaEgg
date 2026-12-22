@@ -10,16 +10,18 @@ local rad = math.rad
 -- Dimensions in studs. +Z is outbound, home is toward -Z.
 local FLOOR = 60 -- top of the sand
 local LANE = 100
-local PLOT = 80
+local PLOT_W = 112 -- along the lane
+local PLOT_D = 144 -- away from the lane; both must be multiples of the 8-stud fence
 local ROW_GAP = 6
 local GATE = 16
 local FIRST_ROW = 34 -- near edge of row 1
-local LAST_EDGE = FIRST_ROW + PLOT * 4 + ROW_GAP * 3 -- 372
+local LAST_EDGE = FIRST_ROW + PLOT_W * 4 + ROW_GAP * 3 -- 500
 local SAFE_LINE = LAST_EDGE + 8
 local ARCH = LAST_EDGE + 24
 local STUB_END = ARCH + 90
 local HOME_END = -24
-local HALF = LANE / 2 + PLOT + 6 -- swimmable half width
+local HALF = LANE / 2 + PLOT_D + 6 -- swimmable half width
+local MID_Z = (HOME_END + STUB_END) / 2
 local CEILING = 100
 local HERO = 1
 
@@ -142,7 +144,7 @@ return function()
 	part(ground, "SandFloor", Vector3.new(HALF * 2 + 60, 4, length),
 		CFrame.new(0, FLOOR - 2, (STUB_END + HOME_END) / 2), C.sand,
 		{ CanCollide = true, CanQuery = true, Material = Enum.Material.Sand, CastShadow = false })
-	part(ground, "OuterSeabed", Vector3.new(1600, 1, 1600), CFrame.new(0, FLOOR - 2, 200), rgb(72, 140, 160),
+	part(ground, "OuterSeabed", Vector3.new(2000, 1, 2000), CFrame.new(0, FLOOR - 2, MID_Z), rgb(72, 140, 160),
 		{ Material = Enum.Material.Sand, CastShadow = false })
 
 	local bounds = group(root, "Bounds")
@@ -167,18 +169,18 @@ return function()
 	part(water, "CausticSheet", Vector3.new(HALF * 2, 0.05, STUB_END - HOME_END),
 		CFrame.new(0, FLOOR + 0.1, (STUB_END + HOME_END) / 2), C.cream, { Transparency = 1, CastShadow = false })
 	local SURFACE = FLOOR + CEILING + 24
-	part(water, "Surface", Vector3.new(1800, 1, 1800), CFrame.new(0, SURFACE, 220), rgb(14, 104, 150),
+	part(water, "Surface", Vector3.new(2000, 1, 2000), CFrame.new(0, SURFACE, MID_Z), rgb(14, 104, 150),
 		{ Material = Enum.Material.Neon, CastShadow = false })
 	-- The surface melts into the distance instead of ending in a hard line.
-	local far = part(water, "Horizon", Vector3.one, CFrame.new(0, SURFACE - 0.8, 220), C.cream, { Transparency = 1, CastShadow = false })
+	local far = part(water, "Horizon", Vector3.one, CFrame.new(0, SURFACE - 0.8, MID_Z), C.cream, { Transparency = 1, CastShadow = false })
 	for _, turn in { 0, 90, 180, 270 } do
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 		local out = CFrame.Angles(0, rad(turn), 0) * CFrame.Angles(math.pi / 2, 0, 0) -- beams spread along local Y
-		a.CFrame, b.CFrame = out * CFrame.new(250, 0, 0), out * CFrame.new(900, 0, 0)
+		a.CFrame, b.CFrame = out * CFrame.new(250, 0, 0), out * CFrame.new(1000, 0, 0)
 		a.Parent, b.Parent = far, far
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = a, b
-		beam.Width0, beam.Width1 = 500, 1800
+		beam.Width0, beam.Width1 = 500, 2000
 		beam.Segments = 6
 		beam.LightInfluence = 0
 		beam.Color = ColorSequence.new(rgb(112, 196, 224))
@@ -208,7 +210,7 @@ return function()
 		beam.Parent = parent
 		return beam
 	end
-	local sun = part(water, "SunGlow", Vector3.one, CFrame.new(-20, SURFACE - 2.5, 300), C.cream, { Transparency = 1, CastShadow = false })
+	local sun = part(water, "SunGlow", Vector3.one, CFrame.new(-20, SURFACE - 2.5, 380), C.cream, { Transparency = 1, CastShadow = false })
 	for i, spec in { { 620, 0.35 }, { 230, 0.35 } } do
 		local half = CFrame.new(0, -i * 0.5, 0) * CFrame.Angles(math.pi / 2, 0, 0) -- lie flat
 		softLight(sun, half * CFrame.new(-spec[1] / 2, 0, 0), half * CFrame.new(spec[1] / 2, 0, 0), spec[1], spec[1], rgb(150, 236, 255), NumberSequence.new(spec[2]), true)
@@ -220,18 +222,18 @@ return function()
 		{ -78, 60, 20 }, { 84, 24, 26 }, { 96, 112, 18 }, { -104, 130, 28 }, { 70, 178, 24 }, { -66, 214, 18 },
 		{ 112, 250, 30 }, { -112, 290, 26 }, { 62, 322, 20 }, { -58, 356, 24 }, { 40, 430, 26 }, { -36, 452, 18 },
 	} do
-		softLight(rays, CFrame.new(spec[1] - 16, CEILING + 22, spec[2] + 34), CFrame.new(spec[1], -8, spec[2]), spec[3] * 0.9, spec[3] * 2.1, rgb(150, 226, 240),
+		softLight(rays, CFrame.new(spec[1] * 1.45 - 16, CEILING + 22, spec[2] * 1.3 + 34), CFrame.new(spec[1] * 1.45, -8, spec[2] * 1.3), spec[3] * 0.9, spec[3] * 2.1, rgb(150, 226, 240),
 			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) })).FaceCamera = true
 	end
 
 	-- Slow drifting specks give the open water scale.
-	local drift = part(water, "Drift", Vector3.new(HALF * 1.6, 40, 300), CFrame.new(0, FLOOR + 26, 190), C.cream, { Transparency = 1, CastShadow = false })
+	local drift = part(water, "Drift", Vector3.new(HALF * 1.6, 40, 440), CFrame.new(0, FLOOR + 26, 260), C.cream, { Transparency = 1, CastShadow = false })
 	local specks = Instance.new("ParticleEmitter")
 	specks.Texture = "rbxasset://textures/glow.png"
 	specks.Color = ColorSequence.new(rgb(220, 255, 250))
 	specks.Size = NumberSequence.new(0.35)
 	specks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) })
-	specks.Rate = 14
+	specks.Rate = 24
 	specks.Lifetime = NumberRange.new(9, 14)
 	specks.Speed = NumberRange.new(0.3, 0.9)
 	specks.SpreadAngle = Vector2.new(180, 180)
@@ -351,8 +353,8 @@ return function()
 		end,
 	}
 	for side, order in {
-		[1] = { "Boulders", "Shelves", "Spires", "Window", "Boulders", "Spires", "Shelves" },
-		[-1] = { "Spires", "Window", "Boulders", "Shelves", "Spires", "Boulders", "Window" },
+		[1] = { "Boulders", "Shelves", "Spires", "Window", "Boulders", "Spires", "Shelves", "Boulders", "Window" },
+		[-1] = { "Spires", "Window", "Boulders", "Shelves", "Spires", "Boulders", "Window", "Shelves", "Boulders" },
 	} do
 		for i, name in order do
 			local m = group(reef, (if side > 0 then "East" else "West") .. i .. name, "Model")
@@ -361,18 +363,19 @@ return function()
 	end
 
 	-- Home end: one calm composition, tallest off-centre.
+	local WIDER = HALF / 136 -- these rows were composed for a 136-stud half width
 	local back = group(reef, "HomeWall", "Model")
 	for _, s in {
 		{ "Boulder3", -128, -44, 46, 40, 40, 2 }, { "Spire1", -96, -56, 34, 82, 32, 1 }, { "Slab2", -62, -40, 46, 13, 30, 3 },
 		{ "Boulder1", -58, -52, 34, 34, 30, 4 }, { "Boulder2", -22, -50, 44, 27, 32, 1 }, { "Slab1", 14, -42, 50, 11, 30, 3 },
 		{ "Spire2", 34, -62, 38, 98, 34, 2 }, { "Spire1", 58, -54, 24, 60, 24, 1 }, { "Boulder3", 88, -46, 38, 29, 34, 4 }, { "Boulder1", 124, -44, 44, 45, 38, 3 },
 	} do
-		stone(back, s[1], s[2], s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.1)
+		stone(back, s[1], s[2] * WIDER, s[3], Vector3.new(s[4] * 1.35, s[5], s[6]), s[7], s[2] * 0.02)
 	end
-	kelpBed(back, -84, -30, 5, 1.1)
-	kelpBed(back, 66, -31, 4, 1)
+	kelpBed(back, -84 * WIDER, -30, 5, 1.1)
+	kelpBed(back, 66 * WIDER, -31, 4, 1)
 	for _, g in { { -112, -24, 1.2, 1 }, { -38, -27, 1, 2 }, { 104, -24, 1.2, 3 }, { 20, -26, 0.8, 1 } } do
-		garden(back, g[1], g[2], g[3], g[4])
+		garden(back, g[1] * WIDER, g[2], g[3], g[4])
 	end
 
 	-- Two receding ridges. Colour, not detail, carries the distance.
@@ -383,8 +386,8 @@ return function()
 			local reach = if layer == 1 then 1 else 1.42
 			local tall = random:NextNumber(46, 92) * (0.8 + layer * 0.25)
 			local kind = ({ "Boulder2", "Boulder3", "Spire2", "Boulder1", "Boulder3" })[i % 5 + 1]
-			local wide = random:NextNumber(60, 110)
-			local p = stone(distance, kind, math.sin(a) * 270 * reach, 215 + math.cos(a) * 400 * reach, Vector3.new(wide, tall, wide), 1, i * 1.3)
+			local wide = random:NextNumber(80, 130)
+			local p = stone(distance, kind, math.sin(a) * 350 * reach, MID_Z + math.cos(a) * 480 * reach, Vector3.new(wide, tall, wide), 1, i * 1.3)
 			p.Name = "FarRidge"
 			p.Color = C.far[layer]
 			p.CastShadow = false
@@ -394,9 +397,9 @@ return function()
 	-- Fish schools, moved by ReefAmbience. They keep above and beside the route.
 	local fish = group(root, "Fish")
 	for i, s in {
-		{ Vector3.new(-20, 52, 250), 74, 40, 16, 5, 0.9, rgb(44, 98, 140) }, { Vector3.new(40, 60, 90), 88, 34, 14, 6, 1, rgb(50, 110, 150) },
-		{ Vector3.new(108, 14, 126), 16, 9, 6, 3, 0.55, rgb(255, 170, 60) }, { Vector3.new(-116, 15, 190), 15, 10, 6, 3, 0.55, rgb(120, 220, 230) },
-		{ Vector3.new(-118, 13, 66), 13, 9, 5, 2.6, 0.5, rgb(250, 120, 160) }, { Vector3.new(34, 20, 402), 22, 12, 6, 3.2, 0.6, rgb(255, 210, 80) },
+		{ Vector3.new(-20, 52, 330), 100, 52, 16, 5, 0.9, rgb(44, 98, 140) }, { Vector3.new(50, 60, 120), 110, 46, 14, 6, 1, rgb(50, 110, 150) },
+		{ Vector3.new(172, 24, 150), 16, 9, 6, 3, 0.55, rgb(255, 170, 60) }, { Vector3.new(-176, 25, 268), 15, 10, 6, 3, 0.55, rgb(120, 220, 230) },
+		{ Vector3.new(-178, 23, 90), 13, 9, 5, 2.6, 0.5, rgb(250, 120, 160) }, { Vector3.new(34, 20, 532), 22, 12, 6, 3.2, 0.6, rgb(255, 210, 80) },
 	} do
 		local school = group(fish, "School" .. i, "Model")
 		school:SetAttribute("Centre", Vector3.new(0, FLOOR, 0) + s[1])
@@ -475,20 +478,24 @@ return function()
 		end
 	end
 
+	-- Spreads the wall outward but keeps everything near the opening where it was.
+	local function out(x)
+		return math.sign(x) * (45 + math.max(0, math.abs(x) - 45) * (HALF - 45) / 91)
+	end
 	-- Rock shoulders carry the arch into the reef edges, unequal on purpose.
 	for _, s in {
 		{ "Boulder1", 45, 9, 27, 29, 28, 3 }, { "Spire2", 66, 18, 30, 74, 30, 1 }, { "Slab1", 78, 6, 40, 14, 26, 4 }, { "Boulder3", 98, 14, 40, 38, 32, 2 }, { "Spire1", 126, 16, 30, 66, 30, 3 },
 		{ "Slab2", -47, 7, 34, 13, 26, 4 }, { "Boulder2", -56, 13, 30, 36, 28, 1 }, { "Boulder1", -84, 12, 38, 26, 30, 3 }, { "Spire1", -104, 20, 34, 88, 32, 2 }, { "Boulder3", -128, 14, 34, 40, 32, 4 },
 	} do
-		stone(exit, s[1], s[2], ARCH + s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.13, 0.03)
+		stone(exit, s[1], out(s[2]), ARCH + s[3], Vector3.new(if math.abs(s[2]) > 60 then s[4] * 1.5 else s[4], s[5], s[6]), s[7], s[2] * 0.13, 0.03)
 	end
 	garden(exit, 41, ARCH - 9, 0.95, 1)
 	garden(exit, -42, ARCH - 9, 0.95, 3)
-	garden(exit, 88, ARCH - 11, 1.2, 2)
-	garden(exit, -96, ARCH - 11, 1.1, 1)
-	kelpBed(exit, 62, ARCH - 5, 4, 1)
-	kelpBed(exit, -68, ARCH - 5, 5, 1.15)
-	kelpBed(exit, 116, ARCH - 6, 3, 1.1)
+	garden(exit, out(88), ARCH - 11, 1.2, 2)
+	garden(exit, out(-96), ARCH - 11, 1.1, 1)
+	kelpBed(exit, out(62), ARCH - 5, 4, 1)
+	kelpBed(exit, out(-68), ARCH - 5, 5, 1.15)
+	kelpBed(exit, out(116), ARCH - 6, 3, 1.1)
 
 	local safe = group(root, "SafeLine", "Model")
 	for _, offset in { -1.7, 1.7 } do
@@ -563,7 +570,7 @@ return function()
 		model:SetAttribute("Finished", index == HERO)
 
 		-- Local frame: origin at the gate centre on the sand, -Z runs into the plot, +X is to the right.
-		local middle = FIRST_ROW + (row - 1) * (PLOT + ROW_GAP) + PLOT / 2
+		local middle = FIRST_ROW + (row - 1) * (PLOT_W + ROW_GAP) + PLOT_W / 2
 		local gate = Vector3.new(side * LANE / 2, FLOOR, middle)
 		local frame = CFrame.lookAt(gate, gate + Vector3.new(side, 0, 0))
 		local function at(x, y, depth)
@@ -576,9 +583,9 @@ return function()
 			GateAnchor = { 0, 0, 0 },
 			SignAnchor = { -14.6, 0, -1.5 },
 			UpgradeAnchor = { -25, 0, -4.6 },
-			PetAreaAnchor = { 0, 0, 36 },
-			IncubatorAnchor = { -20, 0, 66 },
-			TrainerAnchor = { 20, 0, 66 },
+			PetAreaAnchor = { 0, 0, 60 },
+			IncubatorAnchor = { -37, 0, 124 },
+			TrainerAnchor = { 34, 0, 126 },
 		} do
 			local a = Instance.new("Attachment")
 			a.Name = name
@@ -593,11 +600,11 @@ return function()
 				part(model, "ReservedEdge", Vector3.new(math.abs(x1 - x0) + 1, 1.4, math.abs(d1 - d0) + 1),
 					at((x0 + x1) / 2, 0.7, (d0 + d1) / 2), grey)
 			end
-			curb(-PLOT / 2, 0, -GATE / 2, 0)
-			curb(GATE / 2, 0, PLOT / 2, 0)
-			curb(-PLOT / 2, PLOT, PLOT / 2, PLOT)
-			curb(-PLOT / 2, 0, -PLOT / 2, PLOT)
-			curb(PLOT / 2, 0, PLOT / 2, PLOT)
+			curb(-PLOT_W / 2, 0, -GATE / 2, 0)
+			curb(GATE / 2, 0, PLOT_W / 2, 0)
+			curb(-PLOT_W / 2, PLOT_D, PLOT_W / 2, PLOT_D)
+			curb(-PLOT_W / 2, 0, -PLOT_W / 2, PLOT_D)
+			curb(PLOT_W / 2, 0, PLOT_W / 2, PLOT_D)
 			for _, x in { -GATE / 2, GATE / 2 } do
 				part(model, "ReservedGatePost", Vector3.new(1.6, 3.6, 1.6), at(x, 1.8, 0), grey)
 			end
@@ -608,27 +615,29 @@ return function()
 		-- Art/15 and Art/16: lantern on every post, sign beside the gate, pad next to it on the lane side.
 		local fences = group(model, "Fence", "Model")
 		local lamps = group(model, "Lanterns", "Model")
-		for i = 0, 9 do
-			local along = -PLOT / 2 + 4 + i * 8
-			local deep = i * 8 + 4
-			fence(fences, at(along, 0, PLOT))
-			fence(fences, at(-PLOT / 2, 0, deep) * CFrame.Angles(0, math.pi / 2, 0))
-			fence(fences, at(PLOT / 2, 0, deep) * CFrame.Angles(0, -math.pi / 2, 0))
+		for i = 0, PLOT_W / 8 - 1 do
+			local along = -PLOT_W / 2 + 4 + i * 8
+			fence(fences, at(along, 0, PLOT_D))
+			lantern(lamps, at(along - 4, 4, PLOT_D), 1, false)
 			if math.abs(along) > GATE / 2 then
 				fence(fences, at(along, 0, 0))
 			end
-			-- One warm light every other side post, so the plot glows without many real lights.
-			lantern(lamps, at(along - 4, 4, PLOT), 1, false)
-			lantern(lamps, at(-PLOT / 2, 4, deep - 4), if i == 0 then 1.25 else 1, i % 5 == 0)
-			lantern(lamps, at(PLOT / 2, 4, deep + 4), 1, i % 5 == 4)
 			if i > 0 and math.abs(along - 4) > GATE / 2 then
 				lantern(lamps, at(along - 4, 4, 0), 1, false)
 			end
 		end
-		for _, corner in { { PLOT / 2, 0 }, { -PLOT / 2, PLOT }, { PLOT / 2, PLOT } } do
+		for i = 0, PLOT_D / 8 - 1 do
+			local deep = i * 8 + 4
+			fence(fences, at(-PLOT_W / 2, 0, deep) * CFrame.Angles(0, math.pi / 2, 0))
+			fence(fences, at(PLOT_W / 2, 0, deep) * CFrame.Angles(0, -math.pi / 2, 0))
+			-- Only a few posts carry a real light, so the plot glows cheaply.
+			lantern(lamps, at(-PLOT_W / 2, 4, deep - 4), if i == 0 then 1.25 else 1, i % 6 == 0)
+			lantern(lamps, at(PLOT_W / 2, 4, deep + 4), 1, i % 6 == 5)
+		end
+		for _, corner in { { PLOT_W / 2, 0 }, { -PLOT_W / 2, PLOT_D }, { PLOT_W / 2, PLOT_D } } do
 			part(fences, "CornerPost", Vector3.new(1.5, 4, 1.5), at(corner[1], 2, corner[2]), C.wood, { Material = Enum.Material.Wood })
 		end
-		lantern(lamps, at(PLOT / 2, 4, 0), 1.25, true)
+		lantern(lamps, at(PLOT_W / 2, 4, 0), 1.25, true)
 
 		local gateModel = group(model, "Gate", "Model")
 		for _, x in { -GATE / 2, GATE / 2 } do
@@ -714,7 +723,7 @@ return function()
 
 		-- Clam incubator: stone nest, a tall pearly fan, a fluted lower lip and a warm heart.
 		local clam = group(model, "ClamIncubator", "Model")
-		local clamAt = at(-20, 0, 66) * CFrame.Angles(0, math.pi + rad(14), 0) -- its -Z faces the gate
+		local clamAt = at(-37, 0, 124) * CFrame.Angles(0, math.pi + rad(14), 0) -- its -Z faces the gate
 		for i = 0, 10 do
 			local s = 0.3 + (i * 5 % 4) * 0.045
 			piece(clam, if i % 3 == 0 then "Slab1" else "Boulder" .. (i % 3), clamAt * CFrame.Angles(0, rad(i * 360 / 11), 0) * CFrame.new(0, 0, 7) * CFrame.Angles(0, i * 1.7, 0),
@@ -746,7 +755,7 @@ return function()
 
 		-- Current trainer: a glowing glass flow tube held by banded collars. Swimmers face along local X.
 		local trainer = group(model, "CurrentTrainer", "Model")
-		local tr = at(20, 0, 67) * CFrame.Angles(0, rad(-6), 0)
+		local tr = at(34, 0, 127) * CFrame.Angles(0, rad(-6), 0)
 		local LONG, TUBE, MID = 19, 8.6, 6.4
 		local steel, steelDark = rgb(150, 170, 192), rgb(92, 110, 140)
 		part(trainer, "Base", Vector3.new(LONG + 6, 1.2, 10), tr * CFrame.new(0, 0.6, 0), steelDark)
@@ -795,7 +804,7 @@ return function()
 
 		-- One stationary pet shows scale. Not a gameplay pet.
 		local pets = group(model, "PetPreview", "Model")
-		local petAt = at(4, 5, 34) * CFrame.Angles(0, math.pi + rad(24), 0)
+		local petAt = at(4, 5, 58) * CFrame.Angles(0, math.pi + rad(24), 0)
 		if not imported(pets, "SunnyPuff", petAt) then
 			local puff = group(pets, "TEMP_SunnyPuff", "Model")
 			ellipsoid(puff, "Body", Vector3.new(4, 3.4, 3.8), petAt * CFrame.new(0, 1.7, 0), C.yellow)
@@ -808,15 +817,18 @@ return function()
 
 		-- Planting stays in the back corners. The middle is open for pets and large eggs.
 		local plants = group(model, "Planting", "Model")
-		plantedRock(plants, -35, 74, 1.3, C.sponge[1], 3)
-		plantedRock(plants, 35.4, 76, 1.1, C.fan[2], 1)
-		piece(plants, "PlateCoral", at(-35.5, 0, 34), 0.55, C.plate[1])
-		piece(plants, "SeaGrass", at(-36, 0, 38), 0.5, C.kelp[3])
-		piece(plants, "Staghorn", at(36, 0, 28), 0.7, C.stag[2])
-		piece(plants, "SeaGrass", at(35.5, 0, 24), 0.55, C.kelp[1])
-		piece(plants, "Starfish", at(33, 0.05, 32), 0.6, C.sponge[1])
+		plantedRock(plants, -50.5, 137, 1.3, C.sponge[1], 3)
+		plantedRock(plants, 51, 140, 1.1, C.fan[2], 1)
+		piece(plants, "PlateCoral", at(-51, 0, 60), 0.75, C.plate[1])
+		piece(plants, "SeaGrass", at(-51.5, 0, 66), 0.6, C.kelp[3])
+		piece(plants, "Staghorn", at(51.5, 0, 44), 0.9, C.stag[2])
+		piece(plants, "SeaGrass", at(51.5, 0, 38), 0.6, C.kelp[1])
+		piece(plants, "Starfish", at(48, 0.05, 50), 0.6, C.sponge[1])
+		piece(plants, "FanCoral2", at(-52, 0, 26) * CFrame.Angles(0, 1.2, 0), 0.7, C.fan[3])
+		plantedRock(plants, 51, 92, 0.9, C.fan[1], 2)
+		piece(plants, "SeaGrass", at(-51.5, 0, 98), 0.6, C.kelp[1])
 		for i, x in { -3, 0.5, 3.5 } do
-			blade(plants, at(x, -0.3, 77 - i % 2) * CFrame.Angles(0, i, 0), 0.5 + i % 2 * 0.14, C.kelp[i])
+			blade(plants, at(x, -0.3, PLOT_D - 3 - i % 2) * CFrame.Angles(0, i, 0), 0.5 + i % 2 * 0.14, C.kelp[i])
 		end
 	end
 
@@ -838,7 +850,7 @@ return function()
 	end
 
 	-- Sparse bubbles from three vents beside the route.
-	for i, spot in { Vector3.new(-128, FLOOR + 1, 40), Vector3.new(128, FLOOR + 1, 150), Vector3.new(-46, FLOOR + 1, ARCH - 14) } do
+	for i, spot in { Vector3.new(-HALF + 6, FLOOR + 1, 40), Vector3.new(HALF - 6, FLOOR + 1, 150), Vector3.new(-46, FLOOR + 1, ARCH - 14) } do
 		local vent = part(home, "BubbleVent" .. i, Vector3.new(2, 0.4, 2), CFrame.new(spot), C.stoneDark, { Transparency = 1, CastShadow = false })
 		local bubbles = Instance.new("ParticleEmitter")
 		bubbles.Texture = "rbxasset://textures/whiteCircle.png"

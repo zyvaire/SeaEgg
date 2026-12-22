@@ -4,6 +4,35 @@ Current task: 02 — sanctuary lobby and first plot. Visual refinement built and
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
+## 02 | Bigger plots · 2026-12-22
+
+The owner asked for more room because the animals will be big. These dimensions replace the ones in the older sections below.
+
+| Item | Was | Now |
+|---|---|---|
+| Plot | 80 × 80 | 112 along the lane × 144 deep, about 2.5 times the area |
+| Gates (Z) | 74, 160, 246, 332 | 90, 208, 326, 444, still at X ±50 and 16 wide |
+| Safe line / arch / stub end | Z 380 / 396 / 486 | Z 508 / 524 / 614 |
+| Swimmable half width | 136 | 200 |
+
+- All eight footprints grew. Plot01 is still the only finished one.
+- The clam and trainer moved into the back corners. `IncubatorAnchor`, `TrainerAnchor` and `PetAreaAnchor` moved with them.
+- Reef scenes, home wall, arch wall, ridges, light, fish and caustics were refitted. The lane, gate width, swim height and swim scripts are unchanged.
+- Size is set by `PLOT_W` and `PLOT_D` at the top of `BuildSanctuary`. Keep both multiples of 8.
+
+| Test | Observed | Result |
+|---|---|---|
+| Spawn past the arch and home with held keys | 22 studs/s at Y 69.6, about 24 s from spawn to the arch | Pass |
+| Six test animals, each 37 × 20 × 24 studs | All fit, with a clear path down the middle. Temporary, not saved in the place | Pass |
+| 8-stud sphere sweep of the lane, plot and stations | Nothing solid in the way | Pass |
+| Reset twice | One mover, one sanctuary, one character | Pass |
+| Four main views | 60 fps, 83k to 373k triangles, 507 to 561 draw calls | Pass on this PC |
+| Studio Output | No game errors or warnings | Pass |
+
+One earlier held-key run stopped at Z 151. A logged repeat of the same run did not stop, so it was probably lost key input. Phone and lowest graphics were not rechecked at this size.
+
+Captures: `Captures/02-bigger-plots/`.
+
 ## 02 | Visual refinement · 2026-12-22
 
 Owner-approved pass on the sanctuary below. The swim scripts, route, plot positions, gates and collision were not changed. Dimensions in the next section still apply.

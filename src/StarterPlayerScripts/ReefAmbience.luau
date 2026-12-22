@@ -90,7 +90,7 @@ type Net = {
 	y: number, pitch: number, reach: number, wander: number, speed: number, layers: { { width: number, alpha: number } },
 	color: Color3, anchor: BasePart, cells: { [string]: { nodes: { Node }, strands: { Strand } } }, down: boolean,
 }
-local LANE_X, HOME_Z, FAR_Z = 134, -22, 484
+local LANE_X, HOME_Z, FAR_Z = 0, 0, 0 -- read from CausticSheet
 
 local function hash(x: number, y: number): number
 	return (math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1
@@ -202,6 +202,9 @@ task.spawn(function()
 	local water = workspace:WaitForChild("SeaEggSanctuary"):WaitForChild("Water")
 	local sheet = water:WaitForChild("CausticSheet") :: BasePart
 	local surface = water:WaitForChild("Surface") :: BasePart
+	LANE_X = sheet.Size.X / 2 - 2
+	HOME_Z = sheet.Position.Z - sheet.Size.Z / 2 + 2
+	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
 		y = sheet.Position.Y + 0.02, pitch = 6.6, reach = 74, wander = 1.1, speed = 0.8, down = false,
 		layers = { { width = 2.4, alpha = 0.2 }, { width = 0.85, alpha = 0.38 } },

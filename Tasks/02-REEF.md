@@ -1,11 +1,35 @@
-# 02 | One plot and one return
+# 02 | Sanctuary lobby — first authentic player plot
 
-After the swimming review, build one authentic plot and reserve the remaining seven in greybox. Use Art/15, Art/16 and Models/README.md. Start with an 80 × 80 stud plot, 16-stud gate, 100-stud lane, four plots facing four. Mirror the gates across the lane. Keep decorative fences low and non-snagging. Put a shell and trainer at the back. Check a swimmer can enter with a large egg. Review from the player's camera before replicating.
+Owner has authorized moving forward after rebuilding Task 01 on the correct Roblox account. This is a deliberately narrow visual and navigation milestone, not a full gameplay/economy implementation.
 
-Next tasks in order, one per session
+## 0. Protect the working swim build
+- Confirm the owner-approved SeaEggDev place and account before editing. Task 01 reported place ID 94619572429072 on the corrected account; never edit the earlier wrong-account place (91218565078434). If the live place differs, stop and ask. Confirm with owner that a local Studio backup exists; no publishing.
+- Follow WORKFLOW.md. Start a fresh `task/02-sanctuary` branch from current main. Main may not yet include the reviewed swim source: if missing, fetch and cherry-pick the reviewed Task 01 commit `653571f32fc088a2242bdfa6fbfa4b4b35e67a8f` into the task branch (not main). Stop if there is a conflict or unexplained live/source mismatch. Preserve live work; do not rebuild or duplicate the controller.
+- Fix the small review blocker in SwimMover: reject dash when input is inactive, cancel an in-progress dash on focus/menu/text interruption, retain cooldown, brake and maintain buoyancy. Test held controls and reset twice. Check horizontal + vertical speed and record the sustained vector; cap combined input to avoid a diagonal speed advantage while preserving pure horizontal 22 and pure vertical 15. Keep dash behavior explicit. Verify multiplier compatibility; record phone multitouch and gamepad as pending if unavailable.
+- Preserve the original Baseplate; remove only SeaEggTestLane once the lobby is safely built and the removal has been tested. Retain a recovery script and original lighting snapshot. Test global swimming at home, in a plot and past the exit.
 
-1. Hand-compose Coral Reef with a broken arch, clear return sightline, guardian and one nest.
-2. Build server-owned egg reservation, a sleeping guardian, wake cue, chase, catch and safe return. Test contested pickup with two clients.
-3. Place one delivered egg in the owner's clam, hatch SunnyPuff and award validated shell income once. Test disconnects and duplicate taps.
-4. Add current training, flippers, persistence, mobile menus and collection. Measure a complete round trip on a phone.
-5. Expand to eight live plots and three biomes. Check performance and gameplay before adding further zones, bosses, events or trading.
+## 1. Build the sanctuary geometry
+
+Read ART_DIRECTION.md, CLAUDE.md, Models/README.md, Art/15-Lobby-layout.png (grouping), Art/16-Plot-entrance.png (gate detail) and Art/01-Leaving-the-sanctuary.png. Images are visual references; written measurements and lane-facing gates take precedence. Build our own underwater environment, not exact copies of another game's assets or UI.
+
+- Establish a continuous shared sandy lane along world +Z, 100 studs wide; home on the -Z side. Four 80 x 80 stud plot footprints on each side, aligned in four rows. Each open 16-stud gate faces the central lane (left gates +X, right gates -X). Allow ~4–6 studs between rows if needed for readable dividers; record actual dimensions. Keep the lane absolutely clear of obstacle clutter. Put the exit arch at the +Z end and a short open transition stub beyond it. No loading, surfacing, forced depth changes or walking.
+- Choose the row nearest the initial spawn as the representative plot. Reserve all seven other plots with unobtrusive low greybox boundaries and gates; do not duplicate finished props yet. Keep one named model per plot with consistent local anchors for future sign, gate, incubator, trainer, upgrade pad and pet area. Organize new geometry under Workspace.SeaEggSanctuary. Use meaningful instance names. Use simple collision for floor and perimeter; decoration non-colliding. Fences are visual dividers, not a vertical swim barrier.
+- Use a pale warm rippled sand floor, layered blue-green limestone formations on the outer edges, deliberately composed coral/kelp clusters and open swimmable space. Design the exit arch as a distinctive open split-shell landmark with a warm amber pearl beacon and readable safe-zone boundary. No damaging or functional boundary yet.
+
+## 2. Finish exactly one representative plot
+
+Make this plot polished enough for art review from a real third-person gameplay camera, not just an aerial editor view. Follow Art/16: low cross-braced warm wooden fences with turquoise rope connectors, a generous gate, readable original wooden plot sign, glowing but restrained upgrade pad to one side of entrance, large open pet floor, rear shell incubator and current trainer separated on two sides. Keep the foreground low so all stations and gates read at swim height.
+
+- Import/preview our ReefFence.glb, UpgradePad.glb, SunnyPuff.glb and SunstripeEgg.glb via Studio's 3D importer if available. Follow the model README sizing and material guidance; fence post centers 8 studs, pad 5 studs diameter, SunnyPuff 4 studs, egg 3 studs. Keep reusable templates in a named asset folder, record actual bounds/IDs (no guessed asset IDs). If upload/import requires explicit permission or account action, stop that step and request owner intervention; use clearly labeled temporary mockups where needed. Never fetch untrusted free models or scripts.
+- Build the clam incubator and current trainer as original, coherent visual prototypes: layered scalloped pink-lavender shell on stone base; warm pearl/egg focal point; compact navy/turquoise machine, curved housing and directional current motif. Use reusable shapes and clean material breaks, no random primitive pile. A single SunnyPuff and SunstripeEgg may demonstrate scale as stationary nonfunctional preview models. Not actual timers, hatching or income.
+- Lighting: bright shallow-ocean cyan above, soft deeper blue-green distance, warm sandy contrast, subtle caustic accents and sparse bubbles. Make sunlight legible, shadows soft, and avoid heavy fog, blur, overglow, uniform neon or effects hiding silhouettes. Test low and high graphics. DO NOT add giant opaque water blocks or physics that fights the universal swim controller.
+- Keep existing mobile swimming HUD. No fake currency, copied UI, placeholder shop menus or unnecessary labels.
+
+## 3. Acceptance and report
+- Swimmer starts at normal swim height with a clear view of the lobby's exit, moves along central lane, turns into representative gate, swims to both stations and exits. Camera remains usable from both sides. Check near sand, normal travel depth and higher routes. Use a large temporary carry-size volume to check clearance, not an actual carry mechanic.
+- Two-player test if possible: independent cameras, no controller duplication, no collisions with cosmetic props, no stuck avatars; reset twice. Check Studio Output, note device and graphics quality. Report real mobile checks as pending if not tested; don't claim emulation establishes performance.
+- Capture real screenshots under Captures/02-sanctuary/: gameplay spawn facing exit; overhead showing eight reserved footprints; approach gate at player height; inside plot showing incubator, trainer and SunnyPuff; exit from safe side and return view; mobile landscape. Take a neutral-light comparison and note unresolved art problems. No generated imagery as evidence.
+- Keep editable source and reversible build tool(s)/asset mapping in src/ or tools/, document Studio hierarchy, real asset imports, geometry sizes, lighting, tests and save status in PROGRESS.md. Commit relevant files, push branch, mark review or blocked. Stop in Edit mode and obtain owner save confirmation. No automatic merge or publication.
+
+## Explicitly out of scope in Task 02
+No full coral-reef encounter, functional ownership, egg stealing, guardian AI, hatching, income, training upgrades, trading, additional biomes or seven finished duplicate plots. The next task will be the reef approach and first nest, after owner approves the lobby prototype. Only proceed after approval.

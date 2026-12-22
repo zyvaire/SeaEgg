@@ -1,12 +1,12 @@
 # Sea Egg | Handoff
 
-Current task: 04 — Coral Reef environment. Built and tested in Studio. Awaiting owner visual review.
+Current task: 04 — Coral Reef environment. Built and tested in Studio. Look approved by the owner on 2026-12-22.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
 ## 04 | Coral Reef environment · 2026-12-22
 
-Branch `task/04-coral-reef`, from main after the bases were merged. Awaiting owner visual review. No guardian AI, stealing, currency, hatching or further biomes.
+Branch `task/04-coral-reef`, from main after the bases were merged. Look approved by the owner on 2026-12-22. No guardian AI, stealing, currency, hatching or further biomes.
 
 - **Place:** `Workspace.SeaEggCoralReef`, 300 × 300 studs from the shell arch (Z 524) to Z 824, with 16 more swimmable studs before an invisible end wall at Z 840. Swimming height is still 100 studs. The swim scripts were not changed.
 - **Route:** open sand down the middle, at least 44 studs wide through the broken arch, with low swells up to 3.2 studs high. Banks up to 11 studs carry the reef into layered limestone cliffs on both sides.
@@ -370,7 +370,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner visual review of the Coral Reef, including a real phone. Do not start guardian AI, egg stealing or another biome before approval.
+Owner checks still open: try a real phone, look for pop-in on a full swim, and set max players to 8. Do not start guardian AI, egg stealing or another biome without an owner brief.
 
 ## Report after each session
 

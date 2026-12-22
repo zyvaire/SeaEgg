@@ -9,7 +9,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local Spectacle = require(script.Parent.HatchSpectacle)
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local EggConfig = require(shared:WaitForChild("EggConfig"))
@@ -17,7 +17,7 @@ local ItemModels = require(shared:WaitForChild("ItemModels"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local EggEffects = require(script.Parent.Parent:WaitForChild("EggClient"):WaitForChild("EggEffects"))
-local Labels = require(script.Parent.Labels)
+
 local MutationFx = require(script.Parent.MutationFx)
 
 export type Hatch = {
@@ -76,7 +76,9 @@ end
 function HatchView.start()
 	-- A skin that is still downloading would leave the first creature of its kind invisible for a moment.
 	task.spawn(function()
-		local first = {}
+		local first: {Instance} = {}
+		local sample = script:FindFirstChild("AbyssalBloom")
+		if sample and sample:IsA("Sound") and sample.SoundId ~= "" then table.insert(first, sample) end
 		for _, mutation in MutationConfig.List do
 			table.insert(first, ItemModels.creature("SunnyPuff", "Normal", mutation.id))
 		end
@@ -105,7 +107,7 @@ function HatchView.play(hatch: Hatch)
 	if (workspace.CurrentCamera.CFrame.Position - hatch.at.Position).Magnitude > SEEN_WITHIN then
 		return
 	end
-	local calm = GuiService.ReducedMotionEnabled
+	local calm = GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("SeaEggHatchFX") == "Reduced"
 	local mutation = MutationConfig.ById[hatch.mutation]
 	local scale = SizeConfig.ById[hatch.size].scale
 	local egg = ItemModels.egg(hatch.egg, hatch.size)
@@ -118,6 +120,21 @@ function HatchView.play(hatch: Hatch)
 	folder.Name = "HatchShell"
 	folder.Parent = workspace
 	Debris:AddItem(folder, 4)
+	local ok, result = pcall(Spectacle.new, folder, hatch, middle.Position, scale)
+	local visual: any = result
+	if not ok then
+		warn("Hatch VFX setup failed", visual)
+		visual = nil
+	end
+	local function drawFX(t: number, center: Vector3)
+		if type(visual) == "function" then
+			local success, reason = pcall(visual, t, center)
+			if not success then
+				warn("Hatch VFX playback failed", reason)
+				visual = nil
+			end
+		end
+	end
 	for _, piece in shells[hatch.egg] or {} do
 		local part = piece.part:Clone()
 		part.Size *= scale
@@ -129,13 +146,29 @@ function HatchView.play(hatch: Hatch)
 	light.Range = 10 * scale
 	light.Brightness = 0
 	light.Parent = body
-	EggEffects.play("Crack", body)
+	-- Optional preloaded audio template. Keep the existing sound set as a fallback.
+	local custom = false
+	local sample = script:FindFirstChild("AbyssalBloom")
+	if hatch.mutation == "Abyssal" and sample and sample:IsA("Sound") and sample.SoundId ~= "" and sample.IsLoaded then
+		local at = Instance.new("Attachment")
+		at.Parent = workspace.Terrain
+		at.WorldPosition = middle.Position
+		Debris:AddItem(at, 5)
+		local cue = sample:Clone()
+		cue.Looped = false
+		cue.Parent = at
+		cue:Play()
+		custom = true
+	else
+		EggEffects.play("Crack", body)
+	end
 
 	-- 1. Shaking, a little harder each moment.
 	wait(0.28, function(t)
 		local sway = if calm then 0 else math.sin(t * 34) * 0.13 * (0.4 + t)
 		egg:PivotTo(hatch.at * CFrame.Angles(sway * 0.5, 0, sway))
 		light.Brightness = t
+		drawFX(-0.52 + t*0.28, middle.Position)
 	end)
 
 	-- 2. The seams open and light shows through. The inner ball is what glows.
@@ -162,14 +195,20 @@ function HatchView.play(hatch: Hatch)
 		end
 		core.CFrame = now
 		light.Brightness = 1 + t
+		drawFX(-0.24 + t*0.24, middle.Position)
 	end)
 
 	-- 3. Burst. The creature swells out while the shell drifts away.
 	egg:Destroy()
-	local strength = scale * (1 + mutation.fanfare * 0.25)
-	EggEffects.burst(middle.Position, 1.8 * strength, "Hatch")
-	if mutation.fanfare > 0 then
-		EggEffects.burst(middle.Position, 2.2 * strength, "Fanfare" .. mutation.fanfare, mutation.colour)
+	if not custom then
+		local soundAt = Instance.new("Attachment")
+		soundAt.Parent = workspace.Terrain
+		soundAt.WorldPosition = middle.Position
+		Debris:AddItem(soundAt, 5)
+		EggEffects.play("Hatch", soundAt)
+		if mutation.fanfare > 0 then
+			EggEffects.play("Fanfare" .. mutation.fanfare, soundAt)
+		end
 	end
 	local creature = ItemModels.creature(hatch.species, hatch.size, hatch.mutation)
 	local full = creature:GetScale()
@@ -183,46 +222,33 @@ function HatchView.play(hatch: Hatch)
 	creature:ScaleTo(full * 0.25)
 	creature:PivotTo(middle)
 	creature.Parent = workspace
-	if mutation.fanfare >= 2 then -- a ring of colour racing out over the sand
-		local ring = Instance.new("Part")
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Material = Enum.Material.Neon
-		ring.Color = mutation.colour
-		ring.Transparency = 0.35
-		ring.Anchored = true
-		ring.CanCollide, ring.CanTouch, ring.CanQuery, ring.CastShadow = false, false, false, false
-		ring.Size = Vector3.new(0.1, 2, 2)
-		ring.CFrame = CFrame.new(hatch.at.Position + Vector3.yAxis * 0.15) * CFrame.Angles(0, 0, math.rad(90))
-		ring.Parent = folder
-		local reach = 16 + mutation.fanfare * 8
-		TweenService:Create(ring, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.1, reach, reach), Transparency = 1 }):Play()
-	end
 	local spin = {}
 	for i, piece in pieces do
 		spin[i] = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5
 	end
 	local function drift(t: number) -- seconds since the burst
 		for i, piece in pieces do
-			local out = piece.out * scale * 5.5 * (1 - math.exp(-3.2 * t))
+			local out = piece.out * scale * (if calm then 1.1 else 5.5) * (1 - math.exp(-3.2 * t))
 			local fall = Vector3.new(0, 1.6 * t - 2.4 * t * t, 0)
-			local turn = spin[i] * t
+			local turn = if calm then Vector3.zero else spin[i] * t
 			piece.part.CFrame = middle * CFrame.new(out) * piece.offset * CFrame.Angles(turn.X, turn.Y, turn.Z) + fall
 			piece.part.Transparency = math.clamp((t - 0.5) / 0.7, 0, 1)
 		end
 	end
 	wait(0.38, function(t)
-		local back = 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2 -- overshoots a little, then settles
+		local back = if calm then t else 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2 -- overshoots a little, then settles
 		creature:ScaleTo(full * (0.25 + 0.75 * back))
 		creature:PivotTo(middle:Lerp(rest, 1 - (1 - t) ^ 2))
 		core.Transparency = math.min(1, t * 3)
+		drawFX(t * 0.38, creature:GetPivot().Position)
 		drift(t * 0.38)
 	end)
 	core:Destroy()
 	local sparks = MutationFx.apply(creature, hatch.mutation, 4)
 	if sparks then
-		sparks:Emit(4 + mutation.fanfare * 6)
+		sparks:Emit(if calm then 1 else 3 + mutation.fanfare * 2)
 	end
-	local label = Labels.creature(creature.PrimaryPart :: BasePart, hatch, creature:GetExtentsSize().Y / 2 + 0.6, 90)
+	-- Keep the placement and hotbar labels; avoid a second floating card over the face.
 
 	-- 4. It hovers for a moment, then goes to its new owner. They already have it, so nothing waits for this.
 	local mine = Players:GetPlayerByUserId(hatch.owner)
@@ -231,13 +257,14 @@ function HatchView.play(hatch: Hatch)
 		local s = t * 1.7
 		creature:PivotTo(rest * CFrame.new(0, math.sin(s * 3) * 0.25, 0) * CFrame.Angles(0, if calm then 0 else math.sin(s * 2.2) * 0.35, 0))
 		shine.Brightness = 1.2 * (1 - t)
+		drawFX(0.38 + s, creature:GetPivot().Position)
 		drift(0.38 + s)
 		for _, part in CollectionService:GetTagged("SeaEggCreature") do
 			placed = placed or (part:IsA("BasePart") and (part.Position - hatch.at.Position).Magnitude < 5 * scale)
 		end
 		return placed
 	end)
-	label.gui:Destroy()
+	drawFX(3, creature:GetPivot().Position)
 	local from = creature:GetPivot()
 	wait(if placed then 0.01 else 0.3, function(t)
 		local character = mine and mine.Character
@@ -250,3 +277,4 @@ function HatchView.play(hatch: Hatch)
 end
 
 return HatchView
+

@@ -28,6 +28,9 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ReplicatedStorage/SeaEgg/KingPufferPose.luau` | `ReplicatedStorage.SeaEgg.KingPufferPose` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/ReefGuardianPose.luau` | `ReplicatedStorage.SeaEgg.ReefGuardianPose` | ModuleScript |
 | `src/StarterPlayerScripts/ReefGarden.client.luau` | `StarterPlayer.StarterPlayerScripts.ReefGarden` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/ReefLife.luau` | `StarterPlayer.StarterPlayerScripts.ReefLife` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/ReefSound.luau` | `StarterPlayer.StarterPlayerScripts.ReefSound` (cosmetic only) | LocalScript |
+| `src/ReplicatedStorage/SeaEgg/ReefLifeConfig.luau` | `ReplicatedStorage.SeaEgg.ReefLifeConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -82,6 +85,8 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PrepareCollection.luau` | `ServerStorage.SeaEggTools.PrepareCollection` | ModuleScript |
 | `tools/InstallReef09.luau` | Command bar, once, in Edit | not installed |
 | `tools/DressReef09.luau` | `ServerStorage.SeaEggTools.DressReef09` | ModuleScript |
+| `tools/ReefTerrain09B.luau` | `ServerStorage.SeaEggTools.ReefTerrain09B`, run first | ModuleScript |
+| `tools/ReefPolish09B.luau` | `ServerStorage.SeaEggTools.ReefPolish09B`, run second | ModuleScript |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
@@ -97,6 +102,14 @@ require(t.BuildSanctuary:Clone())()
 `tools/MakeMutationTextures.ps1` makes the three images in `Models/Mutations`. Uploaded as Overlay 94522541062837, Metal 97173759469439, Glow 116129884939919.
 
 Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the original look), `BuildTestLane.luau` and `RemoveTestLane.luau` (Task 01 lane, now removed from the place).
+
+## Environment 09B, built in Edit
+
+- `Workspace.Terrain`: seabed and cliffs, custom material slots 23 to 41. Old sand and stone parts stay, invisible, because guardians steer by them.
+- `SeaEggCoralReef.Polish09B`: `Lane`, `GoldenReef`, `Ember`, `Moon` planting, non-colliding.
+- `SeaEggSanctuary.Water`: `Surface` material changed, `FarWater1` to `4` added.
+- `ReplicatedStorage.SeaEgg.ReefLifeKit`: the reef fish part.
+- Attributes `Was09B`, `Lift09B`, `Fans09B` record what was changed, so both tools can run again.
 
 ## Coral Reef 09 assets
 

@@ -1,67 +1,279 @@
 --!strict
--- Cosmetic only, on this client. Swaps small scenery for simple shapes at a distance, and keeps the
--- shell arch visible from spawn on low graphics, where Roblox stops drawing parts about 500 studs away.
+-- Cosmetic only, on this client. Swaps small scenery for simple shapes at a distance, stops drawing what is only a few
+-- pixels tall, draws fewer kelp blades on low graphics, and keeps the shell arch visible from spawn on low graphics, where
+-- Roblox stops drawing parts about 500 studs away. Guardians and eggs are never touched.
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local UserSettings = UserSettings():GetService("UserGameSettings")
 
-local FAR_AT = 115 -- studs, unless the part has a FarAt attribute. 
-local GONE = 70 -- far shapes stop being drawn at this many times their own size, when only a few pixels tall
-local ACROSS = 0.55 -- and sooner on the other side of the shell arch, where its rocks hide most of the view
-local LOW_FACTOR = 0.65 -- swap sooner on low graphics
-local OVERLAP = 4 -- the simple shape appears first, so nothing blinks out
+local FAR_AT = 115 -- studs, unless the part has a FarAt attribute
+local OVERLAP = 4 -- a simple shape with no matching detailed one appears this early, so nothing blinks out
+local BAND = 2 -- a shape goes this much later than it comes, so nothing flickers at the edge
 local PER_FRAME = 400
+local SWAPS = 60 -- at most this many in one frame: a respawn or a new tier is spread over several
+local LINGER = 3 -- frames the old shape stays while the new one gets ready
+
+-- near: the share of FarAt at which detail gives way, never closer than `soonest`. gone: a simple shape is no longer drawn
+-- at this many times its own size (24 is about 10 pixels tall on a phone), but always up to `least` studs, and `past` studs
+-- after the swap. across: sooner still on the other side of the shell arch, whose rocks hide most of the view. Low does
+-- without that: its range is short already, and the reef would fill in all at once on swimming through the gate.
+-- kelp: the share of the blades that is drawn.
+type Tier = { near: number, soonest: number, gone: number, least: number, past: number, across: number, kelp: number }
+local FULL: Tier = { near = 1, soonest = 0, gone = 70, least = 0, past = 60, across = 0.55, kelp = 1 }
+local LOW: Tier = { near = 0.45, soonest = 36, gone = 24, least = 150, past = 20, across = 1, kelp = 0.5 }
+local tier = FULL
 
 ------------------------------------------------------------------ near and far shapes
-type Item = { part: BasePart, near: boolean, at: number, gone: number, shown: boolean? }
-local items: { Item } = {}
-local slot: { [Instance]: number } = {}
+-- A detailed shape and the simple one in the same place are one item, so they change over together.
+-- shape: 1 the detailed one is drawn, 2 the simple one, 0 neither, -1 not decided yet.
+type Item = {
+	near: BasePart?, far: BasePart?, spot: Vector3, at: number, size: number, key: string?, gate: boolean, shared: boolean,
+	limit: number, gone: number, across: number, shape: number, list: { any }, i: number,
+}
+local still: { Item }, moving: { Item } = {}, {} -- fish swim about, everything else stays where it is
+local owner: { [Instance]: Item } = {}
+local waiting: { [string]: Item } = {} -- items with one of the two shapes missing
+local leaving: { [BasePart]: number } = {} -- shapes to hide, and the frame in which to do it
+local left = 0 -- items to look at before the camera's last move is dealt with
+local frame = 0
+local archAt: Vector3? = nil
 
-local function track(tag: string, near: boolean)
-	local function add(part: Instance)
-		if part:IsA("BasePart") and not slot[part] then
-			local at = (part:GetAttribute("FarAt") or FAR_AT) :: number
-			local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
-			table.insert(items, { part = part, near = near, at = at, gone = math.max(at + 60, size * GONE) })
-			slot[part] = #items
-		end
+local function measure(item: Item)
+	local limit = math.max(item.at * tier.near, math.min(item.at, tier.soonest))
+	if item.near and not item.far and not item.shared then
+		limit = math.max(limit, math.min(item.at, item.size * tier.gone)) -- nothing takes its place, so big ones stay
 	end
-	CollectionService:GetInstanceAddedSignal(tag):Connect(add)
-	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
-		local i = slot[part]
-		if i then
-			local last = items[#items]
-			items[i] = last
-			slot[last.part] = i
-			slot[part] = nil
-			items[#items] = nil
+	local far = if item.gate then FULL else tier -- the shell gate is a landmark on low graphics too
+	item.limit = limit
+	item.gone = math.max(limit + far.past, item.size * far.gone, far.least)
+	item.across = far.across
+end
+
+local function add(part: Instance, near: boolean)
+	if not part:IsA("BasePart") or owner[part] then
+		return
+	end
+	local model = part.Parent
+	local swims = model ~= nil and model:HasTag("SeaEggSchool")
+	local spot = part.Position
+	local key: string? = nil
+	if not swims then
+		local name = if near then part.Name else string.gsub(part.Name, "Far$", "")
+		key = string.format("%s %.2f %.2f %.2f", name, spot.X, spot.Y, spot.Z)
+	end
+	local item = if key then waiting[key] else nil
+	if item and (if near then item.near else item.far) == nil then
+		waiting[key :: string] = nil
+	else
+		local list = if swims then moving else still
+		local new: Item = {
+			near = nil, far = nil, spot = spot, at = (part:GetAttribute("FarAt") or FAR_AT) :: number,
+			size = math.max(part.Size.X, part.Size.Y, part.Size.Z), key = key, gate = part:FindFirstAncestor("ExitArch") ~= nil,
+			-- A fence is one detailed mesh with its simple rails beside it in the same model.
+			shared = model ~= nil and model:IsA("Model") and model.PrimaryPart == part,
+			limit = 0, gone = 0, across = 1, shape = -1, list = list, i = #list + 1,
+		}
+		list[new.i] = new
+		if key then
+			waiting[key] = new
 		end
+		item = new
+	end
+	local mine = item :: Item
+	if near then
+		mine.near = part
+	else
+		mine.far = part
+	end
+	measure(mine)
+	mine.shape = -1
+	owner[part] = mine
+	left = #still
+end
+
+local function remove(part: Instance)
+	local item = owner[part]
+	if not item then
+		return
+	end
+	owner[part] = nil
+	leaving[part :: BasePart] = nil
+	if item.near == part then
+		item.near = nil
+	else
+		item.far = nil
+	end
+	local key = item.key
+	if item.near or item.far then
+		measure(item)
+		item.shape = -1
+		if key then
+			waiting[key] = item -- the other shape may stream in again
+		end
+	else
+		if key and waiting[key] == item then
+			waiting[key] = nil
+		end
+		local list = item.list
+		local last = list[#list]
+		list[item.i] = last
+		last.i = item.i
+		list[#list] = nil
+	end
+	left = #still
+end
+
+for tag, near in { SeaEggNear = true, SeaEggFar = false } do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
+		add(part, near)
 	end)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(remove)
 	for _, part in CollectionService:GetTagged(tag) do
-		add(part)
+		add(part, near)
 	end
 end
-track("SeaEggNear", true)
-track("SeaEggFar", false)
 
-local archAt: Vector3? = nil
-local cursor = 0
-local function updateDetail(eye: Vector3)
-	local level = UserSettings.SavedQualityLevel.Value
-	local factor = if level > 0 and level <= 3 then LOW_FACTOR else 1
+-- The art tools hide an old piece by taking its tags away. From then on it is theirs, so every write asks for a tag first.
+local function paint(part: BasePart, clear: number)
+	if part:HasTag("SeaEggNear") or part:HasTag("SeaEggFar") then
+		part.Transparency = clear
+	end
+end
+local function hide(part: BasePart, later: boolean)
+	if later then
+		leaving[part] = frame + LINGER
+	else
+		leaving[part] = nil
+		paint(part, 1)
+	end
+end
+local function draw(item: Item, shape: number)
+	local near, far = item.near, item.far
+	local shown = if shape == 1 then near elseif shape == 2 then far else nil
+	local later = shown ~= nil and item.shape >= 0
+	item.shape = shape
+	if shown then
+		leaving[shown] = nil
+		paint(shown, 0)
+	end
+	if near and near ~= shown then
+		hide(near, later)
+	end
+	if far and far ~= shown then
+		hide(far, later)
+	end
+end
+
+-- Looks at the next `count` items and returns where it got to and how many it did not reach.
+local function sweep(list: { Item }, cursor: number, count: number, eye: Vector3): (number, number)
 	local line = if archAt then archAt.Z else math.huge
-	for _ = 1, math.min(PER_FRAME, #items) do
-		cursor = cursor % #items + 1
-		local item = items[cursor]
-		local at = item.part.Position
-		local away = (at - eye).Magnitude
-		local gone = if (at.Z > line) ~= (eye.Z > line) then item.gone * ACROSS else item.gone
-		local limit = item.at * factor
-		local shown = if item.near then away < limit else away > limit - OVERLAP and away < gone
-		if shown ~= item.shown then
-			item.shown = shown
-			item.part.Transparency = if shown then 0 else 1
+	local swaps = 0
+	while count > 0 and swaps < SWAPS do
+		cursor = cursor % #list + 1
+		count -= 1
+		local item = list[cursor]
+		local near, was = item.near, item.shape
+		local spot = if near and list == moving then near.Position else item.spot
+		local away = (spot - eye).Magnitude
+		local gone = if (spot.Z > line) ~= (eye.Z > line) then item.gone * item.across else item.gone
+		local shape = 0
+		if near and away < item.limit + (if was == 1 then BAND else 0) then
+			shape = 1
+		elseif item.far and away < gone + (if was == 2 then BAND else 0) then
+			-- With no detailed partner here, the simple shape has to know by itself when it is too close.
+			if near or away > item.limit - OVERLAP - (if was == 2 then BAND else 0) then
+				shape = 2
+			end
 		end
+		if shape ~= was then
+			swaps += if was < 0 then 0 else 1
+			draw(item, shape)
+		end
+	end
+	return cursor, count
+end
+
+local eyeWas = Vector3.zero
+local cursor, swimmer = 0, 0
+local function updateDetail(eye: Vector3)
+	for part, when in leaving do
+		if frame >= when then
+			leaving[part] = nil
+			paint(part, 1)
+		end
+	end
+	if (eye - eyeWas).Magnitude > 0.5 then
+		eyeWas = eye
+		left = #still
+	end
+	if left > 0 then
+		local count = math.min(PER_FRAME, left)
+		local missed
+		cursor, missed = sweep(still, cursor, count, eye)
+		left -= count - missed
+	end
+	if #moving > 0 then
+		swimmer = sweep(moving, swimmer, math.min(16, #moving), eye)
+	end
+end
+
+------------------------------------------------------------------ kelp
+-- On low graphics half the blades are left out: always the same ones, picked by their place in the bed.
+local function thin(model: Instance)
+	local phase = (model:GetAttribute("Phase") or 0) :: number
+	for i = 1, 3 do
+		local section = model:WaitForChild("Section" .. i, 5)
+		if not section or not section:IsA("BasePart") or not model:HasTag("SeaEggKelp") then
+			return
+		end
+		-- How see-through it was stays on the section itself, so it is still known after streaming out and in.
+		local was = section:GetAttribute("Thinned")
+		if phase * 97.13 % 1 < tier.kelp then
+			if was then
+				section.Transparency = was
+				section:SetAttribute("Thinned", nil)
+			end
+		else
+			if not was then
+				section:SetAttribute("Thinned", section.Transparency)
+			end
+			section.Transparency = 1
+		end
+	end
+end
+CollectionService:GetInstanceAddedSignal("SeaEggKelp"):Connect(thin)
+
+------------------------------------------------------------------ low graphics
+-- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
+local function lite(): boolean
+	local level = UserSettings.SavedQualityLevel.Value
+	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
+end
+
+local function setTier(low: boolean)
+	tier = if low then LOW else FULL
+	for _, list in { still, moving } do
+		for _, item in list do
+			measure(item)
+		end
+	end
+	left = #still
+	for _, model in CollectionService:GetTagged("SeaEggKelp") do
+		task.spawn(thin, model)
+	end
+end
+local current = lite()
+setTier(current)
+
+-- A new setting has to last a second, so dragging the graphics slider does not redraw the reef at every step.
+local changed = 0
+local function checkTier(dt: number)
+	changed = if lite() == current then 0 else changed + dt
+	if changed > 1 then
+		changed = 0
+		current = not current
+		setTier(current)
 	end
 end
 
@@ -106,6 +318,7 @@ task.spawn(function()
 		table.insert(rest, part.CFrame)
 	end
 	archAt = pearl.Position
+	left = #still
 end)
 
 local function updateArch(eye: Vector3)
@@ -127,8 +340,10 @@ local function updateArch(eye: Vector3)
 	end
 end
 
-RunService.PreRender:Connect(function()
+RunService.PreRender:Connect(function(dt)
+	frame += 1
 	local eye = workspace.CurrentCamera.CFrame.Position
+	checkTier(dt)
 	updateDetail(eye)
 	updateArch(eye)
 end)

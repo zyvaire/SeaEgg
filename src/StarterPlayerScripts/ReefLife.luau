@@ -1,8 +1,9 @@
 --!strict
--- Cosmetic only, on this client: the colour of the water around the camera, fish that thread through the coral, large
--- shapes in the haze, swaying fans and grass, drifting specks and stray bubbles. It never touches the diver, the camera
--- or anything a player can use. Phones and low graphics get less of it. Reduce Motion holds the scenery still.
+-- Cosmetic only, on this client: the colour of the water around the camera, fish that thread through the coral, a whale and
+-- a shark in the haze, swaying fans and grass, drifting specks and stray bubbles. It never touches the diver, the camera
+-- or anything a player can use. Phones and low graphics get less of it. Reduce Motion lets the scenery come to rest.
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +13,6 @@ local UserSettings = UserSettings():GetService("UserGameSettings")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local Config = require(shared:WaitForChild("ReefLifeConfig") :: ModuleScript) :: any
-local fishShape = shared:WaitForChild("ReefLifeKit"):WaitForChild("ReefFish") :: BasePart
 
 local function lite(): boolean
 	local level = UserSettings.SavedQualityLevel.Value
@@ -75,138 +75,372 @@ local function updateMood(eye: Vector3, dt: number)
 	end
 end
 
------------------------------------------------------------------- fish on closed paths
--- Each path is walked by distance, so nobody speeds up on long stretches. Fish lean into the turns.
-type Path = { points: { Vector3 }, marks: { number }, spots: { Vector3 }, long: number, middle: Vector3, reach: number }
-local STEPS = 14
-local function newPath(points: { Vector3 }): Path
-	local spots, marks, long, middle = {}, {}, 0, Vector3.zero
+------------------------------------------------------------------ wildlife
+-- Where an animal is follows from the clock alone: how far along its loop, where in its group, how its tail stands. So
+-- animals can be moved less often, hidden or left out at any time, and are exactly right again at once.
+local TAU, UP = math.pi * 2, Vector3.yAxis
+local KIT = { "BlueWhale", "ReefShark", "ReefTang", "SunAngel", "FlashDart", "EmberShelf", "EmberKelp", "MoonCrystal", "GoldenCrown", "TableCoral" }
+local few = lite()
+local parts: { BasePart }, frames: { CFrame } = {}, {}
+
+type Path = { at: { Vector3 }, way: { Vector3 }, bend: { number }, step: number, long: number, middle: Vector3, reach: number }
+-- A closed loop that passes close to the points. Its bend changes gradually, so nothing snaps round. `bend` is the turn to
+-- the left per stud, evened out over `soft` studs either way.
+local function newPath(points: { Vector3 }, grain: number, soft: number): Path
+	local fine: { Vector3 }, marks: { number }, long = {}, {}, 0
 	local n = #points
 	for i = 1, n do
 		local a, b, c, d = points[(i - 2) % n + 1], points[i], points[i % n + 1], points[(i + 1) % n + 1]
-		middle += b / n
-		for k = 0, STEPS - 1 do
-			local f = k / STEPS
-			local at = 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f)
-			if #spots > 0 then
-				long += (at - spots[#spots]).Magnitude
+		for k = 0, 15 do
+			local f = k / 16
+			local g = 1 - f
+			local at = (a * g ^ 3 + b * (3 * f ^ 3 - 6 * f ^ 2 + 4) + c * (3 * g ^ 3 - 6 * g ^ 2 + 4) + d * f ^ 3) / 6
+			if #fine > 0 then
+				long += (at - fine[#fine]).Magnitude
 			end
-			table.insert(spots, at)
+			table.insert(fine, at)
 			table.insert(marks, long)
 		end
 	end
-	long += (spots[1] - spots[#spots]).Magnitude
-	local reach = 0
-	for _, at in points do
-		reach = math.max(reach, (at - middle).Magnitude)
-	end
-	return { points = points, marks = marks, spots = spots, long = long, middle = middle, reach = reach }
-end
-local function along(path: Path, distance: number): Vector3
-	distance %= path.long
-	local lo, hi = 1, #path.marks
-	while lo < hi do
-		local mid = (lo + hi + 1) // 2
-		if path.marks[mid] <= distance then
-			lo = mid
-		else
-			hi = mid - 1
-		end
-	end
-	local from, to = path.spots[lo], path.spots[lo % #path.spots + 1]
-	local stop = path.marks[lo + 1] or path.long
-	return from:Lerp(to, (distance - path.marks[lo]) / math.max(stop - path.marks[lo], 0.001))
-end
+	long += (fine[1] - fine[#fine]).Magnitude
+	table.insert(fine, fine[1])
+	table.insert(marks, long)
 
-type Swimmer = { part: BasePart, tail: BasePart?, rest: CFrame, joint: CFrame, whale: boolean, path: Path, start: number, speed: number, side: number, up: number, seed: number, ahead: number, sight: number, wag: number }
-local swimmers: { Swimmer } = {}
-local kit = shared:FindFirstChild("Tidegarden")
-local species = {"SunAngel","FlashDart","ReefTang"}
-local function addFish(name: string, path: Path, count: number, size: Vector3, colour: Color3, speed: number, spread: number, sight: number, big: boolean)
+	-- The same loop in even steps, so a distance leads straight to its place.
+	local count = math.round(long / grain)
+	local path: Path = { at = {}, way = {}, bend = {}, step = long / count, long = long, middle = Vector3.zero, reach = 0 }
+	local k = 1
+	for i = 0, count - 1 do
+		local d = i * path.step
+		while marks[k + 1] < d do
+			k += 1
+		end
+		local at = fine[k]:Lerp(fine[k + 1], (d - marks[k]) / (marks[k + 1] - marks[k]))
+		table.insert(path.at, at)
+		path.middle += at / count
+	end
 	for i = 1, count do
-		local template = kit and kit:FindFirstChild(name)
-		local seed = i * 2.399 + path.long
-		local scale = 1 + 0.09 * math.sin(seed * 7)
-		local part: BasePart
-		local tail: BasePart? = nil
-		local joint = CFrame.identity
-		local rest = CFrame.identity
-		if template and template:IsA("Model") and template.PrimaryPart then
-			part = template.PrimaryPart:Clone()
-			if big then
-				local fin = template:FindFirstChild("Tail")
-				if fin and fin:IsA("BasePart") then
-					tail = fin:Clone()
-					joint = CFrame.new(template:GetAttribute("Joint"))
-					rest = joint:Inverse() * part.CFrame:ToObjectSpace(fin.CFrame)
-				end
-			else
-				part.Size *= scale
-			end
-		else
-			part = fishShape:Clone()
-			part.Size = size * scale
-			part.Color = colour
-			part.Transparency = if big then 0.4 else 0
-		end
-		table.insert(swimmers, {
-			part = part, tail = tail, joint = joint, rest = rest, whale = name == "BlueWhale", path = path, start = -i * spread * 1.3 * (0.8 + 0.4 * math.sin(seed)), speed = speed, seed = seed,
-			side = math.sin(seed * 3) * spread, up = math.cos(seed * 5) * spread * 0.6, ahead = math.max(1.2, size.Z), sight = sight, wag = if big then 1.4 else 7,
-		})
+		table.insert(path.way, (path.at[i % count + 1] - path.at[(i - 2) % count + 1]).Unit)
+		path.reach = math.max(path.reach, (path.at[i] - path.middle).Magnitude)
 	end
+	local span = math.max(1, math.round(soft / path.step))
+	for i = 1, count do
+		local before, after = path.way[(i - span - 1) % count + 1], path.way[(i + span - 1) % count + 1]
+		table.insert(path.bend, before:Cross(after).Y / (2 * span * path.step))
+	end
+	for _, list in { path.at, path.way, path.bend } :: { any } do
+		table.insert(list, list[1])
+	end
+	return path
 end
-local stockedLite = lite()
-local function stock()
-	for _, s in swimmers do
-		s.part:Destroy()
-		if s.tail then s.tail:Destroy() end
-	end
-	table.clear(swimmers)
-	local few = lite()
-	stockedLite = few
-	kit = shared:FindFirstChild("Tidegarden")
-	for i, loop in Config.Loops do
-		addFish(species[(i-1)%3+1], newPath(loop.points), if few then math.ceil(loop.count / 2) else loop.count, fishShape.Size * loop.size, loop.colour, loop.speed, 1.5, if few then 90 else 150, false)
-	end
-	for i, shape in Config.Shapes do
-		if i <= 2 then
-			addFish(if i == 1 then "BlueWhale" else "ReefShark", newPath(shape.points), 1, shape.size, Color3.fromRGB(30, 96, 136), shape.speed, 11, if few then 325 else 420, true)
-		end
-	end
+local function ride(path: Path, distance: number): (Vector3, Vector3, number)
+	local f = distance % path.long / path.step
+	local i = math.clamp(math.floor(f) + 1, 1, #path.at - 1)
+	f -= i - 1
+	return path.at[i]:Lerp(path.at[i + 1], f), path.way[i]:Lerp(path.way[i + 1], f), path.bend[i] + (path.bend[i + 1] - path.bend[i]) * f
 end
-stock()
 
-local parts: { BasePart }, frames: { CFrame } = {}, {}
-local function updateFish(eye: Vector3, now: number)
-	for _, s in swimmers do
-		local tail = s.tail
-		-- Unhurried: each one drifts a little ahead of and behind its place.
-		local d = now * s.speed + s.start + math.sin(now * 0.31 + s.seed) * s.ahead * 0.8
-		local a, b, c = along(s.path, d - s.ahead), along(s.path, d), along(s.path, d + s.ahead)
-		if (b-eye).Magnitude > s.sight + (if s.part.Parent then 14 else 0) then
-			if s.part.Parent then
-				s.part.Parent = nil
-				if tail then tail.Parent = nil end
+-- How far an animal has come after t seconds, how fast it is just now (1 is its usual pace) and where it is in its rhythm:
+-- a quiet stretch, then a push, never quite regular. `own` shifts the rhythm, so that not everybody pushes at once.
+type Rhythm = { pace: number, every: number, hold: number }
+local function travel(kind: Rhythm, t: number, own: number): (number, number, number)
+	local rate = TAU / kind.every
+	local even = t * rate + own
+	local a = even + 0.8 * math.sin(t * rate * 0.25)
+	local b = a - kind.hold * math.sin(a)
+	local gain = (1 - kind.hold * math.cos(a)) * (1 - kind.hold * math.cos(b)) - 1
+	local speed = 1 + (1 + 0.2 * math.cos(t * rate * 0.25)) * gain
+	return (t * rate + b - kind.hold * math.sin(b) - a) * kind.pace / rate, speed, a
+end
+
+-- Nothing is shown before the whole kit is here. If it does not come, the plain old fish stands in for what is missing.
+local kitHere, patience = false, 8
+local function isKitHere(): boolean
+	local kit = shared:FindFirstChild("Tidegarden")
+	for _, name in KIT do
+		local model = kit and kit:FindFirstChild(name)
+		if not (model and model:IsA("Model") and model.PrimaryPart) or (model:GetAttribute("Joint") and not model:FindFirstChild("Tail")) then
+			return false
+		end
+	end
+	return true
+end
+
+type Body = { part: BasePart, turn: CFrame?, tail: BasePart?, joint: CFrame, rest: CFrame, shown: number }
+local function newBody(name: string, size: number): Body?
+	if not kitHere and patience > 0 then
+		return nil
+	end
+	local kit = shared:FindFirstChild("Tidegarden")
+	local model = kit and kit:FindFirstChild(name)
+	local main = if model and model:IsA("Model") then model.PrimaryPart else nil
+	local body: Body
+	if model and main then
+		-- An import may have arrived turned round. The pivot of the template still has the nose in front.
+		local nose = main:GetPivot()
+		local turn = nose:ToObjectSpace(main.CFrame)
+		body = { part = main:Clone(), turn = if turn.LookVector.Z < -0.999 then nil else turn, joint = CFrame.identity, rest = CFrame.identity, shown = 0 }
+		body.part.Size *= size
+		local fin, joint = model:FindFirstChild("Tail"), model:GetAttribute("Joint")
+		if fin and fin:IsA("BasePart") and typeof(joint) == "Vector3" then
+			body.tail = fin:Clone()
+			body.joint = CFrame.new(joint)
+			body.rest = CFrame.new(-joint) * nose:ToObjectSpace(fin.CFrame)
+		end
+	else
+		local old = shared:FindFirstChild("ReefLifeKit")
+		local shape = old and old:FindFirstChild("ReefFish")
+		if not (shape and shape:IsA("BasePart")) then
+			return nil
+		end
+		body = { part = shape:Clone(), joint = CFrame.identity, rest = CFrame.identity, shown = 0 }
+		local plain = Config.StandIn[name]
+		body.part.Size *= plain.long / body.part.Size.Z
+		body.part.Color = plain.colour
+	end
+	body.part:SetAttribute("Species", name)
+	return body
+end
+local function drop(body: Body)
+	body.part:Destroy()
+	if body.tail then
+		body.tail:Destroy()
+	end
+end
+-- 0 is gone, 1 is solid. In between it fades, so nothing appears or vanishes at a stroke.
+local function show(body: Body, amount: number)
+	amount = if amount < 0.02 then 0 else math.min(amount, 1)
+	if amount == body.shown or (amount > 0 and amount < 1 and body.shown > 0 and math.abs(amount - body.shown) < 0.02) then
+		return
+	end
+	local home = if amount > 0 then folder else nil
+	for _, part in { body.part, body.tail } :: { any } do
+		part.Transparency = 1 - amount
+		if part.Parent ~= home then
+			part.Parent = home
+		end
+	end
+	body.shown = amount
+end
+
+-- Small fish. One school to a loop, each fish with its own place, delay, drift and tail beat.
+type FishKind = {
+	size: number, pace: number, every: number, hold: number, stride: number, beat: number, sway: Vector2, lean: number, tight: number,
+	crew: number, gap: number, wide: Vector3, roam: number, gaze: number, graze: number,
+}
+type Fish = { body: Body?, there: number, side: number, up: number, back: number, late: number, own: number, seed: number, drift: number, tempo: number, size: number }
+type School = { name: string, kind: FishKind, path: Path, fish: { Fish }, seed: number, wait: number, since: number, hidden: boolean }
+local schools: { School } = {}
+for n, loop in Config.Loops do
+	local kind: FishKind = Config.Fish[loop.species]
+	local school: School = { name = loop.species, kind = kind, path = newPath(loop.points, 1, 2), fish = {}, seed = n * 1.7, wait = 0, since = 0, hidden = true }
+	for i = 1, loop.count do
+		local seed = i * 2.4 + school.seed
+		local fish: Fish = {
+			there = 0, side = 0, up = 0, back = 0, late = 0, own = school.seed, seed = seed, drift = 0.7 + 0.25 * math.sin(seed * 5),
+			tempo = 1 + 0.16 * math.sin(seed * 3), size = kind.size * (1 + 0.09 * math.sin(seed * 7)),
+		}
+		if kind.crew == 0 then
+			-- One cloud, evenly filled. Those at the back answer a little later, so a push or a turn runs through the school.
+			local ring, back = math.sqrt((i - 0.5) / loop.count), i * 0.58 % 1 * kind.wide.Z
+			fish.side, fish.up = math.cos(i * 2.02) * ring * kind.wide.X, math.sin(i * 2.02) * ring * kind.wide.Y
+			fish.back, fish.late = back * 0.6, back * 0.4 / kind.pace
+		else
+			-- Small crews spread along the loop. Each stops and starts a little after the one before it.
+			local crew, mate = (i - 1) // kind.crew, (i - 1) % kind.crew
+			fish.side = math.sin(crew * 2.4 + school.seed) * kind.wide.X + (mate - (kind.crew - 1) / 2) * 1.5
+			fish.up = math.cos(crew * 1.9 + school.seed) * kind.wide.Y + mate * 0.5
+			fish.back, fish.late, fish.own = crew * kind.gap + mate * 0.8, mate * 0.3, school.seed + crew * 0.6
+		end
+		table.insert(school.fish, fish)
+	end
+	table.insert(schools, school)
+end
+local function updateSchool(school: School, eye: Vector3, ahead: Vector3, diver: Vector3, t: number, dt: number, flow: number)
+	school.wait -= dt
+	school.since += dt
+	if school.wait > 0 then
+		return
+	end
+	local kind, path, gone = school.kind, school.path, school.since
+	local sight = if few then Config.Sight.few else Config.Sight.full
+	local to = path.middle - eye
+	local far = to.Magnitude - path.reach - 5
+	school.since = 0
+	if far > sight then
+		school.wait = 0.25
+		if not school.hidden then
+			school.hidden = true
+			for _, fish in school.fish do
+				if fish.body then
+					show(fish.body, 0)
+				end
+			end
+		end
+		return
+	end
+	school.hidden = false
+	-- A far fish is a few pixels, and nobody sees the ones behind the camera. Both can be moved less often.
+	local wait = if to:Dot(ahead) < -path.reach - 5 then 0.1 else math.clamp(far / 4000, 0, 1 / 20)
+	school.wait = if flow == 0 then 0.25 elseif few then math.max(wait * 2, 1 / 30) else wait
+
+	local line = diver - eye
+	local reach = line.Magnitude
+	local close = far < 25 and reach > 0.1
+	local aside, above = 1.2 * math.sin(t * 0.11 + school.seed), 0.8 * math.sin(t * 0.17 + school.seed * 2)
+	for i, fish in school.fish do
+		-- On phones and low graphics half of them leave. They fade, the others do not notice.
+		fish.there = math.clamp(fish.there + (if few and i > math.ceil(#school.fish / 2) then -gone else gone) / 1.5, 0, 1)
+		local body = fish.body
+		if fish.there == 0 then
+			if body then
+				drop(body)
+				fish.body = nil
 			end
 			continue
 		end
-		local forward = (c - a).Unit
-		local right = forward:Cross(Vector3.yAxis).Unit
-		local turn = ((c - b).Unit - (b - a).Unit):Dot(right)
-		local at = b + right * (s.side + math.sin(now * 0.47 + s.seed * 2) * 0.5) + Vector3.new(0, s.up + math.sin(now * 0.6 + s.seed) * 0.4, 0)
-		local phase = now * s.wag + s.seed
-		local world = CFrame.lookAlong(at, forward) * CFrame.Angles(0, math.sin(phase) * (if tail then 0.025 else 0.12), -math.clamp(turn * 1.6, -0.75, 0.75))
-		if not s.part.Parent then s.part.Parent = folder end
-		table.insert(parts, s.part)
-		table.insert(frames, world)
-		if tail then
-			if not tail.Parent then tail.Parent = folder end
-			local swing = math.sin(phase - 0.55) * 0.19
-			local bend = if s.whale then CFrame.Angles(swing,0,0) else CFrame.Angles(0,swing,0)
-			table.insert(parts,tail)
-			table.insert(frames,world * s.joint * bend * s.rest)
+		local run, speed = travel(kind, t - fish.late, fish.own)
+		local d = run - fish.back
+		local at, way, bend = ride(path, d)
+		local across = way:Cross(UP).Unit
+		local slow = smooth((0.6 - speed) / 0.4)
+		local p, q = t * fish.drift + fish.seed, t * fish.drift * 1.37 + fish.seed * 2
+		at += across * (fish.side + aside + kind.roam * math.sin(p)) + UP * (fish.up + above + kind.roam * 0.6 * math.sin(q) - kind.graze * slow * 0.6)
+		local clear = math.min(fish.there, (sight - (at - eye).Magnitude) / Config.Sight.fade)
+		if not body then
+			body = if clear > 0 then newBody(school.name, fish.size) else nil
+			if not body then
+				continue
+			end
+			fish.body = body
+		end
+		show(body, clear)
+		if body.shown == 0 then
+			continue
+		end
+		-- It points where it is really going, its own drifting included.
+		local front = way * math.max(speed * kind.pace, 1.5) + across * (kind.roam * fish.drift * math.cos(p)) + UP * (kind.roam * 0.82 * fish.drift * math.cos(q))
+		if close then
+			-- Fish make room for the diver and for the view of the diver.
+			local off = at - eye
+			off -= line / reach * math.clamp(off:Dot(line / reach), 0, reach)
+			local gap = off.Magnitude
+			if gap < 8 and gap > 0.05 then
+				local push = (1 - gap / 8) ^ 2 * flow
+				at += off / gap * push * 3.5
+				front += off / gap * push * 3
+			end
+		end
+		local tail = math.sin(TAU * (d / kind.stride + t * kind.beat * fish.tempo) + fish.seed) * (kind.sway.X + kind.sway.Y * math.min(speed, 1.5))
+		local look = kind.gaze * slow * math.sin(t * 0.5 + fish.seed * 3)
+		local nose = kind.graze * slow * (1 + 0.2 * math.sin(t * 7 + fish.seed))
+		front = (front.Unit + (across * (tail + look) - UP * nose) * flow).Unit
+		across = front:Cross(UP).Unit
+		across = (across + across:Cross(front) * (kind.lean * math.clamp(bend * kind.tight, -1, 1) * math.min(speed, 1.2) * flow)).Unit
+		local frame = CFrame.fromMatrix(at, across, across:Cross(front), -front)
+		table.insert(parts, body.part)
+		table.insert(frames, if body.turn then frame * body.turn else frame)
+	end
+end
+
+-- The whale and the shark. Few strokes, then a glide while the speed runs off. The body answers the tail about a point behind
+-- the head, so the nose moves a little and the other way.
+type GiantKind = {
+	species: string, start: number, pace: number, every: number, hold: number, rest: number, stride: number, push: number, upright: boolean,
+	body: number, tail: number, lag: number, hang: number, pivot: number, heave: number, lean: number, tight: number, soft: number, sight: Vector2, points: { Vector3 },
+}
+type Giant = { kind: GiantKind, path: Path, body: Body?, there: number, wait: number, since: number }
+local giants: { Giant } = {}
+for _, kind: GiantKind in Config.Shapes do
+	table.insert(giants, { kind = kind, path = newPath(kind.points, 4, kind.soft), there = 0, wait = 0, since = 0 })
+end
+local function updateGiant(giant: Giant, eye: Vector3, t: number, dt: number, flow: number)
+	giant.wait -= dt
+	giant.since += dt
+	if giant.wait > 0 then
+		return
+	end
+	giant.wait = if flow == 0 then 0.25 elseif few then 1 / 40 else 0
+	giant.there = math.min(giant.there + giant.since / 1.5, 1)
+	giant.since = 0
+	local kind = giant.kind
+	local run, speed, a = travel(kind, t, 0)
+	local d = run + kind.start
+	local effort = (kind.rest + (1 - kind.rest) * smooth(0.85 + 1.6 * math.sin(a + 0.1))) * flow
+	local phase = TAU * d / kind.stride
+	-- The small forward surge follows the downstroke.
+	local at, way, bend = ride(giant.path, d - kind.push * effort * math.cos(phase))
+	local long, short = t * TAU / 37, t * TAU / 15
+	at += UP * kind.heave * (0.75 * math.sin(long) + 0.25 * math.sin(short))
+	local clear = math.min(giant.there, (kind.sight.Y - (at - eye).Magnitude) / (kind.sight.Y - kind.sight.X))
+	local body = giant.body
+	if not body then
+		body = if clear > 0 then newBody(kind.species, 1) else nil
+		if not body then
+			return
+		end
+		giant.body = body
+	end
+	show(body, clear)
+	if body.shown == 0 then
+		return
+	end
+	local climb = kind.heave * (0.75 / 37 * math.cos(long) + 0.25 / 15 * math.cos(short)) * TAU / (speed * kind.pace)
+	local front = (way + UP * climb).Unit
+	local across = front:Cross(UP).Unit
+	local lean = (kind.lean * math.clamp(bend * kind.tight, -1, 1) + 0.03 * math.sin(t * 0.21)) * flow
+	local bow, swing = kind.body * effort * math.sin(phase), kind.tail * effort * math.sin(phase - kind.lag)
+	-- A whale's tail beats up and down, a shark's from side to side.
+	local function turned(angle: number): CFrame
+		return if kind.upright then CFrame.Angles(0, angle, 0) else CFrame.Angles(angle, 0, 0)
+	end
+	local world = CFrame.fromMatrix(at, across, across:Cross(front), -front) * CFrame.Angles(0, 0, lean) * CFrame.new(0, 0, -kind.pivot) * turned(bow) * CFrame.new(0, 0, kind.pivot)
+	table.insert(parts, body.part)
+	table.insert(frames, if body.turn then world * body.turn else world)
+	if body.tail then
+		table.insert(parts, body.tail)
+		table.insert(frames, world * body.joint * turned(swing + kind.hang) * body.rest)
+	end
+end
+
+local function updateWildlife(view: CFrame, diver: Vector3, t: number, dt: number, flow: number)
+	debug.profilebegin("ReefLife animals")
+	for _, giant in giants do
+		updateGiant(giant, view.Position, t, dt, flow)
+	end
+	for _, school in schools do
+		updateSchool(school, view.Position, view.LookVector, diver, t, dt, flow)
+	end
+	debug.profileend()
+end
+-- Called now and then. When the kit is complete, whatever was made before it makes way for the real models.
+local function checkKit(dt: number)
+	if kitHere then
+		return
+	end
+	patience -= dt
+	kitHere = isKitHere()
+	if not kitHere then
+		return
+	end
+	for _, giant in giants do
+		if giant.body then
+			drop(giant.body)
+		end
+		giant.body, giant.there = nil, 0
+	end
+	for _, school in schools do
+		for _, fish in school.fish do
+			if fish.body then
+				drop(fish.body)
+			end
+			fish.body, fish.there = nil, 0
 		end
 	end
+	-- Load the meshes now rather than when each animal is first seen.
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ shared:WaitForChild("Tidegarden") })
+	end)
 end
 
 ------------------------------------------------------------------ fans and grass
@@ -268,29 +502,31 @@ drift.Lifetime = NumberRange.new(6, 10)
 drift.Speed = NumberRange.new(0.2, 0.7)
 drift.SpreadAngle = Vector2.new(180, 180)
 drift.Acceleration = Vector3.new(0.05, -0.02, 0.03)
-drift.Rate = if lite() then 5 else 14
 drift.Parent = specks
 
 local moon = Config.Nests[3].at
 local motes = pin("MoonMotes", moon + Vector3.new(2, 4, 4), Vector3.new(52, 20, 48))
 local glimmer = Instance.new("ParticleEmitter")
-glimmer.Texture = "rbxasset://textures/glow.png"
-glimmer.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.42), NumberSequenceKeypoint.new(1, 0.1) })
+glimmer.Texture = "rbxasset://textures/whiteCircle.png" -- round. glow.png is a spiked star close to the lens
+glimmer.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.04), NumberSequenceKeypoint.new(0.5, 0.12), NumberSequenceKeypoint.new(1, 0.04) })
 glimmer.Transparency = fade(0.25)
 glimmer.Color = ColorSequence.new(Color3.fromRGB(120, 226, 255), Color3.fromRGB(168, 150, 255))
 glimmer.LightEmission, glimmer.LightInfluence = 1, 0
 glimmer.Lifetime = NumberRange.new(5, 9)
 glimmer.Speed = NumberRange.new(0.3, 0.9)
 glimmer.SpreadAngle = Vector2.new(60, 60)
-glimmer.Rate = if lite() then 3 else 8
 glimmer.Parent = motes
 
 local ember = pin("EmberMotes", Config.Nests[2].at + Vector3.new(6, 2, 10), Vector3.new(44, 12, 36))
 local flecks = glimmer:Clone()
-flecks.Size = NumberSequence.new(0.16, 0.04)
+flecks.Size = NumberSequence.new(0.1, 0.03)
 flecks.Color = ColorSequence.new(Color3.fromRGB(255, 150, 70), Color3.fromRGB(226, 52, 40))
-flecks.Rate = if lite() then 2 else 5
 flecks.Parent = ember
+
+local function setRates()
+	drift.Rate, glimmer.Rate, flecks.Rate = if few then 5 else 14, if few then 3 else 8, if few then 2 else 5
+end
+setRates()
 
 local vent = pin("Bubbles", Vector3.zero, Vector3.new(1.4, 0.2, 1.4))
 local bubbles = Instance.new("ParticleEmitter")
@@ -321,37 +557,46 @@ local function updateBubbles(eye: Vector3, dt: number)
 end
 
 ------------------------------------------------------------------ loop
-local held, clock, look = 0, 0, 0
+-- Reduce Motion does not stop the clock dead: it runs down, and tails and leaning settle with it. `life` is how awake the
+-- scenery is. Whoever starts with it on sees the animals at a moment when the whale and the shark are both in view.
+local life = if GuiService.ReducedMotionEnabled then 0 else 1
+local held, clock, look = 0, if life == 0 then Config.StillAt else 0, 0
 RunService.PreRender:Connect(function(dt)
-	held += dt
-	local few = lite()
-	if held < (if few then 1 / 20 else 1 / 45) then
-		return
-	end
-	local step = math.min(held, 0.25)
-	held = 0
+	dt = math.min(dt, 0.25)
 	local still = GuiService.ReducedMotionEnabled
-	if not still then
-		clock += step
-	end
-	local eye = workspace.CurrentCamera.CFrame.Position
-	updateMood(eye, step)
-	look -= step
-	if look <= 0 then
-		look = 0.5
-		if few ~= stockedLite or kit ~= shared:FindFirstChild("Tidegarden") then stock() end
-		findFronds(eye, if few then 45 else 85)
-		specks.Position = eye + workspace.CurrentCamera.CFrame.LookVector * 48
-		drift.Enabled = not still
-		glimmer.Enabled = not still and (eye - moon).Magnitude < 170
-		flecks.Enabled = not still and (eye - ember.Position).Magnitude < 150
-	end
-	if not still then
-		updateBubbles(eye, step)
-	end
+	life = math.clamp(life + (if still then -dt else dt) / Config.Settle, 0, 1)
+	local flow = smooth(life)
+	clock += dt * flow
+	local camera = workspace.CurrentCamera
+	local eye = camera.CFrame.Position
 	table.clear(parts)
 	table.clear(frames)
-	updateFish(eye, clock)
-	updateFronds(clock)
-	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	held += dt
+	if held >= (if few then 1 / 20 else 1 / 45) then
+		local step = held
+		held = 0
+		updateMood(eye, step)
+		look -= step
+		if look <= 0 then
+			look = 0.5
+			checkKit(0.5)
+			if few ~= lite() then
+				few = not few
+				setRates()
+			end
+			findFronds(eye, if few then 45 else 85)
+			specks.Position = eye + camera.CFrame.LookVector * 48
+			drift.Enabled = not still
+			glimmer.Enabled = not still and (eye - moon).Magnitude < 170
+			flecks.Enabled = not still and (eye - ember.Position).Magnitude < 150
+		end
+		if not still then
+			updateBubbles(eye, step)
+		end
+		updateFronds(clock)
+	end
+	updateWildlife(camera.CFrame, camera.Focus.Position, clock, dt, flow)
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end)

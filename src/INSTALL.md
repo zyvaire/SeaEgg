@@ -13,6 +13,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/ReefDetail.luau` | `StarterPlayer.StarterPlayerScripts.ReefDetail` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/BaseMarker.luau` | `StarterPlayer.StarterPlayerScripts.BaseMarker` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/GuardianVisual.client.luau` | `StarterPlayer.StarterPlayerScripts.GuardianVisual` (cosmetic only) | LocalScript |
+| `src/ReplicatedStorage/SeaEgg/KingPufferPose.luau` | `ReplicatedStorage.SeaEgg.KingPufferPose` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -24,7 +26,7 @@ There are no remotes. `BuildSanctuary` also reads `BaseLayout`, so install it be
 
 ## Edit-mode tools
 
-The five builders are ModuleScripts that never run in game. Each returns a function.
+The six builders are ModuleScripts that never run in game. Each returns a function.
 
 | Local file | Studio path | Type |
 |---|---|---|
@@ -33,6 +35,7 @@ The five builders are ModuleScripts that never run in game. Each returns a funct
 | `tools/BuildCoralKit.luau` | `ServerStorage.SeaEggTools.BuildCoralKit` | ModuleScript |
 | `tools/BuildCoralReef.luau` | `ServerStorage.SeaEggTools.BuildCoralReef` | ModuleScript |
 | `tools/PrepareAssets.luau` | `ServerStorage.SeaEggTools.PrepareAssets` | ModuleScript |
+| `tools/PrepareKingPuffer.luau` | `ServerStorage.SeaEggTools.PrepareKingPuffer` | ModuleScript |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
@@ -40,6 +43,7 @@ To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary`
 local t = game.ServerStorage.SeaEggTools
 require(t.BuildReefKit:Clone())()
 require(t.PrepareAssets:Clone())() -- loads the four uploaded models
+require(t.PrepareKingPuffer:Clone())() -- loads the guardian template
 require(t.BuildSanctuary:Clone())()
 ```
 
@@ -50,6 +54,7 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 - `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, Plots, Home
 - `Workspace.SeaEggCoralReef`: Sand, six cliffs, Stones, Gardens, BrokenArch, GuardianNest, ShellsAndStars, Vents, Fish, SunShafts, Drift, KelpForestHint
 - `ServerStorage.SeaEggCoralKit`: extra reef pieces (sand rise, brain, pillar and tree coral, two seashells) and solid copies of the kit stones
+- `ReplicatedStorage.SeaEgg.KingPuffer`: the guardian template, ten separate meshes. Each client clones it at the attachment tagged `SeaEggGuardian`
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding one `<Station>Anchor` per station and `CreatureAnchor1` to `6`, a `BaseSpawn`, and at run time a `Contents` folder that is emptied when the owner leaves
 - `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish), plus simple `...Far` versions for distance
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings

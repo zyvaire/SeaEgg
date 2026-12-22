@@ -1,8 +1,115 @@
 # Sea Egg | Handoff
 
-Current task: 09C — Tidegarden, custom wildlife and reef scenery. Built and tested in Studio. Awaiting owner review.
+Current task: 10 — Creature income and Shell collection. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 10 | Creature income and Shell collection · 2026-12-22
+
+Branch `task/10-creature-income`, on top of `task/09c-tidegarden-studio`. Place saved as **version 105**. **Version 99 is the rollback point.** Not published, not merged.
+
+### What the player sees
+
+- Placed creatures earn Shells. Each has its own pile, a soft gold ring on the sand and a label: name, rarity, Shells per second, uncollected Shells.
+- Swimming past collects. The ring closes, shells pop out and fly to the counter, the counter runs up and the creature hops.
+- The Shell counter sits top right, in the strip beside Roblox's own buttons.
+- The egg countdown now stands beside the counter while you are near the nests (under it on a narrow screen).
+
+### Rules, all decided by the server
+
+- Income per second = species × size × mutation. `CreatureIncomeService.rateOf` is the one place to add bonuses.
+- Species: SunnyPuff 2, Clownfish 4, Butterflyfish 8, SeaTurtle 15, Stingray 35, RoyalPuffer 75, CrystalPuffer 200. Size ×0.8 / 1 / 1.5 / 3 / 6. Mutation ×1 / 1.5 / 2.5 / 5 / 10 / 25. These values already existed.
+- Earnings come from the time passed. Nothing ticks per creature.
+- Collection reach: the creature's radius + 10 studs, from 8 below it to 24 above. To collect again, swim 4 studs beyond that and come back.
+- Whole Shells are paid and the fraction stays with the creature, so nothing is lost or invented.
+- Picking a creature up pays its pile once. A creature in the bag earns nothing.
+- Clients can only say "Ready". There is no collect request to fake.
+
+Paths: new `CurrencyConfig`, `CurrencyFormatter` (shared), `EconomyService`, `CreatureIncomeService` (server), `Shells`, `ShellIcon`, `ShellHud`, `CollectRings`, `CollectSound`, `CollectEffects` (client). Changed `UiKit`, `InventoryService`, `BaseServer`, `Collection`, `Collection.Labels`, `Collection.CreatureView`, `EggClient.WildEggView`. One new remote: `Shells`.
+
+### Income measured in Studio
+
+| Creature | Time | Earned | Per second | Expected |
+|---|---|---|---|---|
+| SunnyPuff, Normal | 20.448 s | 40.895 | 2.000 | 2 |
+| Royal Puffer, Large, Golden | 20.232 s | 5690.442 | 281.253 | 281.25 |
+| Sea Turtle, Huge, Diamond | 20.016 s | 4503.620 | 225.002 | 225 |
+| Crystal Puffer, Titanic, Abyssal, in the bag | same run | 0 | 0 | 0 |
+
+### Passed (observed in Studio)
+
+| Check | Result |
+|---|---|
+| Collect once | Pile 6149.60 plus 103.22 earned meanwhile = 6154 paid + 98.81 left |
+| No duplicates | Standing still 3 s, moving about at the edge, and 40 studs above: 0 extra |
+| Leave and return | Paid again, only the new earnings |
+| Two creatures in reach | Both paid in one pass |
+| Six in one swim, keyboard | Piles reset, counter reached the server's balance |
+| Pick up | Paid 17 of 17.66 once; a second request was refused; 0 earned in the bag |
+| Place again elsewhere | Earning restarted |
+| Real egg | Hatched, earned 0 in the bag, 6.03 after 3 s placed |
+| Respawn | Balance and piles kept; a dead diver collects nothing |
+| Two clients | The visitor got 0 from the other's creature, could not pick it up and never received its pile. Forged messages did nothing. The owner beside them was paid in full |
+| A player leaving | The other kept earning |
+| Save and load | Exported, turned to JSON, cleared, loaded: same balance, piles and rate |
+| Phone emulation (Galaxy A06), both ways up | Counter and countdown clear of the swim buttons |
+| Reduced Motion, forced by a temporary test edit | No flying shells, the text stays still, the counter jumps to the amount |
+| Abyssal hatch cinematic | Counter hidden while it films, back afterwards |
+| Leaks | 20 sweeps of six creatures: 79,714 instances before and after |
+| Speed | 60 fps on this PC with 6 and with 48 creatures at lowest graphics. The other 42 were test copies on one client |
+| Output | No errors or warnings in any run |
+
+### Found and fixed on the way
+
+- On a phone the DASH button covered the counter.
+- With two players, Roblox's player list opened on top of the counter. It now sits above that list.
+- Shells burst out behind the camera at swimming speed. Reach went from 7 to 10 studs and the burst stays in view.
+- The first pickup sound was silent when measured, so it was replaced.
+
+### Known limits
+
+- Shells and creatures are lost on leaving. Saving is Task 11.
+- The counter's shell is drawn from frames until artwork arrives.
+- Moving a creature means picking it up and placing it again. That pays the pile first, so no pile travels with the creature.
+- Held upright, the DIVE button covers part of the bag bar. That is older than this task and was left alone.
+
+### Pending, needs a person
+
+- A real phone: speed, touch and heat. The emulator runs on this PC's graphics card.
+- Listening to the sounds. They loaded and their levels were measured, but nobody has judged them by ear.
+- More than two real players.
+
+### What Task 11 must save
+
+| Data | From | Shape |
+|---|---|---|
+| Shells | `EconomyService.export` | `{ version = 1, shells }` |
+| Uncollected Shells | `CreatureIncomeService.export` | `{ version = 1, earned = { [creature id] = amount } }`, fractions included |
+| Eggs and creatures | `InventoryService.export` | `{ version = 1, items }`: id, species, size, weight, mutation, rarity, level, placement and the rest |
+
+- Load in this order: inventory, economy, income. Load before the player can act.
+- Save all three together, in one record under the user id. Otherwise a crash between them could pay a pile twice.
+- Do not save rates or positions of divers. Rates are worked out from config.
+- Undecided: whether creatures earn while the player is away. Today they do not.
+
+### Artwork wanted from ChatGPT
+
+All PNG with transparency, no text, no outer glow, light from the upper left.
+
+| File | Size | What |
+|---|---|---|
+| `shell-icon.png` | 512 × 512 | Golden scallop, seven ribs, dark brown outline 20 px, 24 px empty margin. Must read at 24 px. Used in the counter, labels and flight |
+| `shell-icon-side.png` | 512 × 512 | The same shell turned three quarters, for the flying shells |
+| `counter-panel.png` | 688 × 240 | Navy glass panel, corners 72 px, thin cyan rim 6 px, faint light along the top. Middle plain so it can stretch: slice 80 px from each side |
+| `ring.png` | 1024 × 1024 | Seen from above: thin turquoise rim, fine gold line inside, eight small pearls. Centre fully transparent. White-to-grey version welcome so code can tint it |
+| `ring-glow.png` | 512 × 512 | Soft round gold glow, fading to nothing at the edge |
+| `shell-spark.png` | 128 × 128 | One small four-point glint, white |
+
+Nothing depends on these. The game works with the drawn versions.
+
+Captures: `Captures/10-creature-income/` (six earning creatures, one income display, the counter, three phone views, two players, one swim recording).
+
+**Next task:** owner review of Task 10.
 
 ## 09C | Tidegarden: custom wildlife and reef scenery · 2026-12-22
 

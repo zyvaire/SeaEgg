@@ -136,14 +136,24 @@ local function line(y: number, size: number): TextLabel
 end
 local cardName, cardRarity, cardSize = line(5, 17), line(23, 14), line(40, 14)
 
-local timer = UiKit.text(layer, 16, UiKit.Cream)
-timer.Name = "EggRefresh"
-timer.AnchorPoint = Vector2.new(0.5, 1)
-timer.Size = UDim2.fromOffset(148, 30)
+-- The countdown sits beside the Shell counter (under it on a narrow screen), so it never covers a guardian, a nest or the touch buttons.
+local corner = UiKit.screen("EggRefresh", UiKit.Corner.Insets, 4)
+local slot = Instance.new("Frame")
+slot.Name = "Slot"
+slot.BackgroundTransparency = 1
+slot.Parent = corner
+local timer = UiKit.text(slot, 16, UiKit.Cream)
+timer.Name = "Countdown"
+timer.Size = UDim2.fromOffset(148, 32)
 timer.BackgroundColor3 = UiKit.Navy
 timer.BackgroundTransparency = 0.25
 timer.Visible = false
 UiKit.round(timer, UDim.new(0.5, 0), UiKit.Teal, 2)
+UiKit.fitCorner(corner, slot, function(room)
+	local beside = room > 148 + UiKit.Corner.Gap * 2
+	timer.AnchorPoint = if beside then Vector2.new(1, 0.5) else Vector2.new(1, 0)
+	timer.Position = if beside then UDim2.new(0, -UiKit.Corner.Gap, 0.5, 0) else UDim2.new(1, 0, 1, UiKit.Corner.Gap)
+end)
 
 local shown: Instance? = nil
 -- Called once a frame by EggClient. `open` is false while this player carries an egg or the nest is busy.
@@ -183,12 +193,10 @@ function WildEggView.update(root: BasePart?, open: boolean)
 
 	local due = shared:GetAttribute("EggRefreshAt") :: number?
 	timer.Visible = false
-	if root and due and count > 0 and open and not card.Visible then
-		local spot = camera:WorldToViewportPoint(middle / count + Vector3.new(0, 11, 0))
-		if spot.Z > 0 and spot.Z < TIMER_WITHIN then
+	if root and due and count > 0 and open then
+		if (camera.CFrame.Position - middle / count).Magnitude < TIMER_WITHIN then
 			local left = math.clamp(math.ceil(due - workspace:GetServerTimeNow()), 0, Config.RefreshTime)
 			timer.Visible = true
-			timer.Position = UDim2.fromOffset(spot.X, spot.Y)
 			timer.Text = string.format("New eggs %d:%02d", left // 60, left % 60)
 			timer.TextColor3 = if left <= 10 then UiKit.Amber else UiKit.Cream
 		end

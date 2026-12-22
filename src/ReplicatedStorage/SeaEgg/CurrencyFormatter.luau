@@ -1,0 +1,42 @@
+--!strict
+-- How amounts of Shells are written. Always rounds down, so nobody is shown a Shell they do not have.
+local CurrencyFormatter = {}
+
+local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+local function trimmed(value: number, places: number): string
+	local scale = 10 ^ places
+	local text = string.format(`%.{places}f`, math.floor(value * scale + 1e-6) / scale)
+	return if places > 0 then (text:gsub("0+$", ""):gsub("%.$", "")) else text
+end
+
+-- 7.5, 999, 1.2K, 15.4K, 1.25M, 2.8B, 1.4T
+function CurrencyFormatter.short(value: number): string
+	if value ~= value or value <= 0 then
+		return "0"
+	elseif value < 1000 then
+		return trimmed(value, if value < 100 then 1 else 0)
+	end
+	local step = math.floor(math.log10(value) / 3 + 1e-9)
+	if value / 1000 ^ step >= 1000 then
+		step += 1
+	end
+	if step > #SUFFIXES then
+		return string.format("%.2e", value)
+	end
+	local lead = value / 1000 ^ step
+	return trimmed(lead, if step == 1 or lead >= 100 then 1 else 2) .. SUFFIXES[step]
+end
+
+-- 24,500 while it is easy to read, then the short form.
+function CurrencyFormatter.full(value: number): string
+	if value >= 1_000_000 then
+		return CurrencyFormatter.short(value)
+	end
+	local whole = math.floor(value + 1e-6)
+	local tenths = math.floor((value - whole) * 10 + 1e-6)
+	local grouped = tostring(whole):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return if tenths > 0 and value < 1000 then `{grouped}.{tenths}` else grouped
+end
+
+return CurrencyFormatter

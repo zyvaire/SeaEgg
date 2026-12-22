@@ -52,6 +52,31 @@ function UiKit.text(parent: Instance, size: number, colour: Color3, outline: num
 	return label
 end
 
+-- The upper right corner: the Shell counter with the egg countdown beside it. They live in Roblox's own top strip, right of
+-- its buttons: the player list opens just below that strip, and on a phone the swim buttons reach up to it.
+UiKit.Corner = { Width = 172, Height = 60, Gap = 10, Insets = Enum.ScreenInsets.TopbarSafeInsets }
+function UiKit.compact(): boolean
+	local view = workspace.CurrentCamera.ViewportSize
+	return view.Y < 500 or view.X < 760
+end
+-- Fits `frame`, a corner's worth of space, to the height of the strip. `changed` hears how much room is left beside it.
+function UiKit.fitCorner(screen: ScreenGui, frame: GuiObject, changed: ((room: number) -> ())?)
+	local scale = Instance.new("UIScale")
+	frame.AnchorPoint = Vector2.new(1, 0.5)
+	frame.Position = UDim2.new(1, -12, 0.5, 0)
+	frame.Size = UDim2.fromOffset(UiKit.Corner.Width, UiKit.Corner.Height)
+	local function fit()
+		local strip = screen.AbsoluteSize
+		scale.Scale = math.clamp((strip.Y - 6) / UiKit.Corner.Height, 0.7, 1)
+		if changed then
+			changed((strip.X - 12) / scale.Scale - UiKit.Corner.Width)
+		end
+	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	scale.Parent = frame
+end
+
 function UiKit.button(parent: Instance, name: string, text: string, size: UDim2): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name

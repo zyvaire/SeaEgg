@@ -22,6 +22,7 @@ return table.freeze({
 	OrientationResponsiveness = 40,
 
 	HoverPitch = 12,
+	CarryHoverPitch = 60, -- hovering with an egg or creature in hand
 	CruisePitch = 72,
 	MaxPitch = 82,
 })

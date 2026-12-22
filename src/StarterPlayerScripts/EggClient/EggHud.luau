@@ -180,16 +180,10 @@ function EggHud.setDanger(danger: number, lunging: boolean)
 end
 
 ------------------------------------------------------------------ content
-function EggHud.show(name: string?, hint: string, safe: boolean)
+function EggHud.show(name: string?, hint: string)
 	bar.Visible = name ~= nil
 	eggName.Text = name or ""
 	guide.Text = hint
-	if safe then
-		badge.BackgroundColor3 = TEAL
-		badgeText.Text = "✓"
-		badgeScale.Scale = 1
-		barEdge.Color = TEAL
-	end
 end
 
 local big = text(top, 48, CREAM)
@@ -246,6 +240,36 @@ function EggHud.note(message: string)
 	task.delay(3.5, function()
 		if mine == shownNote then
 			note.Visible = false
+		end
+	end)
+end
+
+-- Server-wide news about an exceptionally rare hatch. It slides in under the top edge and leaves by itself.
+local news = text(top, 18, CREAM)
+news.Name = "News"
+news.RichText = true
+news.AnchorPoint = Vector2.new(0.5, 0)
+news.Position = UDim2.new(0.5, 0, 0, 104)
+news.Size = UDim2.fromOffset(0, 36)
+news.AutomaticSize = Enum.AutomaticSize.X
+news.BackgroundColor3 = NAVY
+news.BackgroundTransparency = 0.1
+news.Visible = false
+local newsEdge = round(news, AMBER, 3)
+local newsPadding = padding:Clone()
+newsPadding.Parent = news
+
+local shownNews = 0
+function EggHud.announce(who: string, what: string, colour: Color3)
+	shownNews += 1
+	local mine = shownNews
+	local safeName = who:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+	news.Text = `★ {safeName} hatched a <font color="#{colour:ToHex()}">{what:upper()}</font>`
+	newsEdge.Color = colour
+	news.Visible = true
+	task.delay(6, function()
+		if mine == shownNews then
+			news.Visible = false
 		end
 	end)
 end

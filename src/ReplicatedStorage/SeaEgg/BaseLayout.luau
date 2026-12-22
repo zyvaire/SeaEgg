@@ -17,8 +17,7 @@ local stations: { [string]: Spot } = {
 	Trainer = { at = Vector3.new(34, 0, 126), yaw = 180, reach = 18 },
 }
 
--- Two columns leave an 18-stud swim path from the gate, and a 13-stud path across to the clam and trainer.
--- Add entries here to give bases more creatures.
+-- Six spaced positions for the space preview (BasePreview). Real creatures go anywhere PlacementRules allows.
 local creatures: { Spot } = {}
 for _, depth in { 22, 54, 86 } do
 	for _, x in { -34, 34 } do
@@ -29,6 +28,14 @@ end
 return table.freeze({
 	Stations = stations,
 	Creatures = creatures,
-	CreatureRadius = 16, -- free space around each creature position
+	-- Placing eggs and creatures. Area is the sand inside the fence; Blocked keeps stations and paths clear.
+	Area = { x0 = -54, x1 = 54, z0 = 2, z1 = 141 },
+	Blocked = {
+		{ x0 = -9, x1 = 9, z0 = 0, z1 = 15 }, -- the gate
+		{ x0 = -4, x1 = 4, z0 = 22, z1 = 30 }, -- where the owner appears
+		{ x0 = 9, x1 = 17, z0 = 6, z1 = 14 }, -- the income pad to come
+		{ x0 = -50, x1 = -26, z0 = 112, z1 = 137 }, -- clam
+		{ x0 = 20, x1 = 47, z0 = 117, z1 = 136 }, -- current trainer
+	},
 	Marker = Vector3.new(0, 32, 60), -- the owner's floating marker
 })

@@ -402,15 +402,11 @@ return function()
 		a.WorldCFrame = CFrame.lookAt(V(x, y, ARCH + d), V(towardX, y, ARCH + towardD))
 		return a
 	end
-	-- One hero egg and two smaller ones, apart enough to read as three. Uses the owner's model unchanged.
+	-- Five places for wild eggs. The server fills them at run time; EggService reads the EggAnchor attachments.
 	local top = sandAt(EX, ED) + 1.2
-	for i, s in { { 0, 0.8, 1.95, 0.05 }, { -3.5, -3.5, 1.45, -0.14 }, { 4.6, 1.5, 1.4, 0.13 } } do
-		local egg = assets.SunstripeEgg:Clone()
-		egg.Name = "SunstripeEgg" .. i
-		egg:ScaleTo(s[3])
-		egg:PivotTo(CFrame.new(EX + s[1], top - 0.35 - i % 2 * 0.1, ARCH + ED + s[2]) * CFrame.Angles(0, i * 1.3, s[4]))
-		egg.Parent = nest
-		anchor("EggAnchor" .. i, EX + s[1], top, ED + s[2], 0, ED)
+	for i = 1, 5 do
+		local a = math.rad(i * 72 - 54)
+		anchor("EggAnchor" .. i, EX + math.cos(a) * 4.7, top, ED + math.sin(a) * 4.7, 0, ED)
 	end
 
 	-- Reserved for the guardian: 26 studs across, behind the eggs and facing them.

@@ -18,10 +18,29 @@ local SOUNDS: { [string]: { Note } } = {
 		{ file = "impact_explosion_03.mp3", speed = 1.4, volume = 0.35, after = 0, stop = 0.9 },
 		{ file = "impact_water.mp3", speed = 0.8, volume = 0.9, after = 0 },
 	},
-	Deliver = {
-		{ file = "action_jump_land.mp3", speed = 1.2, volume = 0.8, after = 0 },
-		{ file = "action_jump.mp3", speed = 1.5, volume = 0.4, after = 0.1 },
-		{ file = "action_jump.mp3", speed = 2, volume = 0.4, after = 0.24 },
+	Place = { { file = "action_jump_land.mp3", speed = 1.4, volume = 0.6, after = 0 } },
+	Crack = {
+		{ file = "action_jump_land.mp3", speed = 2.4, volume = 0.6, after = 0 },
+		{ file = "action_jump_land.mp3", speed = 2.8, volume = 0.7, after = 0.17 },
+	},
+	Hatch = {
+		{ file = "impact_water.mp3", speed = 1.5, volume = 0.6, after = 0 },
+		{ file = "action_jump.mp3", speed = 1.5, volume = 0.45, after = 0.06 },
+		{ file = "action_jump.mp3", speed = 2, volume = 0.45, after = 0.2 },
+	},
+	-- Added on top of Hatch: 1 for silver and gold, 2 for diamond, 3 for rainbow and abyssal.
+	Fanfare1 = { { file = "action_jump.mp3", speed = 2.5, volume = 0.45, after = 0.34 } },
+	Fanfare2 = {
+		{ file = "action_jump.mp3", speed = 2.4, volume = 0.5, after = 0.32 },
+		{ file = "action_jump.mp3", speed = 2.8, volume = 0.5, after = 0.44 },
+		{ file = "action_jump.mp3", speed = 3.2, volume = 0.5, after = 0.56 },
+	},
+	Fanfare3 = {
+		{ file = "impact_explosion_03.mp3", speed = 0.8, volume = 0.45, after = 0, stop = 1.4 },
+		{ file = "action_jump.mp3", speed = 2, volume = 0.55, after = 0.3 },
+		{ file = "action_jump.mp3", speed = 2.5, volume = 0.55, after = 0.42 },
+		{ file = "action_jump.mp3", speed = 3, volume = 0.55, after = 0.54 },
+		{ file = "action_jump.mp3", speed = 4, volume = 0.55, after = 0.7 },
 	},
 	-- Guardian
 	Wake = {
@@ -69,13 +88,13 @@ function EggEffects.play(name: string, from: Instance?)
 end
 
 -- A ring of round bubbles that pop outward and drift up. `size` 1 is about one diver across.
-function EggEffects.burst(at: Vector3, size: number, sound: string)
+function EggEffects.burst(at: Vector3, size: number, sound: string?, colour: Color3?)
 	local holder = Instance.new("Attachment")
 	holder.WorldPosition = at
 	holder.Parent = workspace.Terrain
 	local bubbles = Instance.new("ParticleEmitter")
 	bubbles.Texture = "rbxasset://textures/whiteCircle.png"
-	bubbles.Color = ColorSequence.new(Color3.fromRGB(206, 248, 255))
+	bubbles.Color = ColorSequence.new(colour or Color3.fromRGB(206, 248, 255))
 	bubbles.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.15 * size, 0.1 * size),
 		NumberSequenceKeypoint.new(0.3, 0.45 * size, 0.3 * size),
@@ -95,7 +114,9 @@ function EggEffects.burst(at: Vector3, size: number, sound: string)
 	bubbles.Enabled = false
 	bubbles.Parent = holder
 	bubbles:Emit(math.floor(16 + 10 * size))
-	EggEffects.play(sound, holder)
+	if sound then
+		EggEffects.play(sound, holder)
+	end
 	Debris:AddItem(holder, 5)
 end
 

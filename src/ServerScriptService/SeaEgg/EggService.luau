@@ -1,7 +1,8 @@
 --!strict
--- Stealing, carrying, losing and delivering eggs. The server decides everything here; clients only send
+-- Stealing, carrying, losing and securing wild eggs. The server decides everything here; clients only send
 -- "drop my egg" and hold prompts. Egg states never change across a yield, so two players cannot claim one.
--- Clients read the results from Player attributes: CarriedEgg (its name), CarrySafe, and SwimSpeedMultiplier.
+-- Crossing the safe line puts the egg in the thief's inventory. Clients read the results from Player attributes:
+-- CarriedEgg (its name), CarriedSize and SwimSpeedMultiplier.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,41 +10,39 @@ local RunService = game:GetService("RunService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local Config = require(shared:WaitForChild("EggConfig"))
+local Items = require(shared:WaitForChild("Items"))
+local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local SwimConfig = require(shared:WaitForChild("SwimConfig"))
 local BaseService = require(script.Parent.BaseService)
-local BaseStations = require(script.Parent.BaseStations)
 local GuardianBrain = require(script.Parent.GuardianBrain)
+local HeldItem = require(script.Parent.HeldItem)
+local InventoryService = require(script.Parent.InventoryService)
+local WildEggs = require(script.Parent.WildEggs)
 
-type Egg = { model: Model, home: Instance, at: Vector3, prompt: ProximityPrompt, inNest: boolean, nest: Nest }
-type Nest = { kind: Config.Nest, brain: GuardianBrain.GuardianBrain, eggs: { Egg }, thief: Player? }
+type Nest = { brain: GuardianBrain.GuardianBrain, eggs: WildEggs.WildEggs, middle: Vector3, thief: Player? }
 type Carry = {
 	player: Player,
-	egg: Egg,
+	nest: Nest,
+	place: WildEggs.Place,
+	egg: Items.Egg,
 	character: Model,
 	root: BasePart,
-	shown: Model,
+	shown: Model?,
 	since: number,
-	safe: boolean,
 	speedBefore: any,
 	last: Vector3,
 	allowance: number,
 	checkedAt: number,
 	connections: { RBXScriptConnection },
 }
-export type Stored = { eggName: string, rarity: string, deliveredAt: number }
 
 local EggService = {}
 
 local nests: { Nest } = {}
 local carries: { [Player]: Carry } = {}
-local stored: { [BaseService.Base]: Stored } = {} -- what is in each clam, for this server session only
-local clamPrompts: { [BaseService.Base]: ProximityPrompt } = {}
 local holding: { [Player]: { prompt: ProximityPrompt, at: number } } = {}
 local events: RemoteEvent
-
-function EggService.getStored(base: BaseService.Base): Stored?
-	return stored[base]
-end
+local refreshAt = 0
 
 local function say(player: Player, kind: string, detail: any?)
 	if player.Parent == Players then
@@ -90,72 +89,24 @@ local function held(player: Player, prompt: ProximityPrompt): boolean
 end
 
 local function refreshNest(nest: Nest)
-	local open = nest.brain:isAsleep() and nest.thief == nil
-	for _, egg in nest.eggs do
-		egg.prompt.Enabled = open and egg.inNest
-	end
-end
-
-local function refreshClam(base: BaseService.Base)
-	local prompt = clamPrompts[base]
-	local carry = base.owner and carries[base.owner]
-	prompt.Enabled = carry ~= nil and carry.safe
-	prompt.ActionText = if stored[base] then "Clam is full" else "Place Egg"
-	prompt.ObjectText = if carry then carry.egg.nest.kind.eggName else ""
+	nest.eggs.setOpen(nest.brain:isAsleep() and nest.thief == nil)
 end
 
 ------------------------------------------------------------------ carrying
-local function carriedCopy(egg: Egg, character: Model, root: BasePart): Model
-	local copy = egg.model:Clone()
-	copy.Name = "CarriedEgg"
-	for _, item in copy:GetDescendants() do
-		if item:IsA("ProximityPrompt") then
-			item:Destroy()
-		end
-	end
-	copy:ScaleTo(copy:GetScale() * Config.CarryHeight / copy:GetExtentsSize().Y)
-	local torso = character:FindFirstChild("UpperTorso")
-	local holder = if torso and torso:IsA("BasePart") then torso else root
-	for _, part in copy:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.Massless = true
-			part.CFrame = holder.CFrame * Config.CarryOffset
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = holder, part
-			weld.Parent = part
-			part.Anchored = false
-		end
-	end
-	copy.Parent = character
-	return copy
-end
-
-local function putBack(egg: Egg)
-	egg.inNest = true
-	egg.model.Parent = egg.home
-	refreshNest(egg.nest)
-end
-
 -- Ends a carry for any reason and gives the diver their speed back. Safe to call once per carry.
 local function endCarry(carry: Carry)
 	carries[carry.player] = nil
 	for _, connection in carry.connections do
 		connection:Disconnect()
 	end
-	carry.shown:Destroy()
+	if carry.shown then
+		carry.shown:Destroy()
+	end
 	carry.player:SetAttribute(SwimConfig.MultiplierAttribute, carry.speedBefore)
-	carry.player:SetAttribute("CarrySafe", nil)
+	carry.player:SetAttribute("CarriedSize", nil)
 	carry.player:SetAttribute("CarriedEgg", nil)
-	local nest = carry.egg.nest
-	if nest.thief == carry.player then
-		nest.thief = nil
-		nest.brain:release()
-	end
-	local base = BaseService.getBase(carry.player)
-	if base then
-		refreshClam(base)
-	end
+	carry.nest.thief = nil
+	carry.nest.brain:release()
 end
 
 -- The egg goes home to its nest. `reason` is what the player is told: Dropped, Caught, Lost or TooFast.
@@ -166,7 +117,8 @@ local function lose(player: Player, reason: string)
 	end
 	local at = if carry.root.Parent then carry.root.Position else carry.last
 	endCarry(carry)
-	putBack(carry.egg)
+	carry.nest.eggs.putBack(carry.place)
+	refreshNest(carry.nest)
 	burst(at, if reason == "Caught" then 3 else 1.4, if reason == "Caught" then "Caught" else "Drop")
 	say(player, reason)
 end
@@ -191,35 +143,38 @@ local function catch(player: Player)
 	end)
 end
 
-local function steal(player: Player, egg: Egg)
-	local nest = egg.nest
+local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 	local base = BaseService.getBase(player)
 	local character, root = living(player)
+	local egg = place.egg
 	if carries[player] then
-		return say(player, "Refused", "You can only carry one egg")
+		return say(player, "Refused", "You can only carry one wild egg")
 	elseif not base then
 		return say(player, "Refused", "You need a reef of your own first")
 	elseif not character or not root then
 		return
-	elseif not egg.inNest or nest.thief or not nest.brain:isAsleep() then
+	elseif not egg or not place.model or nest.thief or not nest.brain:isAsleep() then
 		return say(player, "Refused", "King Puffer is awake. Wait for it to sleep")
-	elseif (root.Position - egg.at).Magnitude > Config.StealReach + Config.ReachSlack then
+	elseif (root.Position - place.at.Position).Magnitude > Config.StealReach + Config.ReachSlack + 4 then
 		return say(player, "Refused", "Swim closer to the egg")
+	elseif not InventoryService.hasRoom(player) then
+		return say(player, "Refused", "Your bag is full. Hatch or place something first")
 	end
 	-- Claimed from here on. Nothing above or below yields.
-	egg.inNest = false
 	nest.thief = player
-	egg.model.Parent = nil
+	nest.eggs.take(place)
+	InventoryService.equip(player, nil) -- both hands are needed
 	local before = player:GetAttribute(SwimConfig.MultiplierAttribute)
 	local now = os.clock()
 	local carry: Carry = {
 		player = player,
+		nest = nest,
+		place = place,
 		egg = egg,
 		character = character,
 		root = root,
-		shown = carriedCopy(egg, character, root),
+		shown = HeldItem.attach(character, egg, "CarriedEgg"),
 		since = now,
-		safe = false,
 		speedBefore = before,
 		last = root.Position,
 		allowance = Config.PlausibleBurst,
@@ -234,41 +189,25 @@ local function steal(player: Player, egg: Egg)
 	table.insert(carry.connections, player.CharacterRemoving:Connect(function()
 		lose(player, "Lost")
 	end))
-	player:SetAttribute(SwimConfig.MultiplierAttribute, (if type(before) == "number" then before else SwimConfig.DefaultMultiplier) * Config.CarrySpeed)
-	player:SetAttribute("CarrySafe", false)
-	player:SetAttribute("CarriedEgg", nest.kind.eggName)
+	local speed = (if type(before) == "number" then before else SwimConfig.DefaultMultiplier) * (1 - SizeConfig.ById[egg.size].penalty)
+	player:SetAttribute(SwimConfig.MultiplierAttribute, speed)
+	player:SetAttribute("CarriedSize", egg.size)
+	player:SetAttribute("CarriedEgg", Items.eggName(egg.egg))
 	nest.brain:provoke(player, root)
 	refreshNest(nest)
-	burst(egg.at, 1.6, "Pickup")
-	say(player, "Stolen", if stored[base] then "Your clam is already full" else nil)
+	burst(place.at.Position, 1.6, "Pickup")
+	say(player, "Stolen")
 end
 
-local function deliver(player: Player, base: BaseService.Base)
-	local carry = carries[player]
-	local _, root = living(player)
-	local anchor = base.stations.Incubator
-	if not carry or not carry.safe or not root or base.owner ~= player then
-		return
-	elseif stored[base] then
-		return say(player, "Refused", "Your clam is already full")
-	elseif not BaseStations.canUse(player, base, "Incubator") or math.abs(root.Position.Y - anchor.WorldPosition.Y) > 24 then
-		return say(player, "Refused", "Swim closer to your clam")
-	end
-	local egg = carry.egg
-	stored[base] = { eggName = egg.nest.kind.eggName, rarity = egg.nest.kind.rarity, deliveredAt = os.time() }
+-- Past the safe line the egg belongs to the thief for good.
+local function secure(carry: Carry)
+	local player = carry.player
 	endCarry(carry)
-	local shown = egg.model:Clone()
-	shown.Name = "IncubatorEgg"
-	for _, item in shown:GetDescendants() do
-		if item:IsA("ProximityPrompt") then
-			item:Destroy()
-		end
-	end
-	shown:PivotTo(anchor.WorldCFrame * CFrame.new(0, 4.6, -0.9))
-	shown.Parent = base.contents
-	burst(shown:GetPivot().Position + Vector3.yAxis * 2, 1.6, "Deliver")
-	say(player, "Delivered")
-	task.delay(Config.RespawnTime, putBack, egg)
+	carry.nest.eggs.secured(carry.place)
+	refreshNest(carry.nest)
+	InventoryService.add(player, carry.egg)
+	InventoryService.equip(player, carry.egg.id)
+	say(player, "Secured", { name = Items.eggName(carry.egg.egg), size = carry.egg.size })
 end
 
 ------------------------------------------------------------------ every step
@@ -292,77 +231,73 @@ local function step(dt: number)
 			lose(player, "Lost")
 		elseif not plausible(carry, now) then
 			lose(player, "TooFast")
-		elseif now - carry.since > (if carry.safe then Config.InsideLimit else Config.OutsideLimit) then
+		elseif now - carry.since > Config.OutsideLimit then
 			lose(player, "Lost")
-		elseif not carry.safe and carry.root.Position.Z < Config.SafeZ then
-			carry.safe = true
-			carry.since = now
-			local nest = carry.egg.nest
-			nest.thief = nil
-			nest.brain:release()
-			player:SetAttribute("CarrySafe", true)
-			local base = BaseService.getBase(player)
-			if base then
-				refreshClam(base)
-			end
-			say(player, "Safe")
+		elseif carry.root.Position.Z < Config.SafeZ then
+			secure(carry)
 		end
 	end
 	for _, nest in nests do
 		local asleep = nest.brain:isAsleep()
 		nest.brain:step(dt)
+		nest.eggs.step(now)
 		if nest.brain:isAsleep() ~= asleep then
 			refreshNest(nest)
+		end
+	end
+	if workspace:GetServerTimeNow() >= refreshAt then
+		refreshAt = workspace:GetServerTimeNow() + Config.RefreshTime
+		shared:SetAttribute("EggRefreshAt", refreshAt) -- clients count down to this
+		for _, nest in nests do
+			nest.eggs.refresh()
+			burst(nest.middle, 2, "Drop")
 		end
 	end
 end
 
 ------------------------------------------------------------------ setup
 local function addNest(anchor: Attachment, solids: { Instance })
-	local model = (anchor.Parent :: Instance).Parent :: Instance
+	local origin = anchor.Parent :: Instance
+	local model = origin.Parent :: Instance
 	local kind = Config.Nests[(model:GetAttribute("NestKind") or "CoralReef") :: string]
+	local spots: { CFrame } = {}
+	local middle = Vector3.zero
+	for _, spot in origin:GetChildren() do
+		if spot:IsA("Attachment") and string.match(spot.Name, "^EggAnchor%d+$") then
+			local turn = #spots * 1.3
+			-- A little into the sand, each leaning its own way.
+			table.insert(spots, CFrame.new(spot.WorldPosition - Vector3.yAxis * 0.4) * CFrame.Angles(0, turn, 0.05 + #spots % 3 * 0.04))
+			middle += spot.WorldPosition
+		end
+	end
+	middle /= math.max(1, #spots)
 	local nest: Nest
 	nest = {
-		kind = kind,
-		eggs = {},
+		middle = middle,
 		thief = nil,
 		brain = GuardianBrain.new(anchor, kind.guardian, solids, function()
 			if nest.thief then
 				catch(nest.thief)
 			end
 		end),
-	}
-	local middle = Vector3.zero
-	for _, egg in model:GetChildren() do
-		if egg:IsA("Model") and string.match(egg.Name, kind.eggPattern) then
-			local part = egg:FindFirstChildWhichIsA("BasePart", true) :: BasePart
-			local item: Egg = {
-				model = egg,
-				home = model,
-				at = part.Position,
-				prompt = addPrompt(part, "Steal Egg", `{kind.eggName} · {kind.rarity}`, Config.StealTime, Config.StealReach),
-				inNest = true,
-				nest = nest,
-			}
-			item.prompt.Triggered:Connect(function(player)
-				if held(player, item.prompt) then
-					steal(player, item)
+		eggs = WildEggs.new(model, kind.biome, spots, function(place, part)
+			local prompt = addPrompt(part, "Steal Egg", "", Config.StealTime, Config.StealReach)
+			prompt.Triggered:Connect(function(player)
+				if held(player, prompt) then
+					steal(player, nest, place)
 				end
 			end)
-			table.insert(nest.eggs, item)
-			middle += item.at
-		end
-	end
+			return prompt
+		end),
+	}
 	nest.brain.body:SetAttribute("GuardianName", kind.guardian.name)
-	nest.brain.body:SetAttribute("NestAt", middle / math.max(1, #nest.eggs))
+	nest.brain.body:SetAttribute("NestAt", middle)
 	table.insert(nests, nest)
 	refreshNest(nest)
 end
 
-function EggService.start(sanctuary: Instance)
+function EggService.start(sanctuary: Instance, remotes: Instance): RemoteEvent
 	assert(#nests == 0, "EggService is already running")
-	local remotes = Instance.new("Folder")
-	remotes.Name = "Remotes"
 	events = Instance.new("RemoteEvent")
 	events.Name = "EggEvent"
 	events.Parent = remotes
@@ -388,28 +323,14 @@ function EggService.start(sanctuary: Instance)
 		addNest(anchor :: Attachment, solids)
 	end
 
-	for _, base in BaseService.getBases() do
-		local prompt = addPrompt(base.stations.Incubator, "Place Egg", "", Config.DeliverTime, Config.DeliverReach)
-		prompt.Name = "PlaceEgg"
-		prompt:AddTag("SeaEggClamPrompt")
-		prompt.Enabled = false
-		clamPrompts[base] = prompt
-		prompt.Triggered:Connect(function(player)
-			if held(player, prompt) then
-				deliver(player, base)
-			end
-		end)
-	end
-	BaseService.onReleased(function(base)
-		stored[base] = nil -- the clam itself was emptied with base.contents
-		refreshClam(base)
-	end)
+	refreshAt = workspace:GetServerTimeNow() + Config.RefreshTime
+	shared:SetAttribute("EggRefreshAt", refreshAt)
 	Players.PlayerRemoving:Connect(function(player)
 		lose(player, "Lost")
 		holding[player] = nil
 	end)
 	RunService.Heartbeat:Connect(step)
-	remotes.Parent = shared
+	return events
 end
 
 return EggService

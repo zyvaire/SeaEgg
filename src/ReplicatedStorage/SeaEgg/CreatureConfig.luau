@@ -1,0 +1,52 @@
+--!strict
+-- Every creature species and rarity. `finished = false` keeps a species out of normal play until its egg and
+-- creature models are in SeaEgg.Models. To release one: add both models, then set finished to true here and
+-- in EggConfig.Eggs. New models should use the reef kit's 4 x 4 swatch layout so mutations keep the face.
+export type Motion = {
+	pattern: string, -- Hover, Dart or Glide; see CreatureView
+	speed: number, -- studs per second
+	wander: number, -- farthest it strays from where it was placed
+	rest: number, -- average seconds between trips
+	bob: number, -- studs up and down
+	wiggle: number, -- degrees of side-to-side body movement
+}
+export type Species = {
+	name: string,
+	rarity: string,
+	income: number, -- Shells per second before size and mutation
+	model: string, -- in SeaEgg.Models.Creatures
+	finished: boolean,
+	weight: number, -- KG of a middling Normal one
+	scale: number, -- model scale at Normal size
+	radius: number, -- space it takes on the sand at Normal size, studs
+	hover: number, -- studs of clear water under it
+	motion: Motion,
+}
+
+local puffer: Motion = { pattern = "Hover", speed = 2.8, wander = 8, rest = 1.8, bob = 0.45, wiggle = 5 }
+local reefFish: Motion = { pattern = "Dart", speed = 6, wander = 9, rest = 1.6, bob = 0.25, wiggle = 9 }
+local glider: Motion = { pattern = "Glide", speed = 3.4, wander = 10, rest = 0.6, bob = 0.6, wiggle = 3 }
+
+local species: { [string]: Species } = {
+	SunnyPuff = { name = "SunnyPuff", rarity = "Common", income = 2, model = "SunnyPuff", finished = true, weight = 11.5, scale = 1.3, radius = 2.9, hover = 2.2, motion = puffer },
+	Clownfish = { name = "Clownfish", rarity = "Common", income = 4, model = "Clownfish", finished = false, weight = 6, scale = 1.3, radius = 2.6, hover = 2.6, motion = reefFish },
+	Butterflyfish = { name = "Butterflyfish", rarity = "Uncommon", income = 8, model = "Butterflyfish", finished = false, weight = 7.5, scale = 1.3, radius = 2.6, hover = 3, motion = reefFish },
+	SeaTurtle = { name = "Sea Turtle", rarity = "Rare", income = 15, model = "SeaTurtle", finished = false, weight = 48, scale = 1.3, radius = 3.4, hover = 2.6, motion = glider },
+	Stingray = { name = "Stingray", rarity = "Epic", income = 35, model = "Stingray", finished = false, weight = 36, scale = 1.3, radius = 3.6, hover = 1.6, motion = glider },
+	RoyalPuffer = { name = "Royal Puffer", rarity = "Legendary", income = 75, model = "RoyalPuffer", finished = false, weight = 22, scale = 1.3, radius = 3.1, hover = 2.4, motion = puffer },
+	CrystalPuffer = { name = "Crystal Puffer", rarity = "Mythical", income = 200, model = "CrystalPuffer", finished = false, weight = 30, scale = 1.3, radius = 3.1, hover = 2.6, motion = puffer },
+}
+
+export type Rarity = { order: number, colour: Color3 }
+local rarities: { [string]: Rarity } = {
+	Common = { order = 1, colour = Color3.fromRGB(255, 255, 255) },
+	Uncommon = { order = 2, colour = Color3.fromRGB(104, 232, 120) },
+	Rare = { order = 3, colour = Color3.fromRGB(92, 172, 255) },
+	Epic = { order = 4, colour = Color3.fromRGB(196, 118, 255) },
+	Legendary = { order = 5, colour = Color3.fromRGB(255, 160, 60) },
+	Mythical = { order = 6, colour = Color3.fromRGB(255, 126, 206) },
+	Secret = { order = 7, colour = Color3.fromRGB(196, 32, 48) },
+	Divine = { order = 8, colour = Color3.fromRGB(255, 236, 170) }, -- white and gold; labels add the gradient
+}
+
+return table.freeze({ Species = species, Rarities = rarities })

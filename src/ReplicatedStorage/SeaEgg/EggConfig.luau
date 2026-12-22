@@ -27,7 +27,8 @@ export type Guardian = {
 	TireGain: number, -- studs/s added per second after that
 	TireMax: number,
 }
-export type Nest = { guardian: Guardian, eggName: string, rarity: string, eggPattern: string }
+export type Nest = { guardian: Guardian, biome: string }
+export type EggKind = { name: string, species: string, model: string, finished: boolean }
 
 local KingPuffer: Guardian = {
 	name = "King Puffer",
@@ -56,21 +57,33 @@ local KingPuffer: Guardian = {
 }
 
 local nests: { [string]: Nest } = {
-	CoralReef = { guardian = KingPuffer, eggName = "Sunstripe Egg", rarity = "Common", eggPattern = "^SunstripeEgg%d+$" },
+	CoralReef = { guardian = KingPuffer, biome = "CoralReef" },
+}
+
+-- Each egg always holds the same species. `model` is looked up in SeaEgg.Models.Eggs.
+local eggs: { [string]: EggKind } = {
+	SunstripeEgg = { name = "Sunstripe Egg", species = "SunnyPuff", model = "SunstripeEgg", finished = true },
+	AnemoneEgg = { name = "Anemone Egg", species = "Clownfish", model = "AnemoneEgg", finished = false },
+	CoralEgg = { name = "Coral Egg", species = "Butterflyfish", model = "CoralEgg", finished = false },
+	ShellEgg = { name = "Shell Egg", species = "SeaTurtle", model = "ShellEgg", finished = false },
+	StingEgg = { name = "Sting Egg", species = "Stingray", model = "StingEgg", finished = false },
+	CrownEgg = { name = "Crown Egg", species = "RoyalPuffer", model = "CrownEgg", finished = false },
+	PrismEgg = { name = "Prism Egg", species = "CrystalPuffer", model = "PrismEgg", finished = false },
 }
 
 return table.freeze({
 	Nests = nests,
+	Eggs = eggs,
+	EggScale = 1.3, -- a Normal egg on the sand; other sizes multiply this
+	EggRadius = 1.6, -- space a Normal egg needs when it is put down
+	RefreshTime = 300, -- every wild egg still in a nest is replaced this often
 
 	StealTime = 0.6,
 	StealReach = 12, -- where the prompt appears, in all three dimensions
 	ReachSlack = 4, -- allowed on top for network delay
-	DeliverTime = 0.4,
-	DeliverReach = 16,
 
-	CarrySpeed = 0.85, -- multiplies SwimSpeedMultiplier
-	CarryHeight = 2.5, -- every carried egg is shown at this height
 	-- In the upper torso's space: held out past the head, so the egg shows ahead of the diver from behind.
+	-- Speed lost and carried height come from SizeConfig. Larger eggs sit farther out and lower.
 	CarryOffset = CFrame.new(0, 3.3, -1.1),
 	DropKey = Enum.KeyCode.Q,
 	DropButton = Enum.KeyCode.ButtonB,
@@ -78,9 +91,8 @@ return table.freeze({
 	SafeZ = 508, -- the line across the sanctuary exit; safety is toward -Z
 	GuardianMinZ = 534, -- a guardian's centre never passes this, so its body stays outside the shell arch
 
-	RespawnTime = 30, -- a delivered egg's place in the nest stays empty this long
+	RespawnTime = 30, -- a stolen egg's place in the nest stays empty this long
 	OutsideLimit = 120, -- a thief who hides this long loses the egg
-	InsideLimit = 180, -- and so does one who never delivers
 
 	-- Movement check while carrying. Allowance refills at PlausibleSpeed up to PlausibleBurst.
 	PlausibleSpeed = 27,

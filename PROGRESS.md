@@ -1,8 +1,107 @@
 # Sea Egg | Handoff
 
-Current task: 06 — Egg stealing, guardian chase and escape. Built and tested in Studio. Chase feel approved by the owner on 2026-12-22.
+Current task: 07 — Dynamic eggs, free placement, instant hatching, mutations and collection. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 07 | Dynamic eggs, free placement, instant hatching, mutations and collection · 2026-12-22
+
+Branch `task/07-creature-collection`, from main after egg stealing was merged. Awaiting owner review. Not published. No currency collection, trading, monetization or new biome.
+
+### What changed
+
+- **Wild eggs (07A):** five positions in the Coral Reef nest, each rolled on its own by the server with a unique ID. All players see the same eggs. New eggs every 5 minutes, a secured egg's position refills after 30 s. A carried egg is never rerolled. Approaching shows name, rarity, size, weight and the steal prompt. Rare and better eggs send up a glow in their rarity colour. `WildEggs` handles any number of nests; a nest is one entry in `EggConfig`.
+- **Seven species:** all configured with the brief's chances and income. Only SunnyPuff is `finished`, so normal play rolls 100% Sunstripe Eggs until artwork arrives. The other six are plain translucent balls named "(DEV)", reachable only in Studio with a test switch.
+- **Inventory and hotbar (07B):** crossing the boundary secures the egg, restores speed, ends the chase and puts the egg in hand. 40 bag slots, six hotbar slots with pictures, keys 1 to 6, B for the bag. The clam delivery from Task 06 is gone.
+- **Placement (07C):** see-through preview with a green or red ring, R to turn, click, tap or button to confirm. Client and server use the same `PlacementRules`; the server decides.
+- **Hatching (07C):** at once on placing, about 0.9 s to the creature. The shell is cut from the real egg model. Stronger effects for rarer mutations. Combinations at 0.2% or rarer are announced. No camera is moved.
+- **Creatures (07D):** six active at once, pick up with E, move freely, extra ones stay in the bag. They swim near their spot on each client; the server only stores where they belong. The space between neighbours is shared, so paths cannot cross.
+- **Mutations (07D):** Silver, Golden, Diamond, Rainbow and Abyssal tint the body and leave eyes, smile and cheeks alone. Three small texture images were uploaded for this with the owner's approval.
+- **Pose:** a diver holding something now leans over it when hovering, so a Titanic egg stays below the camera's sightline. Swim speed and controls are unchanged.
+- Income is shown only. Data is held in server memory for the session. `InventoryService.export` and `import` give a plain, savable table for later.
+
+### Rolls, 200,000 on the server module
+
+| Species | Got | Set | | Size | Got | Set | | Mutation | Got | Set |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Sunstripe | 39.94% | 40 | | Small | 24.98% | 25 | | Normal | 80.06% | 80 |
+| Anemone | 24.92% | 25 | | Normal | 49.87% | 50 | | Silver | 9.94% | 10 |
+| Coral | 15.01% | 15 | | Large | 18.20% | 18 | | Golden | 5.97% | 6 |
+| Shell | 10.10% | 10 | | Huge | 5.94% | 6 | | Diamond | 3.03% | 3 |
+| Sting | 5.99% | 6 | | Titanic | 1.01% | 1 | | Rainbow | 0.92% | 0.9 |
+| Crown | 3.01% | 3 | | | | | | Abyssal | 0.09% | 0.1 |
+| Prism | 1.03% | 1 | | | | | | | | |
+
+### Escape with every size
+
+A test script swam straight home through the real swim controller. "Late" waited 1 s first and then dashed. One run each. Closest is centre to centre in studs.
+
+| Size | No dash | Late, with dash | Dash |
+|---|---|---|---|
+| Small | Safe, 34.4 | Safe, 34.9 | Safe, 27.2 |
+| Normal | Safe, 32.6 | Safe, 27.8 | Safe, 34.3 |
+| Large | Safe, 34.0 | Safe, 30.9 | Safe, 30.4 |
+| Huge | Safe, 15.0 | Safe, 26.0 | Safe, 32.4 |
+| Titanic | **Caught**, 13.2 | Safe, 18.6 | Safe, 30.3 |
+
+A Titanic egg needs dashing. That is 1 egg in 100. The escape runs and both recordings were made before the final hover-lean pose, which changes only how the diver looks.
+
+### Other tests
+
+| Test | Observed | Result |
+|---|---|---|
+| Refresh while an egg is carried, then drop it | The carried egg came back with the same ID, size and weight; the other four were new | Pass |
+| Position refills | 29.9 s after securing | Pass |
+| 25 repeated hatch requests for one egg | 1 accepted, 1 creature, weight and size kept | Pass |
+| Invalid placement: outside, fence, gate, upgrade pad, too far, overlapping, NaN, infinity, wrong types, invented ID | All refused, item kept | Pass |
+| Six active, then hatch a seventh | Hatched and stored; placing it refused | Pass |
+| 30 quick pick-up and place moves | 30 worked, still 6 placed and 1 in the bag | Pass |
+| Every mutation and every size | Hatched and displayed; mutation incomes match Base × Size × Mutation | Pass |
+| Character reset with items | Export identical before and after; held item returned | Pass |
+| Importing a save that is already loaded | Nothing duplicated | Pass |
+| Two clients: same nest | Both saw the same five eggs | Pass |
+| Two clients steal at the same moment | One got it, no duplicate IDs | Pass |
+| Player 2 uses player 1's IDs through the remotes | All refused | Pass |
+| A player leaves | Their creatures were removed | Pass |
+| Six creatures for 25 s | Closest gap 4.3 studs, none touched the sand | Pass |
+| 48 creatures, eight full bases | 60 fps on this PC, 0.05 ms of script per frame | Pass |
+| Phone emulation, 705 × 338, touch | Select, move, PLACE, hatch and bag worked, nothing overlapped | Pass |
+| Complete loop, steal to creature in the base | Worked with natural rolls, recorded in two parts | Pass |
+
+Test sizes, mutations and species were forced with Studio-only switches (`SeaEggDevSpecies`, `SeaEggForceEgg`, `SeaEggForceSize`, `SeaEggForceMutation` on Workspace). They are ignored outside Studio and are unset in the saved place.
+
+### Found and fixed
+
+- Held creatures looked straight up while hovering.
+- A creature placed on its own hatching spot overlapped the reveal for up to 2 s.
+- The held-item text showed behind the open bag on a phone.
+- The first creature of each mutation could be invisible for a moment; skins now load at the start.
+
+### Known limits
+
+- SunnyPuff and the Sunstripe Egg are single meshes, so fins and tail cannot move separately. The whole body sways instead.
+- Leaving the game loses the collection until saving exists.
+- Studio logs "No asset content representation found" for Roblox's own generated texture packs. The skins still draw.
+
+### Captures
+
+`Captures/07-creatures/`: 15 screenshots and `loop-1-steal.mp4`, `loop-2-hatch.mp4`. The files with "dev" in the name show test placeholders. The mutation and size shots used forced rolls; the two recordings did not.
+
+### Missing artwork
+
+- Creatures: Clownfish, Butterflyfish, Sea Turtle, Stingray, Royal Puffer, Crystal Puffer.
+- Eggs: Anemone, Coral, Shell, Sting, Crown, Prism.
+- SunnyPuff again with fins, tail and eyes as separate meshes.
+- Please keep the same 4 × 4 colour-swatch texture layout, so the mutations work without new images.
+
+### Pending, needs a person
+
+- A real gamepad. Studio's test tool cannot send controller buttons; the actions behind L1, R1 and D-pad up were run directly and work, and no button clashes with swimming.
+- A real phone, the sounds by ear, more than two players, and whether hatching feels exciting enough.
+
+### Next task
+
+Task 08: collect the Shells that placed creatures earn. Wait for the owner's review first.
 
 ## 06 | Egg stealing, guardian chase and escape · 2026-12-22
 

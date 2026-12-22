@@ -1,10 +1,63 @@
 # Sea Egg | Handoff
 
-Current task: 02 — sanctuary lobby and first plot. Built and tested in Studio with stand-ins for the four GLB models. Awaiting owner review and model import access.
+Current task: 02 — sanctuary lobby and first plot. Visual refinement built and tested in Studio. Awaiting owner review. The four GLB models are still blocked on Studio file access.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
-## 02 | Sanctuary lobby · 2026-12-22
+## 02 | Visual refinement · 2026-12-22
+
+Owner-approved pass on the sanctuary below. The swim scripts, route, plot positions, gates and collision were not changed. Dimensions in the next section still apply.
+
+### What changed
+
+- **Water:** bright surface with moving ripples and a soft sun glow, light shafts beside the lane, and a blue-green horizon. No water blocks or terrain water.
+- **Caustics:** the straight sand lines are gone. A drifting net of soft, curved light follows the camera within 74 studs. It needs no uploaded image and no security setting.
+- **Motion:** 82 swaying kelp blades, 6 fish schools, drifting specks, sparse bubbles. All in `ReefAmbience`, a cosmetic client script. It does less work at low graphics levels and holds still with Reduce Motion.
+- **Reef:** new boulders, shelves and spires in four hand-arranged scenes, coral gardens with one dominant shape and two supports, plate coral, staghorn, sea grass, two receding ridges.
+- **Arch:** one open pearl shell round the opening, with a stone rim and the amber pearl at the top. The opening is still about 48 wide.
+- **Plot01, from Art/15 and Art/16:** a lantern on every post, rope wraps, a carved sign with a coral emblem beside the gate, planted rocks at the entrance, a fluted clam with a warm heart, and a banded trainer with a console and flow bubbles.
+- **Moved to match Art/16:** the sign is now left of the gate. The upgrade pad is on the lane side of the fence, 4.6 studs into the lane edge. `SignAnchor` and `UpgradeAnchor` moved with them.
+- Plots 02 to 08 are still outlines.
+
+### Tests
+
+Studio Play on the owner's desktop.
+
+| Test | Observed | Result |
+|---|---|---|
+| 8-stud sphere swept along the lane (centre and X ±40), out past the arch and back, into the plot, between the stations | Nothing solid in the way | Pass |
+| W then S held between about Z 200 and 364 | Steady 22 studs/s both ways at Y 69.6 | Pass |
+| Full route with real keys in one run | Interrupted twice by other mouse and key input in the Studio window | Not completed |
+| Reset twice | One mover, one sanctuary, one character | Pass |
+| Kelp sway | Nearest blade tip moved up to 1.1 studs in 2 s | Pass |
+| Frame rate at spawn, gate, exit and return views | 60 fps, worst frame 33 ms | Pass on this PC |
+| Triangles at those views | 99k to 352k (561k and 679k at spawn and return before the coral was simplified) | Improved |
+| Draw calls at those views | 506 to 573 | Watch on phones |
+| Lowest graphics level | Route, sign, stations and arch still readable | Pass |
+| Emulated Galaxy A06 landscape | Buttons and thumbstick clear, plot and arch readable | Pass |
+| Studio Output | No game errors or warnings | Pass |
+
+One long session showed a second client-side copy of the sanctuary and the character, after an input freeze. The server and the saved place had one copy. A fresh session with two resets and a trip along the route did not repeat it. Cause unknown.
+
+Two clients were not retested. `RemoveSanctuary.luau` now also removes `ReefAmbience` and was not rerun.
+
+### Pending
+
+- **Model import, still blocked.** Studio refuses `Models/*.glb`: its shared folder list does not contain the Models folder. Fence, pad, pet and egg are still `TEMP_` stand-ins. No assets uploaded, no IDs exist.
+- Frame rate on a real phone, two-finger steering, Roblox menu while holding keys, gamepad.
+- Owner review of the art before Plot01 is repeated.
+- Owner save confirmation and a local backup file.
+
+### Open art problems
+
+- Caustics fade out past 74 studs, so the far sand looks plain from high up.
+- A faint pale band shows between the water surface and the far ridge.
+
+### Captures
+
+`Captures/02-sanctuary-refined/` uses the same viewpoints as `Captures/02-sanctuary/` for spawn, gate, inside, exit and return. The overhead view is from a new position under the water surface. Phone and low-graphics views were taken just before the coral was simplified. The diver was placed by script.
+
+## 02 | Sanctuary lobby, first build · 2026-12-22
 
 **Place:** SeaEggDev, place ID 94619572429072. Not published. Studio reported no unsaved changes before this task began. The sanctuary itself has not been explicitly saved by Claude. The owner has not confirmed a local backup file.
 
@@ -57,21 +110,6 @@ Simulated key presses in Studio Play on desktop, unless noted.
 | Studio Output | No errors or warnings when checked | Pass |
 
 The gameplay captures use the real game camera, but the diver was placed at each viewpoint by script. The overhead, neutral-light and low-graphics captures are editor views.
-
-### Pending
-
-- **Model import.** The owner approved uploading the four GLBs. Studio still needs the Models folder added under Assistant Settings, MCP Permissions, Local file access. Fence, pad, pet and egg are `TEMP_` stand-ins until then. No assets uploaded, no IDs exist.
-- Real phone: two-finger steering plus rise, camera drag, interruptions, frame rate.
-- Roblox menu while holding keys, gamepad.
-- Performance has not been measured. The sanctuary has about 2,170 instances.
-- Owner review of the art, and a local backup file.
-
-### Open art problems
-
-- The caustic lines still look a little like paving up close.
-- The shell on the arch reads as two wings from far away.
-- Seen from the ceiling, the distant rocks look like separate boulders.
-- Nothing moves except bubbles. Kelp sway and fish are not built.
 
 ### Captures
 
@@ -139,7 +177,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Import the four GLB models, replace the stand-ins, and recapture the finished plot. Do not start the reef approach before owner approval.
+Import the four GLB models once Studio can read the Models folder, replace the stand-ins, and recapture the finished plot. Do not start the reef approach before owner approval.
 
 ## Report after each session
 

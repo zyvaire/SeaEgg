@@ -24,26 +24,29 @@ local CEILING = 100
 local HERO = 1
 
 local C = {
-	sand = rgb(255, 213, 146),
-	caustic = rgb(255, 240, 190),
-	rocks = { rgb(98, 132, 156), rgb(82, 114, 144), rgb(118, 152, 168) },
-	far = rgb(66, 142, 170),
-	coral = { rgb(238, 92, 158), rgb(250, 128, 122), rgb(186, 128, 224) },
-	sponge = { rgb(255, 146, 74), rgb(240, 104, 150) },
-	kelp = { rgb(84, 190, 92), rgb(52, 160, 104) },
-	wood = rgb(140, 88, 52),
-	woodDark = rgb(104, 62, 38),
+	sand = rgb(255, 210, 150),
+	rocks = { rgb(96, 128, 160), rgb(84, 108, 150), rgb(116, 148, 172), rgb(112, 116, 164) },
+	far = { rgb(70, 146, 176), rgb(92, 176, 200) },
+	fan = { rgb(240, 84, 150), rgb(255, 122, 118), rgb(182, 116, 226) },
+	sponge = { rgb(255, 142, 66), rgb(236, 96, 146), rgb(255, 196, 84) },
+	plate = { rgb(196, 132, 232), rgb(255, 140, 128), rgb(92, 200, 190) },
+	stag = { rgb(255, 176, 92), rgb(255, 112, 158), rgb(150, 132, 240) },
+	kelp = { rgb(92, 196, 84), rgb(46, 158, 100), rgb(132, 208, 78) },
+	wood = rgb(150, 94, 56),
+	woodLight = rgb(180, 120, 74),
+	woodDark = rgb(108, 64, 40),
 	rope = rgb(44, 206, 200),
 	amber = rgb(240, 112, 28),
-	stone = rgb(142, 152, 172),
-	stoneDark = rgb(108, 118, 144),
+	stone = rgb(150, 156, 178),
+	stoneDark = rgb(112, 120, 150),
 	lavender = rgb(180, 122, 226),
 	pink = rgb(255, 138, 178),
 	blush = rgb(255, 206, 196),
 	navy = rgb(34, 54, 96),
 	teal = rgb(70, 224, 232),
-	yellow = rgb(255, 200, 60),
+	yellow = rgb(255, 188, 48),
 	green = rgb(120, 236, 90),
+	cream = rgb(255, 244, 222),
 }
 
 return function()
@@ -120,10 +123,16 @@ return function()
 		return p
 	end
 
-	local function rock(parent, x, z, width, height, depth, tone, name)
-		return piece(parent, "Rock" .. random:NextInteger(1, 4),
-			CFrame.new(x, FLOOR, z) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
-			Vector3.new(width, height, depth) / 20, C.rocks[tone], name or "Limestone", 0.16)
+	-- One stone with an explicit size, turn and lean. Its base sinks into whatever it stands on.
+	local function stone(parent, kind, x, z, size, tone, yaw, lean, y)
+		local p = kit[kind]:Clone()
+		p.Name = "Limestone"
+		p.Size = size
+		p.Color = C.rocks[tone]
+		p.CFrame = CFrame.new(x, (y or FLOOR) + size.Y * (if y then 0.5 else 0.36), z)
+			* CFrame.Angles(0, yaw or 0, 0) * CFrame.Angles(lean or 0, 0, (lean or 0) * 0.6)
+		p.Parent = parent
+		return p
 	end
 
 	---------------------------------------------------------------- floor, bounds and water
@@ -151,112 +160,263 @@ return function()
 	barrier("StubEnd", -52, 52, STUB_END, STUB_END)
 	part(bounds, "SwimCeiling", Vector3.new(HALF * 2 + 8, 4, length), CFrame.new(0, FLOOR + CEILING + 2, (STUB_END + HOME_END) / 2), C.teal, wall)
 
-	-- Caustic net: a jittered honeycomb of thin pale strokes just above the sand.
-	local caustics = group(root, "Caustics")
-	do
-		local cell = 11
-		local points = {}
-		local function corner(px, pz)
-			local key = ("%d:%d"):format(math.round(px * 2), math.round(pz * 2))
-			if not points[key] then
-				points[key] = Vector3.new(px + random:NextNumber(-3, 3), FLOOR + 0.12, pz + random:NextNumber(-3, 3))
-			end
-			return points[key], key
-		end
-		local drawn = {}
-		local stepX, stepZ = cell * math.sqrt(3), cell * 1.5
-		for row = 0, math.floor((ARCH - 10) / stepZ) do
-			for column = -7, 7 do
-				local cx = column * stepX + (row % 2) * stepX / 2
-				local cz = row * stepZ
-				local inLane = math.abs(cx) < LANE / 2 - 2
-				local inHero = cx > 50 and cx < 126 and cz > FIRST_ROW + 4 and cz < FIRST_ROW + PLOT - 4
-				if inLane or inHero then
-					for k = 0, 5 do
-						local a0, a1 = rad(60 * k + 30), rad(60 * k + 90)
-						local a, ka = corner(cx + cell * math.cos(a0), cz + cell * math.sin(a0))
-						local b, kb = corner(cx + cell * math.cos(a1), cz + cell * math.sin(a1))
-						local key = if ka < kb then ka .. "|" .. kb else kb .. "|" .. ka
-						if not drawn[key] then
-							drawn[key] = true
-							local stroke = (b - a).Magnitude
-							ellipsoid(caustics, "Caustic", Vector3.new(random:NextNumber(0.35, 0.8), 0.06, stroke * 1.12),
-								CFrame.lookAt((a + b) / 2, b), C.caustic,
-								{ Material = Enum.Material.Neon, Transparency = random:NextNumber(0.8, 0.9), CastShadow = false })
-						end
-					end
-				end
-			end
-		end
+	---------------------------------------------------------------- water
+	-- ReefAmbience draws moving light onto CausticSheet and Surface on each client.
+	local water = group(root, "Water", "Model")
+	water.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	part(water, "CausticSheet", Vector3.new(HALF * 2, 0.05, STUB_END - HOME_END),
+		CFrame.new(0, FLOOR + 0.1, (STUB_END + HOME_END) / 2), C.cream, { Transparency = 1, CastShadow = false })
+	local SURFACE = FLOOR + CEILING + 24
+	part(water, "Surface", Vector3.new(1800, 1, 1800), CFrame.new(0, SURFACE, 220), rgb(14, 104, 150),
+		{ Material = Enum.Material.Neon, CastShadow = false })
+	-- The surface melts into the distance instead of ending in a hard line.
+	local far = part(water, "Horizon", Vector3.one, CFrame.new(0, SURFACE - 0.8, 220), C.cream, { Transparency = 1, CastShadow = false })
+	for _, turn in { 0, 90, 180, 270 } do
+		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+		local out = CFrame.Angles(0, rad(turn), 0) * CFrame.Angles(math.pi / 2, 0, 0) -- beams spread along local Y
+		a.CFrame, b.CFrame = out * CFrame.new(250, 0, 0), out * CFrame.new(900, 0, 0)
+		a.Parent, b.Parent = far, far
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a, b
+		beam.Width0, beam.Width1 = 500, 1800
+		beam.Segments = 6
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new(rgb(112, 196, 224))
+		beam.Transparency = NumberSequence.new(1, 0)
+		beam.Parent = far
 	end
+	-- Soft light, drawn additively through a mask that ships with Roblox.
+	local function softLight(parent, a, b, width0, width1, color, alpha, whole)
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.CFrame, to.CFrame = a, b
+		from.Parent, to.Parent = parent, parent
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = from, to
+		beam.Width0, beam.Width1 = width0, width1
+		beam.Texture = "rbxasset://textures/shadowblurmask.png"
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = if whole then 1 else 0.02
+		beam.TextureSpeed = 0
+		if not whole then
+			beam:SetTextureOffset(0.5) -- only the middle of the mask: soft across, even along
+		end
+		beam.Segments = if whole then 1 else 8
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new(color)
+		beam.Transparency = alpha
+		beam.Parent = parent
+		return beam
+	end
+	local sun = part(water, "SunGlow", Vector3.one, CFrame.new(-20, SURFACE - 2.5, 300), C.cream, { Transparency = 1, CastShadow = false })
+	for i, spec in { { 620, 0.35 }, { 230, 0.35 } } do
+		local half = CFrame.new(0, -i * 0.5, 0) * CFrame.Angles(math.pi / 2, 0, 0) -- lie flat
+		softLight(sun, half * CFrame.new(-spec[1] / 2, 0, 0), half * CFrame.new(spec[1] / 2, 0, 0), spec[1], spec[1], rgb(150, 236, 255), NumberSequence.new(spec[2]), true)
+	end
+
+	-- Slanting light shafts. They stay beside the lane so the route is never hazy.
+	local rays = part(water, "SunShafts", Vector3.one, CFrame.new(0, FLOOR, 0), C.cream, { Transparency = 1, CastShadow = false })
+	for _, spec in {
+		{ -78, 60, 20 }, { 84, 24, 26 }, { 96, 112, 18 }, { -104, 130, 28 }, { 70, 178, 24 }, { -66, 214, 18 },
+		{ 112, 250, 30 }, { -112, 290, 26 }, { 62, 322, 20 }, { -58, 356, 24 }, { 40, 430, 26 }, { -36, 452, 18 },
+	} do
+		softLight(rays, CFrame.new(spec[1] - 16, CEILING + 22, spec[2] + 34), CFrame.new(spec[1], -8, spec[2]), spec[3] * 0.9, spec[3] * 2.1, rgb(150, 226, 240),
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) })).FaceCamera = true
+	end
+
+	-- Slow drifting specks give the open water scale.
+	local drift = part(water, "Drift", Vector3.new(HALF * 1.6, 40, 300), CFrame.new(0, FLOOR + 26, 190), C.cream, { Transparency = 1, CastShadow = false })
+	local specks = Instance.new("ParticleEmitter")
+	specks.Texture = "rbxasset://textures/glow.png"
+	specks.Color = ColorSequence.new(rgb(220, 255, 250))
+	specks.Size = NumberSequence.new(0.35)
+	specks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	specks.Rate = 14
+	specks.Lifetime = NumberRange.new(9, 14)
+	specks.Speed = NumberRange.new(0.3, 0.9)
+	specks.SpreadAngle = Vector2.new(180, 180)
+	specks.LightEmission = 0.4
+	specks.Parent = drift
 
 	---------------------------------------------------------------- reef edges
 	local reef = group(root, "ReefEdges")
-	local coralTurn = 0
-	local function coral(parent, x, z, scale, kind)
-		coralTurn += 1
-		local which = kind or ({ "FanCoral1", "TubeSponge", "FanCoral2" })[coralTurn % 3 + 1]
-		local colors = if which == "TubeSponge" then C.sponge else C.coral
-		local facing = math.atan2(-x, 0.001) + random:NextNumber(-0.5, 0.5)
-		piece(parent, which, CFrame.new(x, FLOOR, z) * CFrame.Angles(0, facing, 0),
-			Vector3.new(scale, scale, scale * 1.2), colors[coralTurn % #colors + 1], nil, 0.04)
-	end
-	local function kelp(parent, x, z, scale)
-		coralTurn += 1
-		piece(parent, if coralTurn % 2 == 0 then "RibbonKelp1" else "RibbonKelp2",
-			CFrame.new(x, FLOOR, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), Vector3.new(1.35, 1, 1.35) * scale,
-			C.kelp[coralTurn % 2 + 1], nil, 0.03)
-	end
+	local turn = 0
 
-	-- Each cluster has one dominant rock, two supports, then small living accents on the open side.
-	for _, side in { -1, 1 } do
-		local i = 0
-		for z = HOME_END + 10, ARCH - 8, 34 do
-			i += 1
-			local cluster = group(reef, ("%sCluster%d"):format(if side > 0 then "East" else "West", i), "Model")
-			local tall = ({ 58, 40, 70, 48 })[i % 4 + 1]
-			local x = side * (HALF + 24)
-			rock(cluster, x + side * random:NextNumber(0, 8), z, 46, tall, 44, i % 3 + 1)
-			rock(cluster, side * (HALF + 10), z + 15, 27, tall * 0.48, 25, (i + 1) % 3 + 1)
-			rock(cluster, side * (HALF + 5), z - 9, 17, tall * 0.26, 17, (i + 2) % 3 + 1)
-			if i % 2 == 0 then
-				kelp(cluster, side * (HALF + 1), z + 4, 1.25)
-				kelp(cluster, side * (HALF + 3), z + 8, 0.95)
-				coral(cluster, side * (HALF - 3), z - 14, 0.9)
-			else
-				coral(cluster, side * (HALF - 2), z + 2, 1.35)
-				coral(cluster, side * (HALF - 3), z + 11, 0.8)
-			end
+	-- Kelp blade: three jointed sections, swayed by ReefAmbience through the SeaEggKelp tag.
+	local function blade(parent, base, scale, color)
+		turn += 1
+		local kind = ({ "KelpA", "KelpB", "KelpC" })[turn % 3 + 1]
+		local model = group(parent, "Kelp", "Model")
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		for section = 1, 3 do
+			local source = kit[kind .. section]
+			local p = source:Clone()
+			p.Name = "Section" .. section
+			p.Size = source.Size * scale
+			p.Color = color:Lerp(rgb(190, 240, 120), (section - 1) * 0.13)
+			p.CFrame = base * CFrame.new(source:GetAttribute("Centre") * scale)
+			p:SetAttribute("Centre", nil)
+			p:SetAttribute("Joint", source:GetAttribute("Joint") * scale)
+			p.CastShadow = section == 1
+			p.Parent = model
+		end
+		model:SetAttribute("Phase", (base.X * 0.05 + base.Z * 0.08) % 6.28)
+		model:AddTag("SeaEggKelp")
+	end
+	local function kelpBed(parent, x, z, count, scale, y)
+		for i = 1, count do
+			local a = i * 2.4
+			local r = 1.5 * math.sqrt(i) * scale
+			blade(parent, CFrame.new(x + math.cos(a) * r, (y or FLOOR) - 0.4, z + math.sin(a) * r * 1.4) * CFrame.Angles(0, a, 0),
+				scale * ({ 1, 0.72, 0.86, 0.55, 0.66 })[(i - 1) % 5 + 1], C.kelp[i % 3 + 1])
 		end
 	end
-	-- Home end: a calm backing wall.
-	for i = -5, 5 do
-		rock(reef, i * 28, HOME_END - 16 - math.abs(i % 2) * 6, 38, 34 + (i * i) % 23, 32, (i + 6) % 3 + 1)
-	end
-	for _, spot in { { -112, -14, 1.4 }, { -72, -17, 1 }, { 66, -17, 1.2 }, { 108, -13, 1.5 } } do
-		coral(reef, spot[1], spot[2], spot[3])
-		kelp(reef, spot[1] + 9, spot[2] - 2, 1.1)
-	end
 
-	-- Beyond the walls: soft distant shapes only.
-	local distance = group(root, "Distance")
-	for i = 1, 22 do
-		local side = if i % 2 == 0 then 1 else -1
-		local tall = random:NextNumber(70, 150)
-		local x, z
-		if i <= 14 then
-			x, z = side * random:NextNumber(225, 300), i * 34 - 40
+	-- A coral garden: one dominant shape, two supports, then low accents toward the viewer.
+	local function grown(parent, kind, x, y, z, scale, color, facing)
+		return piece(parent, kind, CFrame.new(x, y, z) * CFrame.Angles(0, facing, 0), Vector3.new(scale, scale, scale * 1.25), color, nil, 0.05)
+	end
+	local function garden(parent, x, z, scale, theme, y)
+		y = y or FLOOR
+		local side = if x >= 0 then 1 else -1
+		local facing = side * math.pi / 2
+		local toLane = -side
+		if theme == 1 then
+			grown(parent, "FanCoral1", x, y, z, 1.25 * scale, C.fan[1], facing + 0.25)
+			grown(parent, "TubeSponge", x + toLane * 1.5, y, z + 7 * scale, 0.85 * scale, C.sponge[1], 1)
+			grown(parent, "PlateCoral", x + toLane * 3.4 * scale, y, z - 5 * scale, 0.62 * scale, C.plate[1], 2)
+		elseif theme == 2 then
+			grown(parent, "PlateCoral", x, y, z, 1.5 * scale, C.plate[2], 0.6)
+			grown(parent, "Staghorn", x + toLane * 3, y, z - 7 * scale, 1.05 * scale, C.stag[1], 1.4)
+			grown(parent, "FanCoral2", x + side * 1.5, y, z + 8 * scale, 0.85 * scale, C.fan[3], facing - 0.3)
 		else
-			x, z = (i - 18.5) * 62, random:NextNumber(620, 700)
+			grown(parent, "TubeSponge", x, y, z, 1.6 * scale, C.sponge[2], 0.4)
+			grown(parent, "FanCoral2", x + side, y, z - 7.5 * scale, 1.05 * scale, C.fan[2], facing + 0.2)
+			grown(parent, "Staghorn", x + toLane * 3.2, y, z + 6 * scale, 0.8 * scale, C.stag[3], 0.2)
 		end
-		local p = rock(distance, x, z, random:NextNumber(60, 95), tall, random:NextNumber(60, 95), 1, "FarRock")
-		p.Color = C.far
-		p.CastShadow = false
+		grown(parent, "SeaGrass", x + toLane * 4.5 * scale, y, z + 3 * scale, 0.75 * scale, C.kelp[3], 0.4)
+		grown(parent, "SeaGrass", x + toLane * 3.5 * scale, y, z - 9 * scale, 0.6 * scale, C.kelp[2], 1.9)
+	end
+
+	-- Hand-arranged scenes. `side` is +1 east or -1 west, `z` is the centre along the route.
+	local E = HALF
+	local scenes = {
+		-- Three spires over a kelp hollow.
+		Spires = function(m, side, z)
+			stone(m, "Spire1", side * (E + 34), z + 2, Vector3.new(36, 82, 34), 1, 0.4, side * 0.05)
+			stone(m, "Spire2", side * (E + 22), z + 22, Vector3.new(27, 50, 26), 3, 1.9, -0.08)
+			stone(m, "Spire1", side * (E + 27), z - 21, Vector3.new(26, 54, 28), 2, 3.4, 0.1)
+			stone(m, "Boulder2", side * (E + 11), z + 13, Vector3.new(17, 13, 20), 4, 0.8)
+			stone(m, "Boulder1", side * (E + 9), z - 15, Vector3.new(13, 9, 15), 3, 2.1)
+			kelpBed(m, side * (E + 9), z - 1, 5, 1.25)
+			garden(m, side * (E + 1), z + 9, 0.8, 1)
+		end,
+		-- Stepped limestone shelves, each carrying its own planting.
+		Shelves = function(m, side, z)
+			local y = FLOOR - 1.5
+			for i, spec in { { 23, 0, 40, 9, 58, 1 }, { 28, 3, 34, 10, 46, 3 }, { 34, -3, 29, 9, 35, 4 }, { 38, 4, 24, 12, 26, 1 } } do
+				stone(m, "Slab" .. (i % 2 + 1), side * (E + spec[1]), z + spec[2], Vector3.new(spec[3], spec[4], spec[5]), spec[6], i * 0.35, 0, y)
+				y += spec[4] - 0.8
+				if i == 1 then
+					garden(m, side * (E + 8.5), z - 13, 0.85, 2, y - 0.3)
+				elseif i == 2 then
+					garden(m, side * (E + 15.5), z + 9, 0.8, 1, y - 0.3)
+				elseif i == 3 then
+					kelpBed(m, side * (E + 25), z - 9, 3, 0.75, y)
+				end
+			end
+			stone(m, "Spire2", side * (E + 54), z - 14, Vector3.new(40, 66, 38), 2, 0.9, 0.05)
+			stone(m, "Boulder3", side * (E + 7), z + 26, Vector3.new(16, 14, 17), 2, 1.2)
+			garden(m, side * (E - 0.5), z + 13, 0.7, 3)
+		end,
+		-- Two leaning stones and a lintel frame a view of the deeper water.
+		Window = function(m, side, z)
+			stone(m, "Spire2", side * (E + 21), z - 17, Vector3.new(26, 54, 28), 1, 0.3, 0.1)
+			stone(m, "Boulder1", side * (E + 22), z + 17, Vector3.new(22, 46, 23), 4, 1.2, -0.08)
+			stone(m, "Slab1", side * (E + 21), z + 1, Vector3.new(22, 11, 54), 3, 0.06, 0.05, FLOOR + 29)
+			stone(m, "Boulder3", side * (E + 20), z + 5, Vector3.new(14, 11, 20), 2, 2, 0, FLOOR + 37)
+			stone(m, "Boulder2", side * (E + 9), z + 27, Vector3.new(17, 17, 18), 1, 0.4)
+			kelpBed(m, side * (E + 25), z - 1, 3, 0.8)
+			garden(m, side * (E + 3), z - 9, 0.95, 3)
+			grown(m, "FanCoral2", side * (E + 12), FLOOR + 38.5, z - 6, 0.9, C.fan[3], side * math.pi / 2)
+		end,
+		-- Low sleeping boulders leave the horizon open.
+		Boulders = function(m, side, z)
+			stone(m, "Boulder3", side * (E + 27), z - 4, Vector3.new(44, 34, 42), 3, 0.7)
+			stone(m, "Boulder1", side * (E + 17), z + 22, Vector3.new(28, 21, 25), 1, 2.2)
+			stone(m, "Boulder2", side * (E + 9), z - 23, Vector3.new(17, 12, 19), 4, 1.1)
+			stone(m, "Boulder1", side * (E + 5), z + 10, Vector3.new(9, 6, 10), 2, 0.2)
+			garden(m, side * (E + 1.5), z - 6, 1.1, 2)
+			kelpBed(m, side * (E + 7), z + 29, 3, 0.85)
+		end,
+	}
+	for side, order in {
+		[1] = { "Boulders", "Shelves", "Spires", "Window", "Boulders", "Spires", "Shelves" },
+		[-1] = { "Spires", "Window", "Boulders", "Shelves", "Spires", "Boulders", "Window" },
+	} do
+		for i, name in order do
+			local m = group(reef, (if side > 0 then "East" else "West") .. i .. name, "Model")
+			scenes[name](m, side, 8 + (i - 1) * 58)
+		end
+	end
+
+	-- Home end: one calm composition, tallest off-centre.
+	local back = group(reef, "HomeWall", "Model")
+	for _, s in {
+		{ "Boulder3", -128, -44, 46, 40, 40, 2 }, { "Spire1", -96, -56, 34, 82, 32, 1 }, { "Slab2", -62, -40, 46, 13, 30, 3 },
+		{ "Boulder1", -58, -52, 34, 34, 30, 4 }, { "Boulder2", -22, -50, 44, 27, 32, 1 }, { "Slab1", 14, -42, 50, 11, 30, 3 },
+		{ "Spire2", 34, -62, 38, 98, 34, 2 }, { "Spire1", 58, -54, 24, 60, 24, 1 }, { "Boulder3", 88, -46, 38, 29, 34, 4 }, { "Boulder1", 124, -44, 44, 45, 38, 3 },
+	} do
+		stone(back, s[1], s[2], s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.1)
+	end
+	kelpBed(back, -84, -30, 5, 1.1)
+	kelpBed(back, 66, -31, 4, 1)
+	for _, g in { { -112, -24, 1.2, 1 }, { -38, -27, 1, 2 }, { 104, -24, 1.2, 3 }, { 20, -26, 0.8, 1 } } do
+		garden(back, g[1], g[2], g[3], g[4])
+	end
+
+	-- Two receding ridges. Colour, not detail, carries the distance.
+	local distance = group(root, "Distance")
+	for layer = 1, 2 do
+		for i = 1, 26 do
+			local a = i / 26 * math.pi * 2 + layer * 0.12
+			local reach = if layer == 1 then 1 else 1.42
+			local tall = random:NextNumber(46, 92) * (0.8 + layer * 0.25)
+			local kind = ({ "Boulder2", "Boulder3", "Spire2", "Boulder1", "Boulder3" })[i % 5 + 1]
+			local wide = random:NextNumber(60, 110)
+			local p = stone(distance, kind, math.sin(a) * 270 * reach, 215 + math.cos(a) * 400 * reach, Vector3.new(wide, tall, wide), 1, i * 1.3)
+			p.Name = "FarRidge"
+			p.Color = C.far[layer]
+			p.CastShadow = false
+		end
+	end
+
+	-- Fish schools, moved by ReefAmbience. They keep above and beside the route.
+	local fish = group(root, "Fish")
+	for i, s in {
+		{ Vector3.new(-20, 52, 250), 74, 40, 16, 5, 0.9, rgb(44, 98, 140) }, { Vector3.new(40, 60, 90), 88, 34, 14, 6, 1, rgb(50, 110, 150) },
+		{ Vector3.new(108, 14, 126), 16, 9, 6, 3, 0.55, rgb(255, 170, 60) }, { Vector3.new(-116, 15, 190), 15, 10, 6, 3, 0.55, rgb(120, 220, 230) },
+		{ Vector3.new(-118, 13, 66), 13, 9, 5, 2.6, 0.5, rgb(250, 120, 160) }, { Vector3.new(34, 20, 402), 22, 12, 6, 3.2, 0.6, rgb(255, 210, 80) },
+	} do
+		local school = group(fish, "School" .. i, "Model")
+		school:SetAttribute("Centre", Vector3.new(0, FLOOR, 0) + s[1])
+		school:SetAttribute("Reach", Vector2.new(s[2], s[3]))
+		school:SetAttribute("Speed", s[5])
+		school:AddTag("SeaEggSchool")
+		for f = 1, s[4] do
+			local p = kit.ReefFish:Clone()
+			p.Name = "Fish"
+			p.Color = s[7]
+			p.Size = kit.ReefFish.Size * Vector3.new(0.42, 0.66, 1) * s[6] * (0.85 + f % 3 * 0.12)
+			p.CastShadow = false
+			p.CFrame = CFrame.new(school:GetAttribute("Centre") + Vector3.new(s[2] + f % 4 * 2, f % 3 * 1.5, f * 2))
+			p.Parent = school
+		end
 	end
 
 	---------------------------------------------------------------- exit arch and stub
 	local exit = group(root, "ExitArch", "Model")
-	local RADIUS, SPRING = 27, 16 -- inner opening is 48 wide
+	local RADIUS, SPRING = 27, 16 -- inner opening is about 48 wide
 	for _, side in { -1, 1 } do
 		for level = 0, 3 do
 			part(exit, "Pillar", Vector3.new(8 - level % 2 * 0.7, SPRING / 4 + 0.05, 9 - level % 2 * 0.7),
@@ -266,52 +426,69 @@ return function()
 		part(exit, "PillarCap", Vector3.new(10, 1.6, 11), CFrame.new(side * (RADIUS + 1), FLOOR + SPRING + 0.6, ARCH), C.stone)
 		part(exit, "PillarCollision", Vector3.new(8, 60, 9), CFrame.new(side * (RADIUS + 2), FLOOR + 30, ARCH), C.stone, wall)
 	end
-	local VOUSSOIRS = 13
-	for i = 1, VOUSSOIRS do
-		local angle = rad(-90 + (i - 0.5) * 180 / VOUSSOIRS)
-		part(exit, "ArchStone", Vector3.new(7.9, 6.4 + i % 2 * 0.7, 7.6 + i % 2 * 0.6),
-			CFrame.new(0, FLOOR + SPRING + 1, ARCH) * CFrame.Angles(0, 0, angle) * CFrame.new(0, RADIUS + 1.6, 0),
-			if i % 2 == 0 then C.stone else C.stoneDark)
-	end
 
-	-- Scalloped fan: ribs spread round a hinge. `cframe` is the hinge, ribs rise along +Y, inside faces -Z.
+	-- Scalloped fan: ribs spread round a hinge. Ribs rise along +Y and the pearly inside faces -Z.
 	local function scallop(parent, cframe, radius, ribs, spread, depth)
 		for i = 1, ribs do
 			local t = (i - 0.5) / ribs * 2 - 1
-			local angle = -t * rad(spread)
 			local long = radius * (1 - 0.16 * t * t)
 			local wide = 2 * radius * math.sin(rad(spread) / ribs) * 1.5
-			local rib = cframe * CFrame.Angles(0, 0, angle)
+			local rib = cframe * CFrame.Angles(0, 0, -t * rad(spread))
 			ellipsoid(parent, "ShellBack", Vector3.new(wide, long * 1.06, depth), rib * CFrame.new(0, long * 0.53, 0), C.lavender)
 			ellipsoid(parent, "ShellInner", Vector3.new(wide * 0.86, long * 0.94, depth * 0.8), rib * CFrame.new(0, long * 0.48, -depth * 0.2), C.pink)
-			ellipsoid(parent, "ShellHeart", Vector3.new(wide * 0.62, long * 0.62, depth * 0.72), rib * CFrame.new(0, long * 0.33, -depth * 0.34), C.blush,
-				{ CastShadow = false })
+			ellipsoid(parent, "ShellHeart", Vector3.new(wide * 0.62, long * 0.62, depth * 0.72), rib * CFrame.new(0, long * 0.33, -depth * 0.34), C.pink:Lerp(rgb(255, 170, 120), 0.6), { CastShadow = false })
 		end
 	end
 
-	-- Split shell with the amber home pearl, readable from both directions.
-	local crown = CFrame.new(0, FLOOR + SPRING + RADIUS + 5, ARCH)
+	-- The whole arch is the raised valve of an open shell: ribs fan out round the opening.
+	local heart = CFrame.new(0, FLOOR + SPRING + 1, ARCH)
+	local RIBS = 9
+	for i = 1, RIBS do
+		local t = (i - 0.5) / RIBS * 2 - 1
+		local spoke = heart * CFrame.Angles(0, 0, -t * rad(88))
+		local reach = 52 - 13 * math.abs(t) ^ 1.6
+		local from = RADIUS - 5
+		local long, mid = reach - from, (reach + from) / 2
+		part(exit, "ShellWeb", Vector3.new(14.5, long - 7, 3.4), spoke * CFrame.new(0, mid - 3.5, 0), C.lavender)
+		ellipsoid(exit, "ShellLobe", Vector3.new(18.5, 18, 6.6), spoke * CFrame.new(0, reach - 8.4, 0), C.lavender)
+		ellipsoid(exit, "ShellRib", Vector3.new(15.5, long * 1.1, 6), spoke * CFrame.new(0, mid, 0), C.lavender)
+		for _, face in { -1, 1 } do
+			ellipsoid(exit, "ShellPearlLobe", Vector3.new(14.6, 14, 4.4), spoke * CFrame.new(0, reach - 9.2, face * 1.6), C.pink)
+			ellipsoid(exit, "ShellPearl", Vector3.new(12.8, long * 0.98, 4.2), spoke * CFrame.new(0, mid - 0.6, face * 1.3), C.pink)
+			ellipsoid(exit, "ShellGlow", Vector3.new(8.6, long * 0.8, 3.2), spoke * CFrame.new(0, from + long * 0.42, face * 2.6), C.pink:Lerp(C.blush, 0.6), { CastShadow = false })
+		end
+	end
+	-- A slim stone rim keeps the opening crisp.
+	local RIM = 21
+	for i = 1, RIM do
+		part(exit, "RimStone", Vector3.new(4.7, 3.4, 10 + i % 2 * 0.7), heart * CFrame.Angles(0, 0, rad(-90 + (i - 0.5) * 180 / RIM)) * CFrame.new(0, RADIUS - 1.6, 0),
+			if i % 2 == 0 then C.stone else C.stoneDark)
+	end
+	-- The home pearl rests in a small lip at the top of the opening, visible from both sides.
+	local pearlAt = heart * CFrame.new(0, RADIUS + 6.5, 0)
+	local pearl = part(exit, "HomePearl", Vector3.one * 13, pearlAt, C.amber, { Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false })
+	light(pearl, rgb(255, 170, 90), 56, 1.8)
 	for _, facing in { 0, math.pi } do
-		local front = crown * CFrame.Angles(0, facing, 0)
-		for _, side in { -1, 1 } do
-			scallop(exit, front * CFrame.new(side * 1.6, -1, 1) * CFrame.Angles(0, 0, side * rad(-37)), 20, 5, 31, 3)
+		for i = -2, 2 do
+			ellipsoid(exit, "PearlLip", Vector3.new(4.6, 6, 2.4), pearlAt * CFrame.Angles(0, facing, 0) * CFrame.new(0, -5, -5.4)
+				* CFrame.Angles(0, 0, rad(i * -26)) * CFrame.Angles(rad(-24), 0, 0) * CFrame.new(0, -2.4 + math.abs(i) * 0.5, 0), if i % 2 == 0 then C.lavender else C.pink)
 		end
 	end
-	local pearl = part(exit, "HomePearl", Vector3.one * 7, crown * CFrame.new(0, 4.5, 0), C.amber, { Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false })
-	pearl.Size = Vector3.one * 9
-	light(pearl, C.amber, 48, 1.6)
 
-	-- Rock shoulders carry the arch into the reef edges.
-	for _, side in { -1, 1 } do
-		for i, spec in { { 46, 30, 34 }, { 72, 44, 40 }, { 102, 34, 38 }, { 128, 52, 40 } } do
-			rock(exit, side * spec[1], ARCH + 8 + i % 2 * 5, spec[3], spec[2], 32, (i + side) % 3 + 1)
-		end
-		coral(exit, side * 41, ARCH - 9, 1.4, if side > 0 then "FanCoral2" else "FanCoral1")
-		coral(exit, side * 60, ARCH - 10, 1.1, "TubeSponge")
-		kelp(exit, side * 52, ARCH - 8, 1.2)
-		kelp(exit, side * 84, ARCH - 9, 1.4)
-		coral(exit, side * 96, ARCH - 10, 1.5)
+	-- Rock shoulders carry the arch into the reef edges, unequal on purpose.
+	for _, s in {
+		{ "Boulder1", 45, 9, 27, 29, 28, 3 }, { "Spire2", 66, 18, 30, 74, 30, 1 }, { "Slab1", 78, 6, 40, 14, 26, 4 }, { "Boulder3", 98, 14, 40, 38, 32, 2 }, { "Spire1", 126, 16, 30, 66, 30, 3 },
+		{ "Slab2", -47, 7, 34, 13, 26, 4 }, { "Boulder2", -56, 13, 30, 36, 28, 1 }, { "Boulder1", -84, 12, 38, 26, 30, 3 }, { "Spire1", -104, 20, 34, 88, 32, 2 }, { "Boulder3", -128, 14, 34, 40, 32, 4 },
+	} do
+		stone(exit, s[1], s[2], ARCH + s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.13, 0.03)
 	end
+	garden(exit, 41, ARCH - 9, 0.95, 1)
+	garden(exit, -42, ARCH - 9, 0.95, 3)
+	garden(exit, 88, ARCH - 11, 1.2, 2)
+	garden(exit, -96, ARCH - 11, 1.1, 1)
+	kelpBed(exit, 62, ARCH - 5, 4, 1)
+	kelpBed(exit, -68, ARCH - 5, 5, 1.15)
+	kelpBed(exit, 116, ARCH - 6, 3, 1.1)
 
 	local safe = group(root, "SafeLine", "Model")
 	for _, offset in { -1.7, 1.7 } do
@@ -322,25 +499,25 @@ return function()
 		{ Material = Enum.Material.Neon, Transparency = 0.72, CastShadow = false })
 
 	local stub = group(root, "ReefApproachStub", "Model")
-	for _, side in { -1, 1 } do
-		for i = 1, 4 do
-			local z = ARCH + 12 + i * 20
-			rock(stub, side * (62 + i % 2 * 6), z, 30, 20 + i * 7, 28, i % 3 + 1)
-			if i % 2 == 0 then
-				coral(stub, side * 46, z - 6, 1.1)
-			else
-				kelp(stub, side * 48, z - 4, 1.2)
-			end
-		end
+	for _, s in {
+		{ "Boulder2", 64, 34, 28, 26, 30, 1 }, { "Spire1", 74, 62, 30, 70, 30, 2 }, { "Boulder1", 60, 84, 24, 20, 26, 3 },
+		{ "Slab1", -68, 30, 36, 14, 34, 3 }, { "Boulder3", -74, 58, 34, 40, 34, 4 }, { "Spire2", -64, 86, 24, 58, 26, 1 },
+	} do
+		stone(stub, s[1], s[2], ARCH + s[3], Vector3.new(s[4], s[5], s[6]), s[7], s[2] * 0.2, 0.04)
 	end
+	garden(stub, 48, ARCH + 48, 1, 3)
+	garden(stub, -48, ARCH + 40, 1, 2)
+	kelpBed(stub, 50, ARCH + 70, 4, 1.1)
+	kelpBed(stub, -50, ARCH + 68, 4, 1)
 
 	---------------------------------------------------------------- plots
-	local function lantern(parent, cframe, lit)
-		part(parent, "LanternBase", Vector3.new(1.5, 0.3, 1.5), cframe * CFrame.new(0, 0.15, 0), C.woodDark)
-		local glow = part(parent, "LanternGlow", Vector3.new(1.1, 1.1, 1.1), cframe * CFrame.new(0, 0.85, 0), C.amber, { Material = Enum.Material.Neon, CastShadow = false })
-		part(parent, "LanternCap", Vector3.new(1.6, 0.3, 1.6), cframe * CFrame.new(0, 1.55, 0), C.woodDark)
+	-- Amber cap that sits on a post: a wooden tray, a glowing block and a small lid.
+	local function lantern(parent, cframe, size, lit)
+		part(parent, "LanternTray", Vector3.new(1.35, 0.22, 1.35) * size, cframe * CFrame.new(0, 0.11 * size, 0), C.woodDark)
+		local glow = part(parent, "LanternGlow", Vector3.new(1, 0.8, 1) * size, cframe * CFrame.new(0, 0.6 * size, 0), rgb(226, 98, 20), { Material = Enum.Material.Neon, CastShadow = false })
+		part(parent, "LanternLid", Vector3.new(1.2, 0.2, 1.2) * size, cframe * CFrame.new(0, 1.08 * size, 0), rgb(255, 186, 96))
 		if lit then
-			light(glow, C.amber, 14, 0.9)
+			light(glow, rgb(255, 176, 90), 15, 0.8)
 		end
 	end
 
@@ -362,17 +539,18 @@ return function()
 			return
 		end
 		local m = group(parent, "TEMP_ReefFence", "Model")
-		local wood = { Material = Enum.Material.WoodPlanks }
+		local wood = { Material = Enum.Material.Wood }
+		part(m, "Post", Vector3.new(1.25, 4, 1.25), cframe * CFrame.new(-4, 2, 0), C.wood, wood)
+		for _, y in { 0.85, 3.3 } do
+			part(m, "Rail", Vector3.new(6.9, 0.72, 0.6), cframe * CFrame.new(0, y, 0), C.woodLight, wood)
+			for _, x in { -3.05, 3.05 } do
+				part(m, "Rope", Vector3.new(0.62, 1, 0.86), cframe * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, x * 0.03), C.rope)
+			end
+		end
 		for _, side in { -1, 1 } do
-			part(m, "Post", Vector3.new(1.1, 4, 1.1), cframe * CFrame.new(side * 4, 2, 0), C.wood, wood)
-			part(m, "Rope", Vector3.new(1.3, 0.7, 1.3), cframe * CFrame.new(side * 4, 3.1, 0), C.rope)
+			part(m, "Brace", Vector3.new(6.6, 0.46, 0.34), cframe * CFrame.new(0, 2.08, side * 0.1) * CFrame.Angles(0, 0, side * rad(19)), C.wood, wood)
 		end
-		for _, y in { 0.9, 3.3 } do
-			part(m, "Rail", Vector3.new(7.4, 0.55, 0.5), cframe * CFrame.new(0, y, 0), C.wood, wood)
-		end
-		for _, side in { -1, 1 } do
-			part(m, "Brace", Vector3.new(7.2, 0.42, 0.32), cframe * CFrame.new(0, 2.1, side * 0.12) * CFrame.Angles(0, 0, side * rad(17)), C.woodDark, wood)
-		end
+		part(m, "BraceRope", Vector3.new(0.7, 0.8, 0.72), cframe * CFrame.new(0, 2.08, 0) * CFrame.Angles(0, 0, rad(45)), C.rope)
 	end
 
 	local plots = group(root, "Plots")
@@ -396,8 +574,8 @@ return function()
 		model.PrimaryPart = origin
 		for name, spot in {
 			GateAnchor = { 0, 0, 0 },
-			SignAnchor = { 15, 0, 0 },
-			UpgradeAnchor = { -15, 0, 7 },
+			SignAnchor = { -14.6, 0, -1.5 },
+			UpgradeAnchor = { -25, 0, -4.6 },
 			PetAreaAnchor = { 0, 0, 36 },
 			IncubatorAnchor = { -20, 0, 66 },
 			TrainerAnchor = { 20, 0, 66 },
@@ -427,51 +605,67 @@ return function()
 		end
 
 		------------------------------------------------------------ the finished plot
+		-- Art/15 and Art/16: lantern on every post, sign beside the gate, pad next to it on the lane side.
 		local fences = group(model, "Fence", "Model")
+		local lamps = group(model, "Lanterns", "Model")
 		for i = 0, 9 do
 			local along = -PLOT / 2 + 4 + i * 8
+			local deep = i * 8 + 4
 			fence(fences, at(along, 0, PLOT))
-			fence(fences, at(-PLOT / 2, 0, i * 8 + 4) * CFrame.Angles(0, math.pi / 2, 0))
-			fence(fences, at(PLOT / 2, 0, i * 8 + 4) * CFrame.Angles(0, math.pi / 2, 0))
+			fence(fences, at(-PLOT / 2, 0, deep) * CFrame.Angles(0, math.pi / 2, 0))
+			fence(fences, at(PLOT / 2, 0, deep) * CFrame.Angles(0, -math.pi / 2, 0))
 			if math.abs(along) > GATE / 2 then
 				fence(fences, at(along, 0, 0))
 			end
+			-- One warm light every other side post, so the plot glows without many real lights.
+			lantern(lamps, at(along - 4, 4, PLOT), 1, false)
+			lantern(lamps, at(-PLOT / 2, 4, deep - 4), if i == 0 then 1.25 else 1, i % 5 == 0)
+			lantern(lamps, at(PLOT / 2, 4, deep + 4), 1, i % 5 == 4)
+			if i > 0 and math.abs(along - 4) > GATE / 2 then
+				lantern(lamps, at(along - 4, 4, 0), 1, false)
+			end
 		end
+		for _, corner in { { PLOT / 2, 0 }, { -PLOT / 2, PLOT }, { PLOT / 2, PLOT } } do
+			part(fences, "CornerPost", Vector3.new(1.5, 4, 1.5), at(corner[1], 2, corner[2]), C.wood, { Material = Enum.Material.Wood })
+		end
+		lantern(lamps, at(PLOT / 2, 4, 0), 1.25, true)
 
 		local gateModel = group(model, "Gate", "Model")
 		for _, x in { -GATE / 2, GATE / 2 } do
-			part(gateModel, "GatePost", Vector3.new(1.9, 5, 1.9), at(x, 2.5, 0), C.wood, { Material = Enum.Material.WoodPlanks })
-			part(gateModel, "GateRope", Vector3.new(2.15, 0.9, 2.15), at(x, 3.7, 0), C.rope)
-			lantern(gateModel, at(x, 5, 0), true)
-		end
-		for _, corner in { { -40, 0 }, { 40, 0 }, { -40, 80 }, { 40, 80 }, { 0, 80 }, { -40, 40 }, { 40, 40 } } do
-			lantern(gateModel, at(corner[1], 4.05, corner[2]), false)
+			part(gateModel, "GatePost", Vector3.new(1.9, 5.6, 1.9), at(x, 2.8, 0), C.wood, { Material = Enum.Material.Wood })
+			part(gateModel, "GateFoot", Vector3.new(2.3, 0.8, 2.3), at(x, 0.4, 0), C.woodDark, { Material = Enum.Material.Wood })
+			part(gateModel, "GateRope", Vector3.new(2.15, 0.45, 2.15), at(x, 4.75, 0), C.rope)
+			part(gateModel, "GateRope", Vector3.new(2.15, 0.45, 2.15), at(x, 4.15, 0) * CFrame.Angles(0, 0, 0.06), C.rope)
+			lantern(gateModel, at(x, 5.6, 0), 1.6, true)
 		end
 
-		-- Sign: uneven planks on two stakes, facing the lane, low enough to see over.
+		-- Sign: a broad carved board on two legs, close to the gate and facing the lane.
 		local sign = group(model, "Sign", "Model")
-		local board = at(15.5, 4.3, -1.5) * CFrame.Angles(rad(6), math.pi, 0)
-		for i, plank in { { 1.35, 11, 1.1 }, { 0, 11.6, -1.3 }, { -1.35, 10.8, 0.7 } } do
-			part(sign, "Plank", Vector3.new(plank[2], 1.42, 0.55), board * CFrame.new(0, plank[1], 0) * CFrame.Angles(0, 0, rad(plank[3])),
-				if i == 2 then C.wood else rgb(154, 98, 58), { Material = Enum.Material.Wood })
+		local board = at(-14.8, 4.2, -1.9) * CFrame.Angles(rad(6), math.pi, 0)
+		local carved = { Material = Enum.Material.Wood }
+		for i, plank in { { 1.25, 11, 0.9 }, { 0, 11.5, -0.6 }, { -1.25, 11.1, 0.5 } } do
+			part(sign, "Plank", Vector3.new(plank[2], 1.34, 0.6), board * CFrame.new(0, plank[1], 0) * CFrame.Angles(0, 0, rad(plank[3])),
+				if i == 2 then C.wood else C.wood:Lerp(C.woodLight, 0.35), carved)
 		end
-		for _, x in { -3.8, 3.8 } do
-			part(sign, "Stake", Vector3.new(0.9, 6.2, 0.7), at(15.5 + x, 2.9, -0.95), C.woodDark, { Material = Enum.Material.Wood })
-			part(sign, "StakeRope", Vector3.new(1.05, 0.5, 1.5), at(15.5 + x, 5.2, -1.2), C.rope)
+		part(sign, "TopTrim", Vector3.new(11.6, 0.42, 0.95), board * CFrame.new(0, 2.05, 0) * CFrame.Angles(0, 0, rad(1.6)), rgb(222, 176, 118), carved)
+		for _, x in { -3.7, 3.7 } do
+			part(sign, "Stake", Vector3.new(1.1, 4.4, 0.8), at(-14.8 + x, 2, -1.45), C.woodDark, carved)
+			part(sign, "StakePeg", Vector3.new(1.2, 0.5, 1.1), board * CFrame.new(x, 2.4, 0), C.wood, carved)
 		end
-		local face = part(sign, "SignFace", Vector3.new(10.4, 3.6, 0.1), board * CFrame.new(0, 0, -0.42), C.wood, { Transparency = 1, CastShadow = false })
+		local face = part(sign, "SignFace", Vector3.new(10.6, 3.5, 0.1), board * CFrame.new(0, 0, -0.42), C.wood, { Transparency = 1, CastShadow = false })
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Front
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0.4
+		gui.LightInfluence = 0.2
 		gui.Parent = face
 		local label = Instance.new("TextLabel")
 		label.Name = "PlotName"
-		label.Size = UDim2.fromScale(1, 1)
+		label.Position = UDim2.fromScale(0.28, 0.12)
+		label.Size = UDim2.fromScale(0.68, 0.76)
 		label.BackgroundTransparency = 1
 		label.Text = "My Reef"
-		label.TextColor3 = rgb(255, 246, 226)
+		label.TextColor3 = rgb(255, 250, 236)
 		label.TextScaled = true
 		label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
 		label.Parent = gui
@@ -479,86 +673,125 @@ return function()
 		stroke.Color = C.woodDark
 		stroke.Thickness = 5
 		stroke.Parent = label
-		piece(sign, "FanCoral1", at(23.5, 0, -2.2), 0.42, C.coral[1], "SignCoral")
-		piece(sign, "Rock2", at(24, 0, -1.6), Vector3.new(0.2, 0.1, 0.17), C.rocks[1], "SignRock", 0.2)
+		-- Front face looks along board -Z, so its left edge is board +X.
+		local emblem = piece(sign, "FanCoral1", board * CFrame.new(3.75, -1.2, -0.42), Vector3.new(0.24, 0.34, 0.2), C.cream, "CoralEmblem")
+		emblem.CastShadow = false
+
+		-- Planted rocks frame the entrance on both sides without narrowing it.
+		local function plantedRock(parent, x, depth, scale, sponge, kind)
+			local top = piece(parent, "Boulder" .. kind, at(x, 0, depth), Vector3.new(0.3, 0.13, 0.24) * scale, C.rocks[4], "PlanterRock", 0.22)
+			piece(parent, "Slab2", at(x - 1.6 * scale, 0, depth - 0.5) * CFrame.Angles(0, 1, 0), Vector3.new(0.13, 0.13, 0.12) * scale, C.rocks[1], "PlanterRock", 0.2)
+			piece(parent, "TubeSponge", at(x, top.Size.Y * 0.58, depth), 0.55 * scale, sponge, "PlanterSponge")
+		end
+		local entrance = group(model, "EntrancePlanting", "Model")
+		plantedRock(entrance, -30.6, -3, 1.05, C.fan[1], 1)
+		plantedRock(entrance, 12.5, -2.6, 0.95, C.fan[1], 2)
+		piece(entrance, "SeaGrass", at(15.6, 0, -2) * CFrame.Angles(0, 0.4, 0), 0.42, C.kelp[1])
+		piece(entrance, "Starfish", at(18.6, 0.05, -4.4), 0.62, C.sponge[1])
 
 		-- Upgrade pad with its own simple hitbox.
 		local pad = group(model, "UpgradePad", "Model")
-		local padAt = at(-15, 0, 7)
+		local padAt = at(-25, 0, -4.6)
 		if not imported(pad, "UpgradePad", padAt) then
 			local temp = group(pad, "TEMP_UpgradePad", "Model")
-			disc(temp, "Base", 0.5, 5, padAt * CFrame.new(0, 0.25, 0) * UPRIGHT, C.stoneDark)
-			disc(temp, "Ring", 0.12, 4.2, padAt * CFrame.new(0, 0.52, 0) * UPRIGHT, C.green, { Material = Enum.Material.Neon, CastShadow = false })
-			disc(temp, "Plate", 0.12, 3.5, padAt * CFrame.new(0, 0.58, 0) * UPRIGHT, rgb(60, 130, 76))
+			disc(temp, "Base", 0.7, 6, padAt * CFrame.new(0, 0.35, 0) * UPRIGHT, C.stoneDark)
+			for i = 1, 10 do
+				part(temp, "RimStone", Vector3.new(1.75, 0.85, 1), padAt * CFrame.Angles(0, rad(i * 36), 0) * CFrame.new(0, 0.42, 2.75), if i % 2 == 0 then C.stone else C.stoneDark)
+			end
+			disc(temp, "Ring", 0.1, 4.6, padAt * CFrame.new(0, 0.74, 0) * UPRIGHT, C.green, { Material = Enum.Material.Neon, CastShadow = false })
+			disc(temp, "Plate", 0.1, 3.7, padAt * CFrame.new(0, 0.79, 0) * UPRIGHT, rgb(56, 168, 76))
+		end
+		-- Floating arrow, readable from the lane.
+		local arrow = padAt * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 3.6, 0)
+		local bright = { Material = Enum.Material.Neon, CastShadow = false }
+		part(pad, "ArrowStem", Vector3.new(0.75, 1.5, 0.45), arrow * CFrame.new(0, -0.6, 0), C.green, bright)
+		for _, x in { -1, 1 } do
+			local head = part(pad, "ArrowHead", Vector3.new(0.45, 1.15, 1.15), arrow * CFrame.new(x * 0.575, 0.7, 0) * CFrame.Angles(0, x * -math.pi / 2, 0), C.green, bright)
+			head.Shape = Enum.PartType.Wedge
 		end
 		disc(pad, "UpgradeHitbox", 6, 6, padAt * CFrame.new(0, 3, 0) * UPRIGHT, C.green, { Transparency = 1, CastShadow = false })
-		light(part(pad, "PadGlow", Vector3.one * 0.2, padAt * CFrame.new(0, 1.4, 0), C.green, { Transparency = 1, CastShadow = false }), C.green, 9, 0.7)
+		light(part(pad, "PadGlow", Vector3.one * 0.2, padAt * CFrame.new(0, 1.6, 0), C.green, { Transparency = 1, CastShadow = false }), C.green, 11, 0.9)
 
-		-- Clam incubator: stone nest, open scallop, warm heart.
+		-- Clam incubator: stone nest, a tall pearly fan, a fluted lower lip and a warm heart.
 		local clam = group(model, "ClamIncubator", "Model")
-		local clamAt = at(-20, 0, 66) * CFrame.Angles(0, math.pi + rad(16), 0) -- its -Z faces the gate
-		for i = 0, 8 do
-			local a = rad(i * 40)
-			local s = 0.34 + (i * 5 % 4) * 0.035
-			piece(clam, "Rock" .. (i % 4 + 1), clamAt * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 6.6) * CFrame.Angles(0, i * 1.7, 0),
-				Vector3.new(s, s * 0.42, s), C.rocks[i % 3 + 1], "NestStone", 0.2)
+		local clamAt = at(-20, 0, 66) * CFrame.Angles(0, math.pi + rad(14), 0) -- its -Z faces the gate
+		for i = 0, 10 do
+			local s = 0.3 + (i * 5 % 4) * 0.045
+			piece(clam, if i % 3 == 0 then "Slab1" else "Boulder" .. (i % 3), clamAt * CFrame.Angles(0, rad(i * 360 / 11), 0) * CFrame.new(0, 0, 7) * CFrame.Angles(0, i * 1.7, 0),
+				Vector3.new(s, if i % 3 == 0 then s else s * 0.42, s * 0.86), C.rocks[if i % 2 == 0 then 4 else 1], "NestStone", 0.2)
 		end
-		disc(clam, "NestPlinth", 2.2, 13.5, clamAt * CFrame.new(0, 1.1, 0) * UPRIGHT, C.stoneDark)
-		-- `clamAt` looks toward the gate, so its hinge sits behind the egg.
-		local hinge = clamAt * CFrame.new(0, 2.6, 4.2)
-		scallop(clam, hinge * CFrame.Angles(rad(16), 0, 0), 11.5, 9, 74, 2.3)
-		scallop(clam, hinge * CFrame.new(0, 0.2, 0.4) * CFrame.Angles(rad(-83), 0, 0) , 10.5, 9, 72, 2)
-		ellipsoid(clam, "Hinge", Vector3.new(7, 2.4, 2.6), hinge * CFrame.new(0, 0.2, 0.7), C.lavender)
-		local cushion = ellipsoid(clam, "WarmCushion", Vector3.new(6.4, 1.8, 5.4), clamAt * CFrame.new(0, 4.4, -1.6), rgb(255, 224, 190))
-		local glow = light(cushion, rgb(255, 176, 150), 15, 1.1)
-		glow.Name = "IncubatorGlow"
-		local eggAt = clamAt * CFrame.new(0, 5, -1.8)
+		disc(clam, "NestPlinth", 2, 13.5, clamAt * CFrame.new(0, 1, 0) * UPRIGHT, C.rocks[2])
+		local hinge = clamAt * CFrame.new(0, 2.6, 3.6)
+		scallop(clam, hinge * CFrame.Angles(rad(15), 0, 0), 13, 9, 84, 2.4)
+		-- Lower valve: a shallow dish with lobes curling up round the rim.
+		local dish = clamAt * CFrame.new(0, 2.7, -0.6)
+		ellipsoid(clam, "DishOuter", Vector3.new(15.5, 3, 12.5), dish, C.lavender)
+		ellipsoid(clam, "DishInner", Vector3.new(13.4, 2.4, 10.4), dish * CFrame.new(0, 0.62, 0), C.blush)
+		for i = 0, 12 do
+			local a = rad(-108 + i * 18)
+			local lobe = dish * CFrame.new(math.sin(a) * 6.9, 0.5, -math.cos(a) * 5.5) * CFrame.Angles(0, -a, 0) * CFrame.Angles(rad(-34), 0, 0)
+			ellipsoid(clam, "LipLobe", Vector3.new(2.7, 3, 1.5), lobe, C.lavender)
+			ellipsoid(clam, "LipPearl", Vector3.new(2.1, 2.5, 1.2), lobe * CFrame.new(0, 0.1, 0.36), C.pink, { CastShadow = false })
+		end
+		local cushion = ellipsoid(clam, "WarmHeart", Vector3.new(6.6, 1.7, 5.4), clamAt * CFrame.new(0, 4, -0.7), rgb(255, 150, 120), { CastShadow = false })
+		light(cushion, rgb(255, 150, 130), 16, 0.7).Name = "IncubatorGlow"
+		local eggAt = clamAt * CFrame.new(0, 4.6, -0.9)
 		if not imported(clam, "SunstripeEgg", eggAt) then
 			local egg = group(clam, "TEMP_SunstripeEgg", "Model")
-			ellipsoid(egg, "Shell", Vector3.new(2.3, 3, 2.3), eggAt * CFrame.new(0, 1.5, 0), rgb(255, 238, 200))
-			for _, band in { { 0.9, 2.12 }, { 1.7, 2.32 } } do
+			ellipsoid(egg, "Shell", Vector3.new(2.7, 3.4, 2.7), eggAt * CFrame.new(0, 1.6, 0), rgb(255, 238, 200))
+			for _, band in { { 0.95, 2.5 }, { 1.85, 2.74 } } do
 				disc(egg, "Stripe", 0.42, band[2], eggAt * CFrame.new(0, band[1], 0) * UPRIGHT, C.yellow)
 			end
 		end
-		for i, spot in { { -5.6, -4.4, 0.75 }, { 5.8, -3.6, 0.6 } } do
-			piece(clam, "FanCoral" .. i, clamAt * CFrame.new(spot[1] * 1.45, 0.3, spot[2]), spot[3], C.coral[i], "NestCoral")
-		end
 
-		-- Current trainer: a glass flow tube between two heavy collars. Swimmers face along local X.
+		-- Current trainer: a glowing glass flow tube held by banded collars. Swimmers face along local X.
 		local trainer = group(model, "CurrentTrainer", "Model")
-		local tr = at(20, 0, 66) * CFrame.Angles(0, rad(10), 0)
-		local LONG, TUBE, MID = 17, 8.6, 6.2
-		part(trainer, "Base", Vector3.new(LONG + 5, 1.1, 9.5), tr * CFrame.new(0, 0.55, 0), C.stoneDark)
-		part(trainer, "BaseStep", Vector3.new(LONG + 3, 0.9, 7.4), tr * CFrame.new(0, 1.5, 0), C.navy)
-		part(trainer, "BaseGlow", Vector3.new(LONG + 3.1, 0.22, 7.5), tr * CFrame.new(0, 1.35, 0), C.teal, { Material = Enum.Material.Neon, CastShadow = false })
-		disc(trainer, "FlowTube", LONG, TUBE, tr * CFrame.new(0, MID, 0), rgb(120, 226, 255), { Material = Enum.Material.Glass, Transparency = 0.62, CastShadow = false })
-		disc(trainer, "FlowCore", LONG - 0.4, TUBE * 0.5, tr * CFrame.new(0, MID, 0), rgb(120, 236, 255), { Material = Enum.Material.Neon, Transparency = 0.86, CastShadow = false })
+		local tr = at(20, 0, 67) * CFrame.Angles(0, rad(-6), 0)
+		local LONG, TUBE, MID = 19, 8.6, 6.4
+		local steel, steelDark = rgb(150, 170, 192), rgb(92, 110, 140)
+		part(trainer, "Base", Vector3.new(LONG + 6, 1.2, 10), tr * CFrame.new(0, 0.6, 0), steelDark)
+		part(trainer, "BaseStep", Vector3.new(LONG + 3.6, 0.9, 7.8), tr * CFrame.new(0, 1.6, 0), steel)
+		part(trainer, "BaseGlow", Vector3.new(LONG - 2, 0.3, 8), tr * CFrame.new(0, 1.6, 0), C.teal, bright)
+		disc(trainer, "FlowTube", LONG, TUBE, tr * CFrame.new(0, MID, 0), rgb(96, 214, 255), { Material = Enum.Material.Glass, Transparency = 0.5, CastShadow = false })
+		disc(trainer, "FlowCore", LONG - 0.4, TUBE * 0.72, tr * CFrame.new(0, MID, 0), rgb(60, 190, 255), { Material = Enum.Material.Neon, Transparency = 0.7, CastShadow = false })
 		for _, x in { -1, 1 } do
 			local collar = tr * CFrame.new(x * (LONG / 2), MID, 0)
 			-- Collars are rings of blocks, so the tube stays visibly hollow.
-			for i = 1, 12 do
-				local turn = CFrame.Angles(rad(i * 30), 0, 0)
-				part(trainer, "Collar", Vector3.new(2.6, 1.7, 2.75), collar * turn * CFrame.new(0, TUBE / 2 + 0.45, 0), C.navy)
-				part(trainer, "CollarTrim", Vector3.new(0.7, 1.9, 2.85), collar * CFrame.new(-x * 1.2, 0, 0) * turn * CFrame.new(0, TUBE / 2 + 0.45, 0), C.yellow)
+			for i = 1, 16 do
+				local segment = CFrame.Angles(rad(i * 22.5), 0, 0) * CFrame.new(0, TUBE / 2 + 0.4, 0)
+				part(trainer, "Collar", Vector3.new(3.4, 1.5, 2.1), collar * segment, steel)
+				part(trainer, "CollarBand", Vector3.new(1.3, 1.75, 2.2), collar * CFrame.new(x * 0.5, 0, 0) * segment, C.yellow)
+				part(trainer, "CollarEdge", Vector3.new(0.5, 1.75, 2.2), collar * CFrame.new(-x * 1.5, 0, 0) * segment, steelDark)
 			end
-			part(trainer, "Foot", Vector3.new(3, 2.6, 6), tr * CFrame.new(x * (LONG / 2), 2.2, 0), C.navy)
-		end
-		for _, y in { 0.98, -0.98 } do
-			part(trainer, "SpineRail", Vector3.new(LONG - 2.4, 0.5, 1), tr * CFrame.new(0, MID + y * (TUBE / 2 + 0.2), 0), C.navy)
+			part(trainer, "Foot", Vector3.new(4.2, 2.6, 7.4), tr * CFrame.new(x * (LONG / 2), 2.2, 0), steelDark)
 		end
 		for i = -1, 1 do
 			for _, tilt in { -1, 1 } do
 				-- Drawn on the gate side of the tube, pointing with the current.
-				part(trainer, "FlowArrow", Vector3.new(2.6, 0.72, 0.3),
-					tr * CFrame.new(i * 3.6, MID, TUBE / 2 - 0.2) * CFrame.new(0, tilt * 0.8, 0) * CFrame.Angles(0, 0, -tilt * rad(42)),
-					rgb(236, 255, 255), { Material = Enum.Material.Neon, CastShadow = false })
+				part(trainer, "FlowArrow", Vector3.new(2.5, 0.78, 0.3),
+					tr * CFrame.new(i * 3.2, MID + tilt * 0.72, TUBE / 2 + 0.1) * CFrame.Angles(0, 0, -tilt * rad(45)),
+					rgb(240, 255, 255), bright)
 			end
 		end
-		local console = tr * CFrame.new(-LONG / 2 - 1.2, 0, 5.8) * CFrame.Angles(0, rad(-14), 0)
-		part(trainer, "ConsoleStem", Vector3.new(1.5, 4, 1.3), console * CFrame.new(0, 2, 0), C.navy)
-		part(trainer, "ConsoleHead", Vector3.new(3, 2.3, 1.2), console * CFrame.new(0, 4.7, 0) * CFrame.Angles(rad(-18), 0, 0), C.yellow)
-		part(trainer, "ConsoleScreen", Vector3.new(2.3, 1.5, 0.2), console * CFrame.new(0, 4.7, 0) * CFrame.Angles(rad(-18), 0, 0) * CFrame.new(0, 0, 0.6), C.teal, { Material = Enum.Material.Neon, CastShadow = false })
-		light(part(trainer, "TubeLight", Vector3.one * 0.2, tr * CFrame.new(0, MID, 3), C.teal, { Transparency = 1, CastShadow = false }), C.teal, 14, 0.7)
+		local console = tr * CFrame.new(-LONG / 2 - 1.2, 0, 6.6) * CFrame.Angles(0, rad(-10), 0)
+		part(trainer, "ConsoleStem", Vector3.new(2.2, 3.2, 1.8), console * CFrame.new(0, 1.6, 0), C.yellow)
+		local head = console * CFrame.new(0, 4.4, 0) * CFrame.Angles(rad(-18), 0, 0)
+		part(trainer, "ConsoleHead", Vector3.new(3.4, 2.8, 1.5), head, C.yellow)
+		part(trainer, "ConsoleBezel", Vector3.new(2.8, 2.1, 0.2), head * CFrame.new(0, 0, 0.72), C.navy)
+		part(trainer, "ConsoleScreen", Vector3.new(2.3, 1.6, 0.2), head * CFrame.new(0, 0, 0.8), C.teal, bright)
+		light(part(trainer, "TubeLight", Vector3.one * 0.2, tr * CFrame.new(0, MID - 2, 6), C.teal, { Transparency = 1, CastShadow = false }), C.teal, 16, 0.9)
+		local flow = part(trainer, "FlowSource", Vector3.new(0.4, 5, 5), tr * CFrame.new(-LONG / 2 + 1, MID, 0), C.teal, { Transparency = 1, CastShadow = false })
+		local stream = Instance.new("ParticleEmitter")
+		stream.EmissionDirection = Enum.NormalId.Right
+		stream.Texture = "rbxasset://textures/whiteCircle.png"
+		stream.Color = ColorSequence.new(rgb(225, 252, 255))
+		stream.Size = NumberSequence.new(0.28)
+		stream.Transparency = NumberSequence.new(0.35)
+		stream.Rate = 7
+		stream.Lifetime = NumberRange.new(1.5)
+		stream.Speed = NumberRange.new(LONG / 1.6)
+		stream.SpreadAngle = Vector2.zero
+		stream.Parent = flow
 
 		-- One stationary pet shows scale. Not a gameplay pet.
 		local pets = group(model, "PetPreview", "Model")
@@ -573,16 +806,17 @@ return function()
 			end
 		end
 
-		-- Planting stays against the fence. The middle is open for pets and large eggs.
+		-- Planting stays in the back corners. The middle is open for pets and large eggs.
 		local plants = group(model, "Planting", "Model")
-		for _, spec in {
-			{ "RibbonKelp1", -34, 74, 0.62, C.kelp[1] }, { "RibbonKelp2", -31, 76, 0.48, C.kelp[2] },
-			{ "FanCoral1", 35, 74, 0.95, C.coral[1] }, { "TubeSponge", 36, 66, 0.8, C.sponge[1] },
-			{ "FanCoral2", -36, 30, 0.7, C.coral[3] }, { "TubeSponge", 36, 24, 0.62, C.sponge[2] },
-			{ "RibbonKelp2", 2, 77, 0.55, C.kelp[1] },
-		} do
-			piece(plants, spec[1], at(spec[2], 0, spec[3]) * CFrame.Angles(0, random:NextNumber(-0.5, 0.5), 0), spec[4], spec[5])
-			piece(plants, "Rock" .. random:NextInteger(1, 4), at(spec[2] + 1.5, 0, spec[3] + 1.2), Vector3.new(0.24, 0.13, 0.22), C.rocks[random:NextInteger(1, 3)], "PlantRock", 0.2)
+		plantedRock(plants, -35, 74, 1.3, C.sponge[1], 3)
+		plantedRock(plants, 35.4, 76, 1.1, C.fan[2], 1)
+		piece(plants, "PlateCoral", at(-35.5, 0, 34), 0.55, C.plate[1])
+		piece(plants, "SeaGrass", at(-36, 0, 38), 0.5, C.kelp[3])
+		piece(plants, "Staghorn", at(36, 0, 28), 0.7, C.stag[2])
+		piece(plants, "SeaGrass", at(35.5, 0, 24), 0.55, C.kelp[1])
+		piece(plants, "Starfish", at(33, 0.05, 32), 0.6, C.sponge[1])
+		for i, x in { -3, 0.5, 3.5 } do
+			blade(plants, at(x, -0.3, 77 - i % 2) * CFrame.Angles(0, i, 0), 0.5 + i % 2 * 0.14, C.kelp[i])
 		end
 	end
 

@@ -10,6 +10,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/SwimClient/TouchControls.luau` | `...SwimClient.TouchControls` | ModuleScript |
 | `src/StarterPlayerScripts/SwimClient/SwimMover.luau` | `...SwimClient.SwimMover` | ModuleScript |
 | `src/StarterPlayerScripts/SwimClient/SwimPose.luau` | `...SwimClient.SwimPose` | ModuleScript |
+| `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
 
 There are no server scripts or remotes.
 
@@ -34,9 +35,9 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 
 ## Studio hierarchy
 
-- `Workspace.SeaEggSanctuary`: Ground, Bounds, Caustics, ReefEdges, Distance, ExitArch, SafeLine, ReefApproachStub, Plots, Home
+- `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, ReefApproachStub, Plots, Home
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding GateAnchor, SignAnchor, UpgradeAnchor, PetAreaAnchor, IncubatorAnchor and TrainerAnchor
-- `ServerStorage.SeaEggKit`: nine reusable reef pieces (4 rocks, 2 fan corals, tube sponge, 2 kelps)
+- `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish)
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings
 - `ServerStorage.SeaEggAssets`: reserved for the imported GLBs, not created yet. The builder uses Models named `ReefFence`, `UpgradePad`, `SunnyPuff` and `SunstripeEgg` from here, pivoted at floor centre. Without them it builds `TEMP_` stand-ins
 
@@ -50,3 +51,4 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 
 - `ReplicatedStorage.SwimContext` (InputContext) and `PlayerGui.SwimTouchControls`: once per session.
 - `SwimAttachment`, `SwimDrive`, `SwimBuoyancy`, `SwimAlign` under HumanoidRootPart: once per character.
+- Light strands inside `SeaEggSanctuary.Water`: added and removed by `ReefAmbience` as the camera moves.

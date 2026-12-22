@@ -1,8 +1,89 @@
 # Sea Egg | Handoff
 
-Current task: 05 — King Puffer guardian. Integrated and tested in Studio. Look and motion approved by the owner on 2026-12-22.
+Current task: 06 — Egg stealing, guardian chase and escape. Built and tested in Studio. Chase feel approved by the owner on 2026-12-22.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 06 | Egg stealing, guardian chase and escape · 2026-12-22
+
+Branch `task/06-egg-stealing`, from main after the King Puffer was merged. Chase feel approved by the owner on 2026-12-22. Not published. No hatching, income or new biome.
+
+### What changed
+
+- **Stealing:** hold E, touch or gamepad Y for 0.6 s at any of the three Sunstripe Eggs. The server checks the hold time, distance, player state, base ownership and that the nest is free. One egg per player, one theft per nest.
+- **Carrying:** the egg is held ahead of the diver with both arms, 15% slower through `SwimSpeedMultiplier`. Rise, dive and dash still work. Drop with the button, Q or gamepad B. A dropped egg goes straight back to its nest.
+- **King Puffer:** runs on the server: Sleeping, Waking, Angry, Chasing, Lunging, Recovering, Returning. 1.5 s before it chases, chase speed 20, a 0.55 s shudder before each lunge, then a slow recovery. It steers and finds paths round rock in 3D. Every client draws the same guardian with the supplied pose module.
+- **Escape display:** egg name, danger badge, distance to safety, arrow home, drop button and a soft edge glow. Other players see "NEST BUSY" over the nest.
+- **Caught:** the egg goes back, speed is restored, the player returns to their own base and the guardian goes home to sleep. Nothing else the player owns is touched.
+- **Safe:** crossing `SafeLine` (Z 508) ends the chase. The guardian's centre stops at Z 534, outside the shell arch. The egg is placed in the player's own clam. The wild egg returns after 30 s.
+- **Storage:** delivered eggs live in server memory for the session (`EggService.getStored`). A full clam refuses another egg.
+- Changed files: `BaseServer` (starts `EggService`), `GuardianVisual` (follows the server guardian), `SwimPose` (carry pose), `BaseMarker` (hidden while carrying). New files are in `src/INSTALL.md`. All tuning is in `EggConfig`. The map, models, swim movement and touch controls are unchanged.
+
+### Choices made where the brief was silent
+
+- Rarity shown is "Common".
+- A player with a full clam can still steal, and is told the clam is full, but cannot deliver.
+- After 30 s of chasing, the guardian slowly speeds up to at most 28, so a chase cannot last forever.
+- An egg carried for 120 s outside or 180 s inside the sanctuary goes back to its nest.
+- The server checks movement for plausibility instead of using Roblox Server Authority, which would have replaced the approved swim controller.
+- Sounds are ones that ship with the Roblox player, so nothing was bought or uploaded.
+
+### Escape attempts, final tuning
+
+Real key input in Studio Play. A test script placed the diver at the nest approach and aimed the camera. Speeds are averages in studs/s, distance is centre to centre in studs, a catch happens at 10.5.
+
+| # | What the diver did | Result | Time | Player | Guardian | Closest | Lunges |
+|---|---|---|---|---|---|---|---|
+| 1 | Hesitated about 2 s, then straight home | Safe | 13.7 s | 16.5 | 18.3 | 14.5 | 2 |
+| 2 | Left at once | Safe | 11.9 s | 17.5 | 19.3 | 34.6 | 0 |
+| 3 | Stayed still | Caught | 3.0 s | 0 | – | 10.8 | 0 |
+| 4 | Swam outward, then back into it | Caught | 5.4 s | 15.4 | 18.9 | 10.6 | 1 |
+| 5 | Side route behind the broken arch | Safe | 13.8 s | 17.6 | 18.6 | 17.7 | 1 |
+| 6 | Waited 1 s, rose for 5 s | Safe | 14.5 s | 15.5 | 17.8 | 12.1 | 2 |
+| 7 | Waited 1 s, held dive against the sand | Caught | 7.5 s | 10.8 | 17.0 | 10.6 | 1 |
+| 8 | Waited 2.2 s, dashed every 2 s | Safe | 12.1 s | 17.3 | 18.4 | 12.0 | 1 |
+| 9 | Stopped midway | Caught | 9.7 s | 14.4 | 17.8 | 10.8 | 1 |
+| 10 | Hid in a rock corner | Caught | 5.7 s | 13.0 | 17.7 | 10.7 | 1 |
+| 11 | Waited 0.7 s, home, delivered | Safe | 12.4 s | 16.8 | 19.4 | 26.0 | 0 |
+| 12 | Same again with a full clam | Safe | 12.4 s | 16.9 | 19.4 | 27.3 | 0 |
+| 13 | Recorded run, looking back at the guardian, delivered | Safe | 13.6 s | 15.4 | 17.6 | 13.9 | 2 |
+| 14 | Turned and stopped for a screenshot | Caught | 8.0 s | 12.0 | 16.8 | 11.0 | 2 |
+
+8 safe, 6 caught. No catch looked unfair with the final tuning. Earlier tuning did give unfair catches: the guardian coasted into the diver after a lunge, and lunges at speed 44 caught a full-speed swimmer. It now brakes after a lunge and lunges at 40. Attempts 1 to 12 ran before the last path-finding, sign and message-position changes; 13 and 14 ran after the first two.
+
+The guardian touched solid rock 0 times in every attempt. Frame rate was 60 fps on this PC; the worst frame during the attempts was 36 ms.
+
+### Other tests
+
+| Test | Observed | Result |
+|---|---|---|
+| Two clients grab the same egg at the same moment | One got it, one did not | Pass |
+| Two clients watch the chase | Drawn position follows the server on both, roughly 0.1 s behind | Pass |
+| Busy nest | Other prompts off, "NEST BUSY" visible to the second player | Pass |
+| Player disconnects while carrying | Egg back, guardian asleep, prompt open again | Pass |
+| Nest removed on one client, standing in for streaming | Guardian still drawn, within 0.4 studs of the server | Pass |
+| Teleport to the sanctuary with an egg | Rejected, egg returned | Pass |
+| Death, reset, respawn while carrying | Egg back, speed restored, no leftover model | Pass |
+| Drop by Q and by phone button | Egg back, guardian returns | Pass |
+| Deliver, then again with a full clam | One egg in the clam; second refused | Pass |
+| Someone else's clam | Prompt hidden on my screen when switched on by the server; mine stayed | Pass, forced state |
+| Wild egg returns | About 30 s after delivery | Pass |
+| Idle in the sanctuary with an egg | Returned at 180 s, speed restored | Pass |
+| Path home from 131 random points | All found, worst 1.4 ms | Pass, after a fix |
+| Emulated Galaxy A06 landscape | Hold to steal and tap to drop work; clear of swim buttons | Pass, emulated |
+| Studio Output | No errors from game scripts. Test clients log the known failed load of texture 103658652497683; the model still shows it | Note |
+
+Fixed while testing: the busy sign did not draw as a billboard, and "SWIM HOME!" covered the egg bar on a phone.
+
+### Pending, needs a person
+
+- Listen to the sounds. Claude cannot hear them.
+- A real phone and a real gamepad.
+- Not tested: the 120 s limit outside the sanctuary, and more than two players.
+
+### Captures
+
+`Captures/06-egg-stealing/`: nine screenshots and one continuous run in two back-to-back recordings, `recording-1-theft-chase-safe.mp4` and `recording-2-home-delivery.mp4`. The recorder stops at 30 s, so the run is split, with a short gap between the parts. The diver swam by key input with a scripted camera. `04-safe.jpg` is a frame from the first recording.
 
 ## 05 | King Puffer guardian · 2026-12-22
 
@@ -413,7 +494,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner check still open: try the game on a real phone. Do not start guardian AI, egg stealing or another biome without an owner brief.
+Owner check still open for Task 06: listen to the sounds and try it on a real phone. Do not start hatching, income or another biome without an owner brief.
 
 ## Report after each session
 

@@ -69,7 +69,7 @@ RunService:BindToRenderStep("SeaEggBaseMarker", Enum.RenderPriority.Camera.Value
 	end
 	local drift = if GuiService.ReducedMotionEnabled then 0 else math.sin(os.clock() * 1.7) * 0.6
 	local at = workspace.CurrentCamera:WorldToViewportPoint(home + Vector3.new(0, drift, 0))
-	marker.Visible = at.Z > 0
+	marker.Visible = at.Z > 0 and player:GetAttribute("CarriedEgg") == nil -- EggClient guides a carrier
 	marker.Position = UDim2.fromOffset(at.X, at.Y)
 end)
 

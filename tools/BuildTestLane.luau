@@ -1,6 +1,6 @@
 -- Edit-mode builder for Workspace.SeaEggTestLane. Paste into the Studio command bar to rebuild.
 -- Saves the original lighting once in ServerStorage.SeaEggOriginalSettings before changing it.
--- tools/RemoveTestLane.luau puts everything back.
+-- RemoveTestLane.luau removes the lane; RemoveSanctuary.luau restores the original settings.
 local Lighting = game:GetService("Lighting")
 local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")

@@ -10,6 +10,9 @@ local rad = math.rad
 local FLOOR = 60
 local ARCH = 524
 local V = Vector3.new
+-- The guardian is the King Puffer, drawn by GuardianVisual. true brings back the old SunnyPuff stand-in
+-- as well, as a fallback; remove the SeaEggGuardian tag from GuardianAnchor to hide the King Puffer.
+local SHOW_STAND_IN = false
 
 local C = {
 	sand = rgb(255, 210, 150),
@@ -421,11 +424,14 @@ return function()
 	bed.Parent = nest
 	local guard = anchor("GuardianAnchor", GX, sandAt(GX, GD) + 1.6, GD, EX, ED)
 	origin:SetAttribute("GuardianSpace", 26)
-	local stand = assets.SunnyPuff:Clone()
-	stand.Name = "PLACEHOLDER_GuardianScale" -- delete this one model to remove it
-	stand:ScaleTo(6)
-	stand:PivotTo(guard.WorldCFrame)
-	stand.Parent = nest
+	guard:AddTag("SeaEggGuardian") -- GuardianVisual draws the King Puffer here on each client
+	if SHOW_STAND_IN then
+		local stand = assets.SunnyPuff:Clone()
+		stand.Name = "PLACEHOLDER_GuardianScale"
+		stand:ScaleTo(6)
+		stand:PivotTo(guard.WorldCFrame)
+		stand.Parent = nest
+	end
 	anchor("Approach", NX + 26, FLOOR + 9, ND - 26, EX, ED)
 	anchor("EscapeHome", NX + 30, FLOOR + 9, ND - 34, 0, 0)
 	anchor("EscapeOutbound", NX + 32, FLOOR + 9, ND + 26, 0, ND + 40)

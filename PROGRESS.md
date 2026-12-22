@@ -1,8 +1,51 @@
 # Sea Egg | Handoff
 
-Current task: 04 — Coral Reef environment. Built and tested in Studio. Look approved by the owner on 2026-12-22.
+Current task: 05 — King Puffer guardian. Integrated and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 05 | King Puffer guardian · 2026-12-22
+
+Branch `task/05-king-puffer`. Awaiting owner review. No guardian AI, targeting, egg stealing or remotes. Not published.
+
+- **Asset:** `Models/KingPuffer/KingPuffer.glb` uploaded once to the kxcxine account as Model **91902915124377** (approved). Roblox made ten meshes and one texture from it: texture 103658652497683, Body 71673892386621, Crest 79531408656775, Quills 88351950716006, FinL 113011467294554, FinR 125868472051708, Tail 94837580349723, Eyes 91581446289070, Frown 75629148882321, Lids 134872464200071, Roar 82508093841909.
+- **Import:** all ten meshes kept their names, centres and texture. The model arrived facing −Z, half a turn from the glTF. `KingPufferPose` cancels that, so nothing was rotated by hand.
+- **Template:** `ReplicatedStorage.SeaEgg.KingPuffer`, built by `tools/PrepareKingPuffer.luau`, 23 studs across the fins, parts separate. Never edited at run time.
+- **Pose module:** `ReplicatedStorage.SeaEgg.KingPufferPose`, installed exactly as supplied. No changes were needed.
+- **Client script:** `StarterPlayerScripts.GuardianVisual` clones the template once per client at any attachment tagged `SeaEggGuardian` and keeps it asleep. It holds still beyond 260 studs or behind the camera, hides beyond 520, and is destroyed if the anchor streams out.
+- **Demo, Studio only:** set the Workspace attribute `KingPufferPreview` on a client. `true` loops the supplied 8-second demo, a number from 0 to 8 holds that moment, nil sleeps. It is not set in the saved place.
+- **Placement:** 2 studs forward of `GuardianAnchor`, because at the anchor the tail touched the rock behind. Body centre 7.9 studs above the bed asleep, rising to the suggested 11 awake.
+- **Stand-in:** the oversized SunnyPuff is gone. `SHOW_STAND_IN` in `BuildCoralReef` brings it back.
+- Map, swimming, bases and lighting are unchanged.
+
+| Test | Observed | Result |
+|---|---|---|
+| Sleeping, waking, inflating, charging, recovering, looping | Checked at 16 moments and in a two-loop recording | Pass |
+| Eyes, lids, frown and roar | Exactly one eye mesh and one mouth mesh visible at every moment. Nothing floating | Pass |
+| Spikes, fins, tail | Spikes extend and retract, fins and tail swing, faster when awake | Pass |
+| Space | At most 24.6 studs wide and 25.9 long, inside the reserved 26. Lunge moves it 6 studs | Pass |
+| Clearance | Touches no reef part at any of the 16 moments, including the lunge. Spikes stay at least 0.4 studs above the anchor height | Pass |
+| Key-driven swim, base to nest and back | 65.1 s, 60 fps, worst frame 20 ms, no slow frames, camera never blocked. At most 322k triangles and 474 draw calls | Pass, same as Task 04 |
+| Cost of one pose update | 0.025 ms | Pass |
+| Demo loop running | 60 fps, worst frame 19 ms | Pass |
+| Lowest graphics, phone-size view | 183k to 331k triangles, 212 to 256 draw calls at four fixed views | Pass |
+| Emulated Galaxy A06 landscape | Controls clear of the guardian and eggs | Pass, emulated only |
+| Respawn from the nest | Returned to base, no duplicate guardian | Pass |
+| Two clients | One guardian each, none on the server, preview affects only its own client | Pass |
+| Leaving and returning, anchor removed and restored | Guardian removed, then exactly one back, already asleep | Pass |
+| Rebuilding the reef | One reef, one tagged anchor, no stand-in | Pass |
+| Studio Output | No errors from game scripts. Some sessions log one failed load of texture 103658652497683, like the existing 71374899723207 line. The models still show their textures | Note |
+
+Known limits:
+
+- Divers and the camera pass through the guardian. It has no collision, as the pose module sets.
+- It does not show in Edit mode, because each client draws its own.
+- Asleep it hovers slightly and bobs. It does not rest on the sand.
+- The charge is the supplied demo lunge. It has no target.
+
+Pending: owner review of the look and motion, a real phone, gamepad.
+
+Captures: `Captures/05-king-puffer/`, ten screenshots and `animation-loop.mp4`. The screenshots of awake poses hold one moment of the demo, some with a free camera.
 
 ## 04 | Coral Reef environment · 2026-12-22
 
@@ -370,7 +413,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner checks still open: try a real phone, look for pop-in on a full swim, and set max players to 8. Do not start guardian AI, egg stealing or another biome without an owner brief.
+Owner review of the King Puffer, including a real phone. Do not start guardian AI, egg stealing or another biome before approval. Max players is already set to 8.
 
 ## Report after each session
 

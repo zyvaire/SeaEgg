@@ -1,12 +1,12 @@
 # Sea Egg | Handoff
 
-Current task: 05 — King Puffer guardian. Integrated and tested in Studio. Awaiting owner review.
+Current task: 05 — King Puffer guardian. Integrated and tested in Studio. Look and motion approved by the owner on 2026-12-22.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
 ## 05 | King Puffer guardian · 2026-12-22
 
-Branch `task/05-king-puffer`. Awaiting owner review. No guardian AI, targeting, egg stealing or remotes. Not published.
+Branch `task/05-king-puffer`. Look and motion approved by the owner on 2026-12-22. No guardian AI, targeting, egg stealing or remotes. Not published.
 
 - **Asset:** `Models/KingPuffer/KingPuffer.glb` uploaded once to the kxcxine account as Model **91902915124377** (approved). Roblox made ten meshes and one texture from it: texture 103658652497683, Body 71673892386621, Crest 79531408656775, Quills 88351950716006, FinL 113011467294554, FinR 125868472051708, Tail 94837580349723, Eyes 91581446289070, Frown 75629148882321, Lids 134872464200071, Roar 82508093841909.
 - **Import:** all ten meshes kept their names, centres and texture. The model arrived facing −Z, half a turn from the glTF. `KingPufferPose` cancels that, so nothing was rotated by hand.
@@ -43,7 +43,7 @@ Known limits:
 - Asleep it hovers slightly and bobs. It does not rest on the sand.
 - The charge is the supplied demo lunge. It has no target.
 
-Pending: owner review of the look and motion, a real phone, gamepad.
+Pending: a real phone, gamepad.
 
 Captures: `Captures/05-king-puffer/`, ten screenshots and `animation-loop.mp4`. The screenshots of awake poses hold one moment of the demo, some with a free camera.
 
@@ -413,7 +413,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner review of the King Puffer, including a real phone. Do not start guardian AI, egg stealing or another biome before approval. Max players is already set to 8.
+Owner check still open: try the game on a real phone. Do not start guardian AI, egg stealing or another biome without an owner brief.
 
 ## Report after each session
 

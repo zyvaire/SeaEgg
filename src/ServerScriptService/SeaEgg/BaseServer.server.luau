@@ -1,5 +1,5 @@
 --!strict
--- Server entry point for player bases, wild eggs, inventories, creatures and Shells.
+-- Server entry point for player bases, wild eggs, inventories, creatures, Shells and saving.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BasePreview = require(script.Parent.BasePreview)
@@ -11,6 +11,7 @@ local EggService = require(script.Parent.EggService)
 local HatchService = require(script.Parent.HatchService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlacementService = require(script.Parent.PlacementService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local sanctuary = workspace:FindFirstChild("SeaEggSanctuary")
 if sanctuary then
@@ -27,6 +28,7 @@ if sanctuary then
 	HatchService.start(EggService.start(sanctuary, remotes))
 	PlacementService.start(remotes)
 	remotes.Parent = ReplicatedStorage:WaitForChild("SeaEgg")
+	PlayerDataService.start() -- last: it fills all of the above
 else
 	warn("SeaEggSanctuary is missing, so no bases were assigned")
 end

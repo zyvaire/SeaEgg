@@ -24,6 +24,7 @@ local DETAIL_WITHIN = 46 -- the whole label
 local NAME_WITHIN = 110
 local DETAIL_MOST = 3 -- whole labels at once; the rest keep a name
 local NAME_MOST = 8
+local LIFT_MOST = 110 -- pixels a name may move up to stay clear of its neighbours
 local CHEER_FOR = 0.9
 
 type Living = {
@@ -245,7 +246,7 @@ end
 
 ------------------------------------------------------------------ labels
 -- Close creatures, and the one being looked at, get the whole label. One that would cover a more important label
--- shrinks to its name, or steps aside.
+-- shrinks to its name, then moves up until it is clear. Only one with no room at all is left out.
 local function rankLabels(camera: Camera, scale: number)
 	local eye = camera.CFrame
 	local ranked = {}
@@ -270,21 +271,40 @@ local function rankLabels(camera: Camera, scale: number)
 		local label = entry.creature.label
 		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
 		local size = scale * CreatureView.labelScale(entry.away)
-		local function fits(level: number): Rect?
+		local function fits(level: number, most: number): (Rect?, number)
 			local half, height = label.width() * size / 2, label.height(level) * size
-			local box = Rect.new(top.X - half, top.Y - height, top.X + half, top.Y)
-			for _, other in taken do
-				if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
-					return nil
+			local lift = 0
+			for _ = 1, #taken + 1 do
+				local bottom = top.Y - lift
+				local box = Rect.new(top.X - half, bottom - height, top.X + half, bottom)
+				local blocker: Rect? = nil
+				for _, other in taken do
+					if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
+						blocker = other
+						break
+					end
+				end
+				if not blocker then
+					return box, lift
+				end
+				lift = top.Y - blocker.Min.Y + 3 -- just above it, and look again
+				if lift > most then
+					break
 				end
 			end
-			return box
+			return nil, 0
 		end
 		local level = if i > NAME_MOST then 0 elseif entry.away < DETAIL_WITHIN and whole < DETAIL_MOST then 2 else 1
-		local box = if level > 0 then fits(level) else nil
+		local box, lift = nil, 0
+		if level > 0 then
+			box, lift = fits(level, if level == 2 then 0 else LIFT_MOST)
+		end
 		if not box and level == 2 then
 			level = 1
-			box = fits(1)
+			box, lift = fits(1, LIFT_MOST)
+		end
+		if box then
+			label.lift = lift
 		end
 		if box then
 			table.insert(taken, box)

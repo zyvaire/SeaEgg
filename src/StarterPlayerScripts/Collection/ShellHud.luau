@@ -89,6 +89,7 @@ local shown, target, balance = 0, 0, 0
 local incoming = 0 -- Shells still flying, already in `balance`
 local bounce, warmth = 0, 0
 local gained, gainAge = 0, 10
+local known = false -- nothing is shown before the first real balance
 
 local function settle()
 	if incoming <= 0 then
@@ -100,6 +101,11 @@ end
 -- The true balance. Shells still in flight are held back until they land.
 function ShellHud.setBalance(value: number)
 	balance = value
+	if not known then
+		known = true
+		target, shown = value, value
+		amount.Text = Format.short(value)
+	end
 	settle()
 	if target > balance then
 		target = balance
@@ -110,8 +116,17 @@ function ShellHud.setIncome(rate: number)
 	income.Text = `+{Format.short(rate)} /s`
 end
 
-function ShellHud.expect(value: number)
+-- Shows `value` less than the true balance until those Shells land.
+function ShellHud.hold(value: number)
 	incoming += value
+	target = math.max(0, balance - incoming)
+	shown = target
+	amount.Text = Format.short(shown)
+end
+
+-- `held` Shells were already kept back with hold.
+function ShellHud.expect(value: number, held: boolean?)
+	incoming += if held then 0 else value
 	if gainAge > 1.1 then
 		gained = 0
 	end
@@ -134,7 +149,7 @@ function ShellHud.iconAt(): Vector2
 end
 
 function ShellHud.setVisible(on: boolean)
-	screen.Enabled = on
+	screen.Enabled = on and known
 end
 
 function ShellHud.update(dt: number)

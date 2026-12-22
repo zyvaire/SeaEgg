@@ -25,7 +25,7 @@ type Earner = {
 }
 type Ledger = {
 	earners: { [string]: Earner },
-	crumbs: { [string]: number }, -- part of a Shell left over by a creature now in the bag
+	crumbs: { [string]: number }, -- left over by a creature now in the bag: part of a Shell, or what no wallet had room for
 	queued: boolean,
 }
 export type Saved = { version: number, earned: { [string]: number } }
@@ -81,11 +81,11 @@ local function report(player: Player)
 	end)
 end
 
--- Takes the whole Shells out of a pile and leaves the fraction. Taken before it is paid, in one step, so the same
--- Shells can never be paid twice.
-local function empty(earner: Earner, at: number): number
+-- Takes the whole Shells out of a pile, up to `room`, and leaves the rest. Taken before it is paid, in one step, so the
+-- same Shells can never be paid twice.
+local function empty(earner: Earner, at: number, room: number): number
 	local pile = earned(earner, at)
-	local whole = math.floor(pile + 1e-6)
+	local whole = math.min(math.floor(pile + 1e-6), room)
 	earner.banked, earner.since = math.max(0, pile - whole), at
 	return whole
 end
@@ -116,7 +116,7 @@ local function onPlacement(player: Player, creature: Items.Creature, owned: bool
 	elseif earner then
 		ledger.earners[id] = nil
 		local at = now()
-		local amount = empty(earner, at)
+		local amount = empty(earner, at, EconomyService.room(player))
 		ledger.crumbs[id] = if owned then earner.banked else nil
 		if amount > 0 then
 			EconomyService.add(player, amount, { reason = "PickUp", at = at, from = { { id = id, amount = amount, kept = 0 } } })
@@ -145,7 +145,7 @@ local function check(player: Player, ledger: Ledger)
 	local at = now()
 	local x, z = PlacementRules.toLocal(CreatureService.origin(base), root.Position)
 	local height = root.Position.Y - CreatureService.origin(base).Position.Y
-	local from, total = {}, 0
+	local from, total, room = {}, 0, EconomyService.room(player)
 	for id, earner in ledger.earners do
 		local reach = earner.radius + Config.Margin
 		local away = math.sqrt((x - earner.x) ^ 2 + (z - earner.z) ^ 2)
@@ -154,7 +154,7 @@ local function check(player: Player, ledger: Ledger)
 		if not near then
 			earner.visited = false
 		elseif not earner.visited then
-			local amount = empty(earner, at)
+			local amount = empty(earner, at, room - total)
 			if amount > 0 then
 				earner.visited = true
 				total += amount
@@ -167,12 +167,15 @@ local function check(player: Player, ledger: Ledger)
 	end
 end
 
------------------------------------------------------------------- saving, for later
-function CreatureIncomeService.export(player: Player): Saved
+------------------------------------------------------------------ saving
+function CreatureIncomeService.loaded(player: Player): boolean
+	return ledgers[player] ~= nil
+end
+
+function CreatureIncomeService.export(player: Player, at: number): Saved
 	local list = {}
 	local ledger = ledgers[player]
 	if ledger then
-		local at = now()
 		for id, earner in ledger.earners do
 			list[id] = earned(earner, at)
 		end
@@ -183,36 +186,29 @@ function CreatureIncomeService.export(player: Player): Saved
 	return { version = 1, earned = list }
 end
 
--- Call after InventoryService.import, which is what puts the creatures back to work.
-function CreatureIncomeService.import(player: Player, saved: Saved)
-	local ledger = ledgers[player]
-	for id, amount in if ledger then saved.earned else {} do
-		if type(amount) == "number" and amount >= 0 and amount <= Config.MaxBalance then
-			local earner = ledger.earners[id]
-			if earner then
-				earner.banked = amount
-			else
-				ledger.crumbs[id] = amount % 1
-			end
-		end
+-- Puts the placed creatures of a player who has just been loaded back to work, each with its own pile. `since` is the
+-- moment up to which everything has been counted, so no second is paid twice. After InventoryService.import.
+function CreatureIncomeService.import(player: Player, saved: Saved, since: number)
+	if ledgers[player] then
+		return
+	end
+	local ledger: Ledger = { earners = {}, crumbs = table.clone(saved.earned), queued = false }
+	ledgers[player] = ledger
+	for _, creature in CreatureService.placed(player) do
+		onPlacement(player, creature, true)
+		local earner = ledger.earners[creature.id]
+		earner.since, earner.visited = since, false
 	end
 	report(player)
 end
 
 ------------------------------------------------------------------ setup
 function CreatureIncomeService.start()
-	local function onPlayer(player: Player)
-		ledgers[player] = ledgers[player] or { earners = {}, crumbs = {}, queued = false }
-	end
-	Players.PlayerAdded:Connect(onPlayer)
 	Players.PlayerRemoving:Connect(function(player)
 		task.defer(function()
 			ledgers[player] = nil
 		end)
 	end)
-	for _, player in Players:GetPlayers() do
-		onPlayer(player)
-	end
 	InventoryService.onPlacement(onPlacement)
 	EconomyService.onReady(report)
 	task.spawn(function()

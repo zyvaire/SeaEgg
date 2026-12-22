@@ -54,12 +54,20 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ServerScriptService/SeaEgg/InventoryService.luau` | `ServerScriptService.SeaEgg.InventoryService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/EconomyService.luau` | `ServerScriptService.SeaEgg.EconomyService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/CreatureIncomeService.luau` | `ServerScriptService.SeaEgg.CreatureIncomeService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/PlayerDataService.luau` | `ServerScriptService.SeaEgg.PlayerDataService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/ProfileStore.luau` | `ServerScriptService.SeaEgg.ProfileStore` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/ProfileSchema.luau` | `ServerScriptService.SeaEgg.ProfileSchema` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/OfflineEarnings.luau` | `ServerScriptService.SeaEgg.OfflineEarnings` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/StoreAdapters.luau` | `ServerScriptService.SeaEgg.StoreAdapters` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/DataConfig.luau` | `ServerScriptService.SeaEgg.DataConfig` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/CreatureService.luau` | `ServerScriptService.SeaEgg.CreatureService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/HatchService.luau` | `ServerScriptService.SeaEgg.HatchService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/PlacementService.luau` | `ServerScriptService.SeaEgg.PlacementService` | ModuleScript |
 | `src/StarterPlayerScripts/EggClient/WildEggView.luau` | `...EggClient.WildEggView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/init.client.luau` | `StarterPlayer.StarterPlayerScripts.Collection` | LocalScript |
 | `src/StarterPlayerScripts/Collection/Hotbar.luau` | `...Collection.Hotbar` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/WelcomeBack.luau` | `...Collection.WelcomeBack` | ModuleScript |
+| `src/ReplicatedFirst/LoadingScreen.client.luau` | `ReplicatedFirst.LoadingScreen` | LocalScript |
 | `src/StarterPlayerScripts/Collection/Placement.luau` | `...Collection.Placement` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchSpectacle.luau` | `...Collection.HatchSpectacle` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchView.luau` | `...Collection.HatchView` | ModuleScript |
@@ -222,3 +230,15 @@ Install the ten new modules at the paths above, then update `UiKit`, `InventoryS
 - Reach, checking speed and the "large" threshold are in `CurrencyConfig`. Income values stay in `CreatureConfig`, `SizeConfig` and `MutationConfig`.
 - Sounds: `9125409816` and `9116223893` (Pro Sound Effects), `1841209807` (APM), all from Roblox's library, and `rbxasset://sounds/action_jump.mp3`, which ships with Roblox.
 - Rollback: place version 99.
+
+## Saving (Task 11)
+
+Install the eight new scripts at the paths above, then update `BaseServer`, `InventoryService`, `EconomyService`, `CreatureIncomeService`, `PlacementService`, `EggService`, `Collection`, `CollectEffects`, `ShellHud`, `Labels`, `CreatureView` and `TouchControls` in place. Install all of them before pressing Play. No new remote, asset or Edit-mode builder.
+
+- `BaseServer` starts `PlayerDataService` last. The other services do not know a player until it has loaded them.
+- Player attributes: `DataReady` and `DataState` from the server; `ScreenReady` and `LoadingDone` only on the player's own client.
+- Studio uses `SeaEggPlayers_Dev_v1` when Studio Access to API Services is on, otherwise mock storage, and says so in the output. Set the Workspace attribute `SeaEggStore` to `Mock` to force the mock. `ServerStorage.SeaEggMockSeed`, a StringValue with JSON of key to record, can fill it.
+- Before launch, put the live PlaceId in `DataConfig.LivePlaces`.
+- Checks: `require` a ModuleScript holding `tools/TestPlayerData.luau` in Edit mode and call it. It touches no data store.
+- Repairing a record: `Docs/DATA-RECOVERY.md`.
+- Rollback: place version 105.

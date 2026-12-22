@@ -147,7 +147,9 @@ local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 	local base = BaseService.getBase(player)
 	local character, root = living(player)
 	local egg = place.egg
-	if carries[player] then
+	if not InventoryService.loaded(player) then
+		return -- still behind the loading screen
+	elseif carries[player] then
 		return say(player, "Refused", "You can only carry one wild egg")
 	elseif not base then
 		return say(player, "Refused", "You need a reef of your own first")

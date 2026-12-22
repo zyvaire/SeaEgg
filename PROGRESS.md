@@ -1,8 +1,110 @@
 # Sea Egg | Handoff
 
-Current task: 10 — Creature income and Shell collection. Built and tested in Studio. Awaiting owner review.
+Current task: 11 — Permanent saving and offline earnings. Built and tested on mock storage. The real data store is untested. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11 | Permanent saving and offline earnings · 2026-12-22
+
+Branch `task/11-data-saving`, on top of `task/10-creature-income`. Place saved as **version 111**. **Version 105 is the rollback point.** Not published, not merged.
+
+**Saving to Roblox's real data store is untested.** Studio is not allowed to reach it (error `StudioAccessToApisNotAllowed`), and that setting is the owner's. Everything below ran on mock storage that keeps the same JSON text in memory. Until the setting is on, Studio forgets progress when a playtest ends.
+
+### How it works
+
+| Part | Job |
+|---|---|
+| `PlayerDataService` | One visit: load, hand out, autosave, last save. The only part that knows about players |
+| `ProfileStore` | Loads and saves whole records with a lock, retries and growing waits |
+| `ProfileSchema` | Shape of a record, checks, repairs, version upgrades |
+| `OfflineEarnings` | The arithmetic |
+| `StoreAdapters` | Roblox's store, or the mock in Studio |
+| `DataConfig` | Every number and name |
+
+- Inventory, Shells and income keep their existing services. They do not know a player until the profile is in, so nothing can be owned, stolen, placed or earned before then. The avatar is held still meanwhile.
+- One record per player, `User_<UserId>`, always changed with `UpdateAsync`. Only the server whose lock is in the record may write. A crashed server's lock ends after 5 minutes.
+- Saved about every 90 s (spread out), within 20 s of gaining, losing or moving an item, on leaving, and on shutdown. Never on each collection.
+- Items, Shells and earnings are copied in one step, before the services forget a leaving player.
+- Clients send nothing. They only see `DataReady` and `DataState`.
+
+### What is saved
+
+- Schema version, first visit, time up to which everything is counted.
+- Shells, and Shells owed (fractions, or more than the wallet holds).
+- Uncollected Shells of every creature, with fractions.
+- Every creature and secured egg, in bag order: id, kind, species, rarity, size, weight, owner, date. Creatures also: mutation, level, egg id, placed or not, spot and direction from the gate. Eggs also: egg type and biome.
+- Items that cannot be used right now, with the reason.
+- Any section this version does not know is kept. Speed, training, rebirths, upgrades, index, trails, settings, quests and so on can each add one.
+
+Not saved: wild eggs, carried eggs that are not safe yet, guardian anger. Hotbar slots are not saved, because they live only on the player's screen; they fill in bag order.
+
+### Store names
+
+- `SeaEggPlayers_Dev_v1`: Studio always, and every place not listed in `DataConfig.LivePlaces`, which is empty.
+- `SeaEggPlayers_v1`: listed places only. **Before launch, add the live PlaceId.**
+
+### Offline earnings
+
+Income of the creatures placed at the last save × seconds away (at most 8 hours) × 25%. Example: 100 × 3600 × 0.25 = 90,000. It is added in the same write that takes the lock and moves the time forward, so it cannot be paid twice. The card appears after 5 minutes away; shorter absences still pay. COLLECT asks the server for nothing.
+
+### Results
+
+A = automated, fake clock and mock storage (`tools/TestPlayerData.luau`). S = played in Studio, mock storage. 2 = separate clients on one Studio server.
+
+| # | Test | Result |
+|---|---|---|
+| 1 | New player | Pass A S: 0 Shells, empty bag, no card |
+| 2 | Existing profile loads | Pass A S |
+| 3 | Balance after rejoining | Pass A 2: 94,413 saved, loaded again plus the offline pay |
+| 4 | Creatures after rejoining | Pass A 2 |
+| 5 | Secured eggs after rejoining | Pass A 2 |
+| 6 | Mutation, size, weight identical | Pass A 2, to the last decimal |
+| 7 | Spots on another plot | Pass 2: plot 1 to plot 3, all four creatures |
+| 8 | Uncollected Shells restored | Pass A S |
+| 9 | Bag earns nothing offline | Pass A S |
+| 10 | Offline amount | Pass A S: card showed +90,000 for one hour at 100/s |
+| 11 | 8-hour cap | Pass A |
+| 12 | Quick rejoining pays once | Pass A: 20 rejoins |
+| 13 | Repeated loading, no copies | Pass A: 20 loads, 3 items |
+| 14 | Failed load changes nothing | Pass A S: sent away after 36 s, record identical |
+| 15 | Failed saves are tried again | Pass A: also when the write arrived but was reported as failed |
+| 16 | Two servers | Pass A: second kept out, old one cannot write. Not tried with two real servers |
+| 17 | Leaving while loading | Pass A 2: nothing lost, lock given up |
+| 18 | Shutdown | Pass S: last write on ending the test had the full balance and no lock |
+| 19 | Respawn | Pass S |
+| 20 | Stealing and hatching | Pass S: stole an egg, brought it home, saved by itself within 22 s. Saved mid-hatch: one creature, no egg |
+| | Real data store | **Untested** |
+| | Tapping COLLECT on a phone | **Untested**: the card fits and reads well, but the simulated tap did not register. The mouse works |
+
+The first automated run gave 32 of 38: my test egg used a size that does not exist. The six affected checks passed with a real size in a second, shorter run. The corrected full file has not been run again in one piece.
+
+For the rejoin test a new client was given the first player's saved record, because Studio gives every joining test client a new id.
+
+Reduced Motion (forced by a temporary edit, taken back): card appears at once, nothing drifts, no flying shells.
+
+### Task 10 leftovers
+
+- DIVE, RISE and DASH sit above the hotbar when a phone is held upright.
+- At the wallet limit only what fits is taken; the rest stays with the creature. Seen: 10 taken from a pile of 3,065.
+- Labels in a crowd move up over each other instead of hiding. Four in a row were all readable.
+
+### Known limits
+
+- After a server crash a player may have to wait up to 5 minutes, and loses what happened since the last save.
+- An item that cannot be used is kept in the record, but the player is not told.
+- Roblox's own data store limits were not measured. By count, 8 players need well under the allowance.
+
+Recovery: `Docs/DATA-RECOVERY.md`. Captures: `Captures/11-data-saving/`.
+
+### Artwork that would help (optional)
+
+- Loading picture: wide underwater reef, 1920×1080, calm middle, no lettering.
+- Game logo with a clear background, about 1024×512.
+- A finer golden shell for the card, 512×512, clear background. The one there now is drawn from plain frames.
+
+### Next task
+
+Owner: switch on **Game Settings → Security → Enable Studio Access to API Services** for SeaEggDev, then have the saving checks repeated against `SeaEggPlayers_Dev_v1`.
 
 ## 10 | Creature income and Shell collection · 2026-12-22
 

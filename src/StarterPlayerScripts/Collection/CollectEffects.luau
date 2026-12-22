@@ -30,7 +30,7 @@ type Text = { label: TextLabel, edge: UIStroke, scale: UIScale, start: number, a
 local CollectEffects = {}
 local player = Players.LocalPlayer
 local random = Random.new()
-local screen = UiKit.screen("ShellFlight", Enum.ScreenInsets.None, 6)
+local screen = UiKit.screen("ShellFlight", Enum.ScreenInsets.None, 7)
 screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local flights: { Flight } = {}
@@ -85,16 +85,16 @@ local function write(amount: number, at: Vector2, big: number)
 	oldest.label.Text = `+{Format.short(amount)}`
 end
 
-local function send(amount: number, at: Vector2, big: number, late: number)
+local function send(amount: number, at: Vector2, big: number, late: number, held: boolean?)
 	local free = {}
 	for _, flight in flights do
 		if not flight.busy then
 			table.insert(free, flight)
 		end
 	end
-	ShellHud.expect(amount)
+	ShellHud.expect(amount, held)
 	-- Never more than half of what is left, so the next creature in a sweep still gets some.
-	local count = math.min(math.round(3 + 5 * big), math.ceil(#free / 2), amount)
+	local count = if held then math.min(#free, 14, amount) else math.min(math.round(3 + 5 * big), math.ceil(#free / 2), amount)
 	if count == 0 or GuiService.ReducedMotionEnabled then
 		ShellHud.land(amount)
 		CollectSound.land(1)
@@ -143,6 +143,14 @@ function CollectEffects.collect(receipt: Shells.Receipt)
 		write(total, middle, math.max(best, 0.5))
 	end
 	CollectSound.collect(best >= 1)
+end
+
+-- Shells the player already has, kept back by ShellHud.hold, fly from a place on the screen to the counter.
+function CollectEffects.pour(amount: number, at: Vector2)
+	if amount > 0 then
+		send(amount, at, 1, 0, true)
+		CollectSound.collect(true)
+	end
 end
 
 function CollectEffects.update(_dt: number)

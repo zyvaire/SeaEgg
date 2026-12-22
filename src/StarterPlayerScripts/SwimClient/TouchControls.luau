@@ -10,6 +10,8 @@ export type TouchControls = {
 
 local BUTTON_SIZE = 64
 local GAP = 12
+local NARROW = 540 -- on a screen this narrow, held upright, the hotbar reaches the right edge
+local ABOVE_BAR = 104 -- so the buttons start above it and the line of text over it
 local NAVY = Color3.fromRGB(12, 34, 64)
 local CYAN = Color3.fromRGB(72, 220, 240)
 
@@ -23,12 +25,20 @@ function TouchControls.start(bindings: { [string]: InputBinding }): TouchControl
 	gui.DisplayOrder = 5
 
 	local releases: { () -> () } = {}
+	local places: { [TextButton]: number } = {}
+	local function arrange()
+		local first = if gui.AbsoluteSize.X < NARROW then ABOVE_BAR else 20
+		for button, slot in places do
+			button.Position = UDim2.new(1, -20, 1, -first - slot * (BUTTON_SIZE + GAP))
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
 
 	local function addButton(name: string, label: string, slotFromBottom: number): TextButton
 		local button = Instance.new("TextButton")
 		button.Name = name
 		button.AnchorPoint = Vector2.new(1, 1)
-		button.Position = UDim2.new(1, -20, 1, -20 - slotFromBottom * (BUTTON_SIZE + GAP))
+		places[button] = slotFromBottom
 		button.Size = UDim2.fromOffset(BUTTON_SIZE, BUTTON_SIZE)
 		button.BackgroundColor3 = NAVY
 		button.BackgroundTransparency = 0.2
@@ -96,6 +106,7 @@ function TouchControls.start(bindings: { [string]: InputBinding }): TouchControl
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateVisibility)
 	updateVisibility()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	arrange()
 
 	return {
 		releaseAll = releaseAll,

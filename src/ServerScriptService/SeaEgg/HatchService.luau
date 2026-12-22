@@ -24,6 +24,7 @@ function HatchService.hatch(player: Player, eggId: string, at: CFrame): boolean
 		at = at,
 		owner = player.UserId,
 		egg = egg.egg,
+		eggKey = egg.id, -- lets clients match the release despite replication order
 		species = creature.species,
 		size = creature.size,
 		mutation = creature.mutation,

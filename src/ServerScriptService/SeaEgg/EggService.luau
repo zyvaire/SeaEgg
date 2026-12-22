@@ -173,7 +173,7 @@ local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 		egg = egg,
 		character = character,
 		root = root,
-		shown = HeldItem.attach(character, egg, "CarriedEgg"),
+		shown = HeldItem.attach(character, egg, "CarriedEgg", place.at),
 		since = now,
 		speedBefore = before,
 		last = root.Position,

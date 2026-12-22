@@ -149,7 +149,7 @@ end
 
 function SwimMover.dash(self: SwimMover): boolean
 	local now = os.clock()
-	if now < self.dashReadyAt or self.humanoid.Health <= 0 then
+	if not self.input.isActive() or now < self.dashReadyAt or self.humanoid.Health <= 0 then
 		return false
 	end
 	local direction = self:getDirection()
@@ -171,10 +171,20 @@ function SwimMover.step(self: SwimMover, dt: number)
 		self.input.setDashReady(true)
 	end
 
+	-- A menu, text box or lost window ends the dash early. The cooldown still runs.
+	if not self.input.isActive() then
+		self.dashEndsAt = 0
+	end
+	local dashing = now < self.dashEndsAt
+
+	-- Steering and depth share one input budget, so forward + rise is never faster than forward.
+	-- Pure horizontal still reaches Speed and pure vertical still reaches VerticalSpeed.
 	local direction = self:getDirection()
-	local target = direction * Config.Speed * scale
+	local vertical = self.input.getVertical()
+	local share = 1 / math.max(1, math.sqrt(direction.Magnitude ^ 2 + vertical ^ 2))
+	local target = direction * share * Config.Speed * scale
 	local rate = Config.Acceleration
-	if now < self.dashEndsAt then
+	if dashing then
 		direction = self.dashDirection
 		target = direction * Config.DashSpeed * scale
 		rate = Config.DashAcceleration
@@ -183,7 +193,8 @@ function SwimMover.step(self: SwimMover, dt: number)
 	end
 	self.horizontal = approach(self.horizontal, target, rate * dt)
 
-	local verticalTarget = self.input.getVertical() * Config.VerticalSpeed * scale
+	-- A dash is horizontal only: rise and dive pause until it ends.
+	local verticalTarget = if dashing then 0 else vertical * share * Config.VerticalSpeed * scale
 	local verticalRate = if verticalTarget == 0 or verticalTarget * self.vertical < 0
 		then Config.Braking
 		else Config.Acceleration

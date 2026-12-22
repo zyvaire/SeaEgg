@@ -1,8 +1,272 @@
 # Sea Egg | Handoff
 
-Current task: 01 — first swim. Implemented and tested in Studio. Awaiting owner review.
+Current task: 03 — base ownership and personal sanctuaries. Built and tested in Studio. Bases approved by the owner on 2026-12-22.
 
-Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts. No GLB was imported for this task.
+Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 03 | Base ownership and personal sanctuaries · 2026-12-22
+
+Branch `task/03-base-ownership`, from the latest `task/02-sanctuary`. Approved by the owner on 2026-12-22. No economy, stealing, hatching or biome work.
+
+- **Ownership:** `BaseService` gives each joining player the first free base, sets their respawn there, and empties and releases it when they leave. Only the server writes ownership. There are no remotes.
+- **Full server:** an extra player starts in the lane as a visitor with a short note, and gets the next base that opens.
+- **Signs:** the owner's display name, portrait and reef number. Free bases say "Unclaimed" and show the carved coral. Studio test players have no portrait, so they show an initial.
+- **Marker:** "YOUR REEF" is seen only by the owner. It is screen UI that follows the base, so it stays one size at any distance.
+- **Stations:** `BaseLayout` places Incubator, Income, Trainer, Upgrade, Spawn, Delivery, Gate and Sign attachments, plus six creature positions with 16 studs of free space around each. Add entries there for more creatures, then rebuild. Income, Delivery and Spawn are attachment points only and have no visible model yet.
+- **Rules:** future actions should call `BaseStations.canUse(player, base, station)` on the server first. It checks owner, alive and distance.
+- **Preview mode:** set the Workspace attribute `SeaEggPreview` to true before Play to fill every base with demo creatures and eggs. Live bases start empty.
+- **Distant arch:** its shells now swap at 420 studs instead of 300 and match the outline better, because the old swap looked chunky.
+
+| Test | Observed | Result |
+|---|---|---|
+| Two clients | Different bases, correct signs, both spawn inside their own | Pass |
+| Stations | All 8 usable by the owner, all 8 refused at the other player's base, refused when too far | Pass |
+| Client tampering | A client changed its own base number, another base's owner and sign. The server and other client saw no change | Pass |
+| Reset | Both players, twice, returned to their own base with one mover | Pass |
+| Leaving | Base emptied, clean-up ran, sign back to Unclaimed | Pass |
+| Joining after a leave | New player got the freed base | Pass |
+| Full server | Third real client with the other bases marked taken by a test script: became a visitor, then got the freed base and respawned in it | Pass, partly simulated |
+| Creature positions | Six placed, a seventh refused | Pass |
+| Paths | 8-stud sweep from the lane through each gate to its clam and trainer: clear | Pass |
+| Full swim with keys | Base, lane, arch, back to the base gate at 60 fps, worst frame 22 ms | Pass on this PC |
+| Pop-in | 431 on-screen swaps in that swim, the largest about 90 px. Arch adjusted afterwards and checked in stills only | Owner check |
+| Emulated Galaxy A06 | Spawn, camera and marker correct | Pass, emulated only |
+| Studio Output | No script errors or warnings from the game. The two-client windows each logged one failed load of texture 71374899723207; the models still showed their texture | Note |
+
+Known limits:
+
+- The place allows 60 players but has eight bases. The owner needs to set the maximum to 8 in the experience settings. Until then, extra players are visitors.
+- Eight real clients were not run, because the PC had about 6 GB of memory free with two.
+- This Studio version did not draw always-on-top BillboardGuis, even in a bare test, which is why the marker is screen UI.
+
+Pending: a real phone, gamepad, eight real players, and the owner's own look at pop-in.
+
+Captures: `Captures/03-base-ownership/`. The creatures in `full-server-visitor` and `visitor-gets-freed-base` were placed by the test.
+
+## 02 | Phone performance and distant arch · 2026-12-22
+
+- New cosmetic client script `ReefDetail`. Fences, coral, sponges, sea grass, starfish, clams, puffers and arch shells swap to simple shapes at a distance. The swap is at 115 studs for most pieces, 130 for clams, 230 for puffers and 300 for the arch. Low graphics swap at 65% of that.
+- `BuildReefKit` makes the simple `...Far` shapes. `BuildSanctuary` places them invisibly beside the detailed parts. They have no collision, touch or query.
+- Roblox stopped drawing the arch about 500 studs away on lowest graphics. While the camera is more than 440 studs from it, `ReefDetail` shows a copy scaled to 80% toward the camera, so it has the same apparent size and position.
+- `ExitArch` now streams as Persistent, so every client has it from the start.
+
+| Triangles | Before | After |
+|---|---|---|
+| Spawn, Automatic | 919k | 397k |
+| Return, Automatic | 893k | 424k |
+| Mid lane, Automatic | 429k | 239k |
+| Spawn, lowest graphics | 705k | 315k |
+| Return, lowest graphics | 724k | 345k |
+
+The mid-lane and lowest-graphics "after" figures were taken before the puffer swap moved from 115 to 230 studs, so they may now be slightly higher. That change added about 14k to 19k on Automatic. Draw calls did not improve: 444 to 580 across the views.
+
+| Test | Observed | Result |
+|---|---|---|
+| Swapping | 4,172 tagged parts correct at spawn, mid lane, inside a plot, and back at spawn | Pass |
+| Arch on lowest graphics | Visible from spawn, also on an emulated Galaxy A06 | Pass, emulated only |
+| Arch handover | Copy and real arch look the same on either side of the swap | Pass in stills |
+| Frame rate | 60 fps, worst frame 20 ms | Pass on this PC |
+| 8-stud sphere sweep | Lane to Z 500 and all eight gates clear | Pass |
+| Reset twice | One mover, one sanctuary, one arch copy | Pass |
+| Studio Output | No game errors or warnings | Pass |
+
+Known limits: on lowest graphics the far rocks around the arch are still not drawn, so it stands against open water from spawn. Swaps were checked in stills, not by watching for popping during a swim.
+
+Pending: a real phone, gamepad, and two clients with this scene.
+
+Captures: `Captures/02-phone-performance/`. `spawn-lowest-graphics` and `gate` were taken before the puffer change.
+
+## 02 | Eight finished plots · 2026-12-22
+
+The owner approved the finished plot and asked for it on all seven other sites.
+
+- `BuildSanctuary` now builds every plot in full. The outline version is gone. Sections below that call Plot01 the only finished plot are out of date.
+- Plot01's sign still says "My Reef". The others say "Reef 2" to "Reef 8" as placeholders until plots have owners. The plots have no working ownership yet.
+- Every plot has the same layout, turned to face the lane, with one still Sunny Puff and one egg on show.
+
+| Test | Observed | Result |
+|---|---|---|
+| Plot contents | Eight plots, 318 parts and 12 lights each | Pass |
+| 8-stud sphere sweep | Lane centre, both lane sides, and in through all eight gates: clear | Pass |
+| Reset twice | One mover, one sanctuary | Pass |
+| Five views on this PC | 60 fps, worst frame 19 ms, 436 to 571 draw calls | Pass on this PC |
+| Studio Output | No game errors or warnings | Pass |
+| Triangles from spawn | About 919k, up from 357k. About 705k on lowest graphics | Open: heavy for phones |
+| Lowest graphics from spawn | Plots readable, but the shell arch is too far away to be drawn | Open |
+
+Cheaper mesh fidelity on the plants, signs and clams was tried and did not lower the triangle count, so it was undone. The phone view was not rechecked with eight plots.
+
+Captures: `Captures/02-eight-plots/`.
+
+## 02 | Custom models · 2026-12-22
+
+The four GLBs from `Models/` replaced every `TEMP_` stand-in. The owner approved uploading them to the kxcxine account, and approved the plot size.
+
+| Model | Roblox asset ID | Size in Studio |
+|---|---|---|
+| ReefFence | 113579656587541 | 8 studs between posts, 4 high |
+| UpgradePad | 139766192302755 | 5 studs across |
+| SunnyPuff | 102213305201433 | 4 studs wide |
+| SunstripeEgg | 82113099587354 | 3 studs high |
+
+- Roblox also made one shared texture image, 71374899723207. All four models passed moderation.
+- `ServerStorage.SeaEggTools.PrepareAssets` loads and sizes them into `ServerStorage.SeaEggAssets`. They are local copies, not linked packages.
+- The fence has its own post caps, so the old amber lanterns stay only on the gate. The warm post lights remain.
+- Studio refused to share the repo's `Models` folder, so identical copies are in the owner's Documents, in `SeaEgg Models`. The repo files are unchanged.
+
+| Test | Observed | Result |
+|---|---|---|
+| Stand-ins left | 0 | Pass |
+| Texture, size and facing | All four correct after the texture loads | Pass |
+| Lane and plot sweep, 8-stud sphere | Clear | Pass |
+| Reset twice | One mover, one sanctuary | Pass |
+| Four main views | 60 fps, worst frame 19 ms, up to 403k triangles and 564 draw calls | Pass on this PC |
+| Lowest graphics and emulated Galaxy A06 | Fence, sign and pad readable | Pass, emulated only |
+| Studio Output | No game errors or warnings | Pass |
+
+Pending: a real phone, gamepad, and two clients with this scene. Neighbouring fence modules overlap at shared posts, with no flicker seen in the captures.
+
+Captures: `Captures/02-custom-models/`.
+
+## 02 | Bigger plots · 2026-12-22
+
+The owner asked for more room because the animals will be big. These dimensions replace the ones in the older sections below.
+
+| Item | Was | Now |
+|---|---|---|
+| Plot | 80 × 80 | 112 along the lane × 144 deep, about 2.5 times the area |
+| Gates (Z) | 74, 160, 246, 332 | 90, 208, 326, 444, still at X ±50 and 16 wide |
+| Safe line / arch / stub end | Z 380 / 396 / 486 | Z 508 / 524 / 614 |
+| Swimmable half width | 136 | 200 |
+
+- All eight footprints grew. Plot01 is still the only finished one.
+- The clam and trainer moved into the back corners. `IncubatorAnchor`, `TrainerAnchor` and `PetAreaAnchor` moved with them.
+- Reef scenes, home wall, arch wall, ridges, light, fish and caustics were refitted. The lane, gate width, swim height and swim scripts are unchanged.
+- Size is set by `PLOT_W` and `PLOT_D` at the top of `BuildSanctuary`. Keep both multiples of 8.
+
+| Test | Observed | Result |
+|---|---|---|
+| Spawn past the arch and home with held keys | 22 studs/s at Y 69.6, about 24 s from spawn to the arch | Pass |
+| Six test animals, each 37 × 20 × 24 studs | All fit, with a clear path down the middle. Temporary, not saved in the place | Pass |
+| 8-stud sphere sweep of the lane, plot and stations | Nothing solid in the way | Pass |
+| Reset twice | One mover, one sanctuary, one character | Pass |
+| Four main views | 60 fps, 83k to 373k triangles, 507 to 561 draw calls | Pass on this PC |
+| Studio Output | No game errors or warnings | Pass |
+
+One earlier held-key run stopped at Z 151. A logged repeat of the same run did not stop, so it was probably lost key input. Phone and lowest graphics were not rechecked at this size.
+
+Captures: `Captures/02-bigger-plots/`.
+
+## 02 | Visual refinement · 2026-12-22
+
+Owner-approved pass on the sanctuary below. The swim scripts, route, plot positions, gates and collision were not changed. Dimensions in the next section still apply.
+
+### What changed
+
+- **Water:** bright surface with moving ripples and a soft sun glow, light shafts beside the lane, and a blue-green horizon. No water blocks or terrain water.
+- **Caustics:** the straight sand lines are gone. A drifting net of soft, curved light follows the camera within 74 studs. It needs no uploaded image and no security setting.
+- **Motion:** 82 swaying kelp blades, 6 fish schools, drifting specks, sparse bubbles. All in `ReefAmbience`, a cosmetic client script. It does less work at low graphics levels and holds still with Reduce Motion.
+- **Reef:** new boulders, shelves and spires in four hand-arranged scenes, coral gardens with one dominant shape and two supports, plate coral, staghorn, sea grass, two receding ridges.
+- **Arch:** one open pearl shell round the opening, with a stone rim and the amber pearl at the top. The opening is still about 48 wide.
+- **Plot01, from Art/15 and Art/16:** a lantern on every post, rope wraps, a carved sign with a coral emblem beside the gate, planted rocks at the entrance, a fluted clam with a warm heart, and a banded trainer with a console and flow bubbles.
+- **Moved to match Art/16:** the sign is now left of the gate. The upgrade pad is on the lane side of the fence, 4.6 studs into the lane edge. `SignAnchor` and `UpgradeAnchor` moved with them.
+- Plots 02 to 08 are still outlines.
+
+### Tests
+
+Studio Play on the owner's desktop.
+
+| Test | Observed | Result |
+|---|---|---|
+| 8-stud sphere swept along the lane (centre and X ±40), out past the arch and back, into the plot, between the stations | Nothing solid in the way | Pass |
+| W then S held between about Z 200 and 364 | Steady 22 studs/s both ways at Y 69.6 | Pass |
+| Full route with real keys in one run | Interrupted twice by other mouse and key input in the Studio window | Not completed |
+| Reset twice | One mover, one sanctuary, one character | Pass |
+| Kelp sway | Nearest blade tip moved up to 1.1 studs in 2 s | Pass |
+| Frame rate at spawn, gate, exit and return views | 60 fps, worst frame 33 ms | Pass on this PC |
+| Triangles at those views | 99k to 352k (561k and 679k at spawn and return before the coral was simplified) | Improved |
+| Draw calls at those views | 506 to 573 | Watch on phones |
+| Lowest graphics level | Route, sign, stations and arch still readable | Pass |
+| Emulated Galaxy A06 landscape | Buttons and thumbstick clear, plot and arch readable | Pass |
+| Studio Output | No game errors or warnings | Pass |
+
+One long session showed a second client-side copy of the sanctuary and the character, after an input freeze. The server and the saved place had one copy. A fresh session with two resets and a trip along the route did not repeat it. Cause unknown.
+
+Two clients were not retested. `RemoveSanctuary.luau` now also removes `ReefAmbience` and was not rerun.
+
+### Pending
+
+- **Model import, still blocked.** Studio refuses `Models/*.glb`: its shared folder list does not contain the Models folder. Fence, pad, pet and egg are still `TEMP_` stand-ins. No assets uploaded, no IDs exist.
+- Frame rate on a real phone, two-finger steering, Roblox menu while holding keys, gamepad.
+- Owner review of the art before Plot01 is repeated.
+- Owner save confirmation and a local backup file.
+
+### Open art problems
+
+- Caustics fade out past 74 studs, so the far sand looks plain from high up.
+- A faint pale band shows between the water surface and the far ridge.
+
+### Captures
+
+`Captures/02-sanctuary-refined/` uses the same viewpoints as `Captures/02-sanctuary/` for spawn, gate, inside, exit and return. The overhead view is from a new position under the water surface. Phone and low-graphics views were taken just before the coral was simplified. The diver was placed by script.
+
+## 02 | Sanctuary lobby, first build · 2026-12-22
+
+**Place:** SeaEggDev, place ID 94619572429072. Not published. Studio reported no unsaved changes before this task began. The sanctuary itself has not been explicitly saved by Claude. The owner has not confirmed a local backup file.
+
+### What changed
+
+- `Workspace.SeaEggSanctuary`, `ServerStorage.SeaEggKit` and `ServerStorage.SeaEggTools`. See `src/INSTALL.md`.
+- `SwimMover`: both review fixes from Task 01.
+- `Workspace.SeaEggTestLane` removed. Before removal, the whole lane was found about 350 studs from where it was built. Cause unknown; nothing else had moved.
+
+### Dimensions (studs)
+
+| Item | Value |
+|---|---|
+| Sand height / spawn swim height | Y 60 / Y 69.6 |
+| Lane | 100 wide, centred on X 0 |
+| Plots | 80 × 80, four rows, 6 between rows, first row Z 34 to 114 |
+| Gates | 16 between post centres, 14.1 clear, at X ±50 and Z 74, 160, 246, 332 |
+| Finished plot | Plot01, east side, gate faces −X |
+| Safe line / arch / stub end | Z 380 / Z 396 / Z 486 |
+| Arch opening | about 48 wide |
+| Swim space | 100 high |
+
+Plots 02 to 08 are low grey outlines. Only the sand, invisible perimeter and arch pillars are solid. Fences and props do not collide.
+
+### Swim changes
+
+- A menu, text box or lost window now blocks a new dash and ends one in progress. The cooldown keeps running.
+- Steering and depth share one input budget: 22 horizontal, 15 vertical, 18.8 combined (was 26.6).
+- Dash is horizontal only. Rise and dive pause until it ends. It peaks at 44, briefly 44.1 when started while rising.
+
+### Tests
+
+Simulated key presses in Studio Play on desktop, unless noted.
+
+| Test | Observed | Result |
+|---|---|---|
+| Forward, forward + rise, forward + right + dive, rise only | 22.0, 18.8, 18.8, 15.0 studs/s | Pass |
+| Text box takes focus during a dash | Braked from 44 to 0 at steady depth | Pass |
+| Dash fired while typing | No movement | Pass |
+| W held through the interruption | Swimming resumed afterwards | Pass |
+| Speed multiplier 0.5 | 11.0 forward, 9.4 combined | Pass |
+| Spawn, lane, gate, both stations, out, past the arch, home | Completed at Y 69.6 without rise or dive | Pass |
+| 8-stud carry ball through the gate | At least 3.0 clear of each post | Pass |
+| Along the sand, up the side wall, under the ceiling | Slid along each, stayed upright | Pass |
+| Reset twice | One mover, one input context, one button set, camera on diver | Pass |
+| Two clients | Remote movement smooth; other diver and camera did not move | Pass |
+| Emulated Galaxy A06 landscape, one finger | Controls clear of each other; thumbstick swims | Pass |
+| Lowest graphics level (editor view) and neutral light | Gate, stations and sign still readable | Pass |
+| `RemoveSanctuary.luau` | Original settings restored, then rebuilt | Pass |
+| Studio Output | No errors or warnings when checked | Pass |
+
+The gameplay captures use the real game camera, but the diver was placed at each viewpoint by script. The overhead, neutral-light and low-graphics captures are editor views.
+
+### Captures
+
+`Captures/02-sanctuary/`: spawn-facing-exit, overhead-eight-plots, gate-approach, inside-plot, exit-from-safe-side, return-view, phone-landscape-emulated, neutral-light, low-graphics, carry-size-check (taken before the final amber colour).
 
 ## 01 | First swim · 2026-12-22
 
@@ -66,7 +330,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner review of 01, including the two-finger phone check. Do not start 02 before that.
+Owner checks still open: set max players to 8, try a real phone, and look for pop-in on a full swim. Do not start the first biome or the economy without an owner brief.
 
 ## Report after each session
 

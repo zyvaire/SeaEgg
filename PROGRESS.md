@@ -1,12 +1,12 @@
 # Sea Egg | Handoff
 
-Current task: 06 — Egg stealing, guardian chase and escape. Built and tested in Studio. Waiting for owner review.
+Current task: 06 — Egg stealing, guardian chase and escape. Built and tested in Studio. Chase feel approved by the owner on 2026-12-22.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
 ## 06 | Egg stealing, guardian chase and escape · 2026-12-22
 
-Branch `task/06-egg-stealing`, from main after the King Puffer was merged. Waiting for owner review. Not published. No hatching, income or new biome.
+Branch `task/06-egg-stealing`, from main after the King Puffer was merged. Chase feel approved by the owner on 2026-12-22. Not published. No hatching, income or new biome.
 
 ### What changed
 
@@ -79,7 +79,6 @@ Fixed while testing: the busy sign did not draw as a billboard, and "SWIM HOME!"
 
 - Listen to the sounds. Claude cannot hear them.
 - A real phone and a real gamepad.
-- Whether the chase feels right. Leaving at once gives a comfortable lead of about 35 studs.
 - Not tested: the 120 s limit outside the sanctuary, and more than two players.
 
 ### Captures
@@ -495,7 +494,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner review of Task 06: play a theft, chase and delivery with sound on, and on a real phone. Do not start hatching, income or another biome without an owner brief.
+Owner check still open for Task 06: listen to the sounds and try it on a real phone. Do not start hatching, income or another biome without an owner brief.
 
 ## Report after each session
 

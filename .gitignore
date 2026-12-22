@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+*.rbxl.lock
+*.rbxlx.lock
+*.blend[0-9]*
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+*.pem
+*.key
+*.log

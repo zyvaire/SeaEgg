@@ -23,7 +23,6 @@ local HOME_END = -24
 local HALF = LANE / 2 + PLOT_D + 6 -- swimmable half width
 local MID_Z = (HOME_END + STUB_END) / 2
 local CEILING = 100
-local HERO = 1
 
 local C = {
 	sand = rgb(255, 210, 150),
@@ -577,7 +576,7 @@ return function()
 		local model = group(plots, ("Plot%02d"):format(index), "Model")
 		model:SetAttribute("Row", row)
 		model:SetAttribute("GateFaces", if side > 0 then "-X" else "+X")
-		model:SetAttribute("Finished", index == HERO)
+		model:SetAttribute("Finished", true)
 
 		-- Local frame: origin at the gate centre on the sand, -Z runs into the plot, +X is to the right.
 		local middle = FIRST_ROW + (row - 1) * (PLOT_W + ROW_GAP) + PLOT_W / 2
@@ -601,24 +600,6 @@ return function()
 			a.Name = name
 			a.CFrame = CFrame.new(spot[1], spot[2], -spot[3])
 			a.Parent = origin
-		end
-
-		if index ~= HERO then
-			-- Reserved footprint: low, plain and unfinished on purpose.
-			local grey = rgb(176, 170, 158)
-			local function curb(x0, d0, x1, d1)
-				part(model, "ReservedEdge", Vector3.new(math.abs(x1 - x0) + 1, 1.4, math.abs(d1 - d0) + 1),
-					at((x0 + x1) / 2, 0.7, (d0 + d1) / 2), grey)
-			end
-			curb(-PLOT_W / 2, 0, -GATE / 2, 0)
-			curb(GATE / 2, 0, PLOT_W / 2, 0)
-			curb(-PLOT_W / 2, PLOT_D, PLOT_W / 2, PLOT_D)
-			curb(-PLOT_W / 2, 0, -PLOT_W / 2, PLOT_D)
-			curb(PLOT_W / 2, 0, PLOT_W / 2, PLOT_D)
-			for _, x in { -GATE / 2, GATE / 2 } do
-				part(model, "ReservedGatePost", Vector3.new(1.6, 3.6, 1.6), at(x, 1.8, 0), grey)
-			end
-			continue
 		end
 
 		------------------------------------------------------------ the finished plot
@@ -683,7 +664,7 @@ return function()
 		label.Position = UDim2.fromScale(0.28, 0.12)
 		label.Size = UDim2.fromScale(0.68, 0.76)
 		label.BackgroundTransparency = 1
-		label.Text = "My Reef"
+		label.Text = if index == 1 then "My Reef" else "Reef " .. index -- placeholder until plots have owners
 		label.TextColor3 = rgb(255, 250, 236)
 		label.TextScaled = true
 		label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)

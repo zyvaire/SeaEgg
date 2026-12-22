@@ -4,6 +4,28 @@ Current task: 02 — sanctuary lobby and first plot. Visual refinement built and
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
+## 02 | Eight finished plots · 2026-12-22
+
+The owner approved the finished plot and asked for it on all seven other sites.
+
+- `BuildSanctuary` now builds every plot in full. The outline version is gone. Sections below that call Plot01 the only finished plot are out of date.
+- Plot01's sign still says "My Reef". The others say "Reef 2" to "Reef 8" as placeholders until plots have owners. The plots have no working ownership yet.
+- Every plot has the same layout, turned to face the lane, with one still Sunny Puff and one egg on show.
+
+| Test | Observed | Result |
+|---|---|---|
+| Plot contents | Eight plots, 318 parts and 12 lights each | Pass |
+| 8-stud sphere sweep | Lane centre, both lane sides, and in through all eight gates: clear | Pass |
+| Reset twice | One mover, one sanctuary | Pass |
+| Five views on this PC | 60 fps, worst frame 19 ms, 436 to 571 draw calls | Pass on this PC |
+| Studio Output | No game errors or warnings | Pass |
+| Triangles from spawn | About 919k, up from 357k. About 705k on lowest graphics | Open: heavy for phones |
+| Lowest graphics from spawn | Plots readable, but the shell arch is too far away to be drawn | Open |
+
+Cheaper mesh fidelity on the plants, signs and clams was tried and did not lower the triangle count, so it was undone. The phone view was not rechecked with eight plots.
+
+Captures: `Captures/02-eight-plots/`.
+
 ## 02 | Custom models · 2026-12-22
 
 The four GLBs from `Models/` replaced every `TEMP_` stand-in. The owner approved uploading them to the kxcxine account, and approved the plot size.
@@ -236,7 +258,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner visual review of the finished plot with its custom models. Do not copy it to the other seven plots or start the reef approach before approval.
+Lower the triangle count for phones and make the shell arch visible from spawn on lowest graphics, then test on a real phone. Do not start the reef approach before owner approval.
 
 ## Report after each session
 

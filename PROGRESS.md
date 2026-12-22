@@ -1,12 +1,12 @@
 # Sea Egg | Handoff
 
-Current task: 03 — base ownership and personal sanctuaries. Built and tested in Studio. Awaiting owner review.
+Current task: 03 — base ownership and personal sanctuaries. Built and tested in Studio. Bases approved by the owner on 2026-12-22.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
 
 ## 03 | Base ownership and personal sanctuaries · 2026-12-22
 
-Branch `task/03-base-ownership`, from the latest `task/02-sanctuary`. Awaiting owner review. No economy, stealing, hatching or biome work.
+Branch `task/03-base-ownership`, from the latest `task/02-sanctuary`. Approved by the owner on 2026-12-22. No economy, stealing, hatching or biome work.
 
 - **Ownership:** `BaseService` gives each joining player the first free base, sets their respawn there, and empties and releases it when they leave. Only the server writes ownership. There are no remotes.
 - **Full server:** an extra player starts in the lane as a visitor with a short note, and gets the next base that opens.
@@ -330,7 +330,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner review of the personal bases, including a real phone test. Do not start the first biome or the economy before approval.
+Owner checks still open: set max players to 8, try a real phone, and look for pop-in on a full swim. Do not start the first biome or the economy without an owner brief.
 
 ## Report after each session
 

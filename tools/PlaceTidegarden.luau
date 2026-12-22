@@ -22,6 +22,7 @@ type Piece = {
 	far: number?, -- studs at which it stops being drawn, 14 times its largest side unless given
 	shadow: boolean?, -- landmarks only
 	sway: boolean?, -- ReefLife moves it about its foot like the fans
+	tint: Vector3?, -- multiplies the colours of the model's texture, red green blue
 }
 
 ------------------------------------------------------------------ what 09B pieces make way
@@ -102,6 +103,12 @@ local HIDE: { { any } } = {
 	{ "BrainCoral", 62, 812 },
 	{ "BrainCoral", 54, 801 },
 	{ "BrainCoral", 60, 772 },
+	-- Pale shells, stars and a dome that sat in the closest views of the eggs.
+	{ "Scallop", 52, 648 },
+	{ "Scallop", 49, 652 },
+	{ "Starfish", 60, 664 },
+	{ "Starfish", -33, 694 },
+	{ "BrainCoral", -30.1, 723.9 },
 	{ "Staghorn", 85.2, 818.2 },
 	{ "Staghorn", 58, 796 },
 	{ "Staghorn", 99, 796 },
@@ -136,6 +143,9 @@ local MOVE: { { any } } = {
 	-- Moon Manta: dark sails left and right of the pale crystals.
 	{ "FanCoral2", 86, 821, 18, -13, 40 },
 	{ "FanCoral1", 74, 823, 3, 11, -43 },
+	-- Calm sand in front of the moon eggs. The grass now hides the feet of the tall kelp.
+	{ "SeaGrass", 63, 770, -13.4, 44.6, 0 },
+	{ "SeaGrass", 65, 779, -11.5, 36.5, 90 },
 }
 
 -- { kind, x, z }: hung in the water next to a cliff. Comes down until its foot is in the ground, or stays if it already is.
@@ -154,7 +164,7 @@ local FOREST: { { number } } = {
 	{ -130, -57, 0, 0, 35 },
 	{ -57, -42, -18, 12, 34 },
 	{ -42, -29.5, -14, 4, 42 },
-	{ -29.5, 0, -16, -6, 50 },
+	{ -29.5, 0, -16, 14, 50 },
 	{ 0, 26, 34, 4, 50 },
 	{ 26, 40, 20, -8, 40 },
 	{ 40, 57, 10, -4, 38 },
@@ -173,15 +183,33 @@ local SCHOOLS: { { any } } = {
 	{ "School6", "FlashDart", V(8, 136, 738) },
 	{ "School7", "ReefTang", V(112, 89, 786) },
 }
+-- The same for the schools of the sanctuary. They keep their rounds.
+local HOME_SCHOOLS: { { any } } = {
+	{ "School1", "FlashDart" },
+	{ "School2", "FlashDart" },
+	{ "School3", "SunAngel" },
+	{ "School4", "FlashDart" },
+	{ "School5", "ReefTang" },
+	{ "School6", "SunAngel" }, -- at the gate
+}
 
--- { folder in the reef, x, z, reach, names, by x, by z }: moves together, keeps the height above the ground in its middle.
+-- { folder in the reef, x, z, reach, names, by x, by z, down }: moves together, keeps the height above the ground in its middle.
 local MOVE_GROUPS: { { any } } = {
 	-- The tall kelp stood in front of the crystals from the lane and from the approach. It now closes the right side.
-	{ "Gardens", 56, 800, 7, "Section1 Section2 Section3", -6, 22 },
+	{ "Gardens", 56, 800, 7, "Section1 Section2 Section3", -6, 22, 2.5 },
+	-- Its blades ended square, just above the sand.
+	{ "Gardens", 95.7, 767.4, 7, "Section1 Section2 Section3", 0, 0, 2.5 },
 }
 
 -- { kind, x, z, colour }
 local TINT: { { any } } = {
+	-- Near-white shells and stars next to the eggs drew the eye away from them.
+	{ "Starfish", 70, 777, rgb(160, 184, 232) },
+	{ "Starfish", 53, 782, rgb(160, 184, 232) },
+	{ "Scallop", 61, 784, rgb(160, 184, 232) },
+	{ "Scallop", 49, 785, rgb(160, 184, 232) },
+	{ "Starfish", 47.5, 670, rgb(198, 104, 74) },
+	{ "GuardianBed", 79, 803, rgb(164, 176, 206) }, -- paler than Moon Manta, so that he stands out on it
 	{ "BrainCoral", -54.3, 696.6, rgb(236, 158, 104) },
 	{ "BrainCoral", -38, 731, rgb(246, 190, 112) },
 	{ "BrainCoral", -27, 762, rgb(238, 178, 108) },
@@ -220,11 +248,23 @@ local RECOLOUR: { { any } } = {
 	{ "Polish09B.Ember", "Rock", rgb(74, 46, 58), rgb(66, 55, 50) },
 	{ "Polish09B.Ember", "Rock", rgb(98, 56, 62), rgb(90, 66, 56) },
 	{ "EmberGarden.Dressing", "NestRim", rgb(112, 64, 79), rgb(92, 64, 54) },
+	{ "EmberGarden.Dressing", "NestRim", rgb(136, 75, 77), rgb(108, 78, 64) },
+	{ "EmberGarden.Dressing", "NestRim", rgb(155, 97, 85), rgb(128, 96, 80) },
 	{ "EmberGarden.Dressing", "Limestone", rgb(103, 76, 91), rgb(78, 66, 62) },
 	{ "EmberGarden.Dressing", "Limestone", rgb(121, 87, 94), rgb(92, 76, 68) },
 	{ "EmberGarden.Dressing", "Limestone", rgb(114, 81, 93), rgb(86, 71, 64) },
 	{ "Vents", "Limestone", rgb(84, 54, 62), rgb(84, 68, 60) },
 }
+
+-- { slot, material, 09B colour, colour }: the ground's own rock round Ember Lion, which was mauve. Colour only, the shape stays.
+local GROUND: { { any } } = {
+	{ 27, Enum.Material.Sand, rgb(88, 108, 156), rgb(116, 132, 172) }, -- the sand of the moon basin, paler for the same reason
+	{ 32, Enum.Material.Slate, rgb(110, 62, 66), rgb(98, 70, 58) },
+	{ 33, Enum.Material.Basalt, rgb(66, 42, 58), rgb(56, 48, 46) },
+}
+
+-- Takes the purple out of the shelf's texture and leaves its orange edge.
+local CHARCOAL = V(0.95, 1.2, 0.5)
 
 ------------------------------------------------------------------ what comes in
 -- One row, one piece. Each cluster is one dominant shape, two supporting ones, few accents.
@@ -237,24 +277,27 @@ local PIECES: { Piece } = {
 	{ area = "west tables", name = "TableCoral", x = -94, z = 649, tall = 7.5, turn = -40, lean = -11, roll = -4, sink = 1.2 },
 	{ area = "west tables", name = "TableCoral", x = -78, z = 672, tall = 5.5, turn = 70, lean = 5, roll = -6, sink = 0.85 },
 	-- East bank, where the red discs were.
-	{ area = "east tables", name = "TableCoral", x = 75, z = 641, tall = 11.5, turn = 185, lean = 5, roll = -7, sink = 1.7, shadow = true, far = 300 },
+	{ area = "east tables", name = "TableCoral", x = 80, z = 638, tall = 8, turn = 185, lean = 5, roll = -18, sink = 1.6, shadow = true, far = 300 },
 	{ area = "east tables", name = "TableCoral", x = 86, z = 651, tall = 7.5, turn = 130, lean = -4, roll = -11, sink = 1.2 },
 	{ area = "east tables", name = "TableCoral", x = 65, z = 632, tall = 5.5, turn = 240, lean = 8, roll = 0, sink = 0.85 },
 	-- Ember Lion: shelves frame the eggs left and right. The kelp is the brightest thing here, so there is one clump only,
 	-- on the side without eggs. 15 studs or more stay free on both sides of the way in.
-	{ area = "ember", name = "EmberShelf", x = 48, z = 704, tall = 10, turn = 140, sink = 0.8, shadow = true, far = 240 },
-	{ area = "ember", name = "EmberShelf", x = 88, z = 664, tall = 8, turn = 230, sink = 0.6 },
-	{ area = "ember", name = "EmberShelf", x = 37, z = 684, tall = 5, turn = 60, sink = 0.5 },
-	{ area = "ember", name = "EmberShelf", x = 61, z = 647, tall = 5, turn = 300, sink = 0.5 },
+	{ area = "ember", name = "EmberShelf", x = 48, z = 704, tall = 10, turn = 140, sink = 0.8, shadow = true, far = 240, tint = CHARCOAL },
+	{ area = "ember", name = "EmberShelf", x = 88, z = 664, tall = 8, turn = 230, sink = 0.6, tint = CHARCOAL },
+	{ area = "ember", name = "EmberShelf", x = 37, z = 684, tall = 5, turn = 60, sink = 1.5, tint = CHARCOAL },
 	{ area = "ember", name = "EmberKelp", x = 43, z = 710, tall = 15, turn = 10, sink = 0.3, sway = true },
 	{ area = "ember", name = "EmberKelp", x = 47, z = 712, tall = 12, turn = 100, sink = 0.3, sway = true },
 	{ area = "ember", name = "EmberKelp", x = 41, z = 705, tall = 9, turn = 200, sink = 0.3, sway = true },
 	-- Moon Manta: one pale cluster right behind the dark manta, past the reach of its wings.
-	{ area = "moon", name = "MoonCrystal", x = 91, z = 816, tall = 20, turn = 0, sink = 1.2, shadow = true, far = 320 },
+	{ area = "moon", name = "MoonCrystal", x = 91, z = 816, tall = 25, turn = 0, sink = 1.2, shadow = true, far = 320 },
 	{ area = "moon", name = "MoonCrystal", x = 97, z = 807, tall = 13, turn = 110, sink = 0.8 },
 	{ area = "moon", name = "MoonCrystal", x = 84.5, z = 821.5, tall = 9, turn = 215, sink = 0.6 },
 	{ area = "moon", name = "MoonShelf", kit = "Reef09Garden", x = 62, z = 814, tall = 5.5, turn = 60, sink = 0.6 },
 	{ area = "moon", name = "MoonShelf", kit = "Reef09Garden", x = 102, z = 781, tall = 6, turn = 200, sink = 0.6 },
+	-- The end of the route: one great blue table coral between the towers, with two smaller ones.
+	{ area = "deep", name = "TableCoral", x = -23, z = 857, tall = 15, turn = 0, lean = -13, roll = 4, sink = 2, shadow = true, far = 320, tint = V(0.35, 0.95, 1.6) },
+	{ area = "deep", name = "TableCoral", x = -37, z = 854, tall = 9, turn = 130, lean = 9, roll = -6, sink = 1.3, tint = V(0.35, 0.95, 1.6) },
+	{ area = "deep", name = "TableCoral", x = -12, z = 851, tall = 5.5, turn = 60, lean = -10, roll = 0, sink = 0.8, tint = V(0.35, 0.95, 1.6) },
 }
 
 -- Radius of each model's foot, as a part of its height.
@@ -330,6 +373,17 @@ local function same(a: Color3, b: Color3): boolean
 	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.03
 end
 
+-- A textured MeshPart ignores its Color. The same mesh as a SpecialMesh can be tinted.
+local function tinted(from: MeshPart, colour: Vector3): BasePart
+	local part, mesh = Instance.new("Part"), Instance.new("SpecialMesh")
+	part.Size, part.CFrame, part.Material = from.Size, from.CFrame, from.Material
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId, mesh.TextureId = from.MeshId, from.TextureID
+	mesh.Scale, mesh.VertexColor = from.Size / from.MeshSize, colour
+	mesh.Parent = part
+	return part
+end
+
 ------------------------------------------------------------------ the tool
 return function(action: string?)
 	assert(not RunService:IsRunning(), "Stop Play first")
@@ -358,7 +412,11 @@ return function(action: string?)
 		end
 	end
 
-	local back = restore(reef)
+	local homeFish = assert(workspace:FindFirstChild("SeaEggSanctuary"), "No sanctuary here"):FindFirstChild("Fish") :: Instance
+	local back = restore(reef) + restore(homeFish)
+	for _, row in GROUND do
+		workspace.Terrain:SetMaterialSlot(row[1], row[2], "", if want == "apply" then row[4] else row[3])
+	end
 	local before = reef:FindFirstChild("Tidegarden09C")
 	if before then
 		before:Destroy()
@@ -448,7 +506,7 @@ return function(action: string?)
 	end
 	for _, row in MOVE_GROUPS do
 		local x, z = row[2] + row[6], row[3] + row[7]
-		local by = V(row[6], groundAt(x, z) - groundAt(row[2], row[3]), row[7])
+		local by = V(row[6], groundAt(x, z) - groundAt(row[2], row[3]) - row[8], row[7])
 		for _, part in findGroup(row[1], row[2], row[3], row[4], row[5]) do
 			remember(part)
 			part.CFrame += by
@@ -544,6 +602,9 @@ return function(action: string?)
 			* CFrame.new(0, p.tall / 2, 0))
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
+				if p.tint and part:IsA("MeshPart") then
+					part = tinted(part, p.tint)
+				end
 				part.Name = p.name
 				part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 				part.CastShadow = p.shadow == true
@@ -562,23 +623,24 @@ return function(action: string?)
 	local shoals, swapped = Instance.new("Folder"), 0
 	shoals.Name = "fish"
 	shoals.Parent = root
-	for _, row in SCHOOLS do
-		local old = folderAt("Fish." .. row[1])
+	local function swapSchool(old: Instance, name: string, row: { any })
 		local mesh = templates[row[2]]:FindFirstChild("Body") :: MeshPart
-		local by = row[3] - (old:GetAttribute("Centre") :: Vector3)
+		local centre = old:GetAttribute("Centre") :: Vector3
+		local to: Vector3 = row[3] or centre
+		local by = to - centre
 		local school = Instance.new("Model")
-		school.Name = row[1]
+		school.Name = name
 		for name, value in old:GetAttributes() do
 			school:SetAttribute(name, value)
 		end
-		school:SetAttribute("Centre", row[3])
+		school:SetAttribute("Centre", to)
 		for _, was in old:GetChildren() do
 			if was:IsA("BasePart") then
 				local fish = mesh:Clone()
 				fish.Name = "Fish"
 				fish.Size *= was.Size.Z / mesh.Size.Z
 				fish:PivotTo(was.CFrame + by)
-				fish:SetAttribute("FarAt", was:GetAttribute("FarAt"))
+				fish:SetAttribute("FarAt", was:GetAttribute("FarAt") or 240)
 				fish:AddTag("SeaEggNear")
 				fish.Parent = school
 				hide(was)
@@ -589,6 +651,12 @@ return function(action: string?)
 		old:SetAttribute("Was09CSchool", true)
 		school:AddTag("SeaEggSchool")
 		school.Parent = shoals
+	end
+	for _, row in SCHOOLS do
+		swapSchool(folderAt("Fish." .. row[1]), row[1], row)
+	end
+	for _, row in HOME_SCHOOLS do
+		swapSchool(assert(homeFish:FindFirstChild(row[1]), row[1]), "Home" .. row[1], row)
 	end
 	root.Parent = reef
 

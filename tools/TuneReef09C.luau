@@ -6,7 +6,8 @@
 local RunService = game:GetService("RunService")
 
 local ROUND = "rbxasset://textures/whiteCircle.png" -- glow.png is a star with spikes, and flared up close to the lens
-local BUBBLE, SPECK = 0.4, 0.12 -- studs across at their largest
+local BUBBLE, SPECK = 0.25, 0.12 -- studs across at their largest
+local QUIET = Vector3.new(52, 0, 664) -- the vent here blew its bubbles across an egg and Ember Lion
 -- Rocks have no simple shape for the distance, so they come and go whole. At this many times their own size away that is
 -- 27 pixels on a screen 763 pixels high. Long ones used to do it at 38.
 local ROCK = 20
@@ -18,6 +19,10 @@ local function restore(root: Instance)
 			item.Size = item:GetAttribute("Tune09CSize") :: NumberSequence
 			item:SetAttribute("Tune09CTexture", nil)
 			item:SetAttribute("Tune09CSize", nil)
+			if item:GetAttribute("Tune09COff") then
+				item.Enabled = true
+				item:SetAttribute("Tune09COff", nil)
+			end
 		elseif item:GetAttribute("Tune09CFarAt") then
 			item:SetAttribute("FarAt", item:GetAttribute("Tune09CFarAt"))
 			item:SetAttribute("Tune09CFarAt", nil)
@@ -62,6 +67,12 @@ return function(action: string?): string
 	for _, item in vents:GetDescendants() do
 		if item:IsA("ParticleEmitter") then
 			soften(item, BUBBLE)
+			local from = item.Parent :: any
+			local at: Vector3 = if from:IsA("Attachment") then from.WorldPosition else from.Position
+			if item.Enabled and (at * Vector3.new(1, 0, 1) - QUIET).Magnitude < 4 then
+				item.Enabled = false
+				item:SetAttribute("Tune09COff", true)
+			end
 			bubbles += 1
 		end
 	end

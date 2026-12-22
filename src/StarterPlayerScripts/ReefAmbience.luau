@@ -214,7 +214,7 @@ local function riseAt(x: number, z: number): number
 	local u, v = c - c0, r - r0
 	local a = heightAt(c0, r0) * (1 - u) + heightAt(c0 + 1, r0) * u
 	local b = heightAt(c0, r0 + 1) * (1 - u) + heightAt(c0 + 1, r0 + 1) * u
-	return a * (1 - v) + b * v + 0.12
+	return a * (1 - v) + b * v + 0.35
 end
 
 local function nodeAt(net: Net, column: number, row: number): Node
@@ -375,12 +375,12 @@ task.spawn(function()
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
 		y = sheet.Position.Y + 0.02, pitch = 6.6, reach = 74, wander = 1.1, speed = 0.8, down = false,
-		fine = { { width = 2.6, alpha = 0.12 }, { width = 0.7, alpha = 0.24 } }, plain = { { width = 1.4, alpha = 0.25 } },
+		fine = { { width = 2, alpha = 0.1 }, { width = 0.55, alpha = 0.2 } }, plain = { { width = 1.4, alpha = 0.25 } },
 		color = Color3.fromRGB(255, 226, 160), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
 		y = surface.Position.Y - 1.2, pitch = 44, reach = 400, wander = 6, speed = 0.6, down = true,
-		fine = { { width = 24, alpha = 0.22 }, { width = 6, alpha = 0.3 } }, plain = { { width = 12, alpha = 0.32 } },
+		fine = { { width = 15, alpha = 0.11 }, { width = 4, alpha = 0.13 } }, plain = { { width = 9, alpha = 0.26 } },
 		color = Color3.fromRGB(150, 238, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 end)

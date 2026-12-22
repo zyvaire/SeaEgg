@@ -27,6 +27,7 @@ folder.Parent = workspace
 local air = Lighting:WaitForChild("Atmosphere") :: Atmosphere
 local tint = Lighting:WaitForChild("SeaEggTint") :: ColorCorrectionEffect
 local COLOURS, NUMBERS = { "air", "decay", "ambient", "outdoor", "tint", "water" }, { "density", "bright" }
+local few = lite()
 local waters: { BasePart } = {}
 task.spawn(function()
 	local water = workspace:WaitForChild("SeaEggSanctuary"):WaitForChild("Water")
@@ -70,8 +71,14 @@ local function updateMood(eye: Vector3, dt: number)
 	air.Color, air.Decay, air.Density = current.air, current.decay, current.density
 	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = current.ambient, current.outdoor, current.bright
 	tint.TintColor = current.tint
-	for _, part in waters do
-		part.Color = current.water
+	-- Low graphics leave out the far walls of water, and bare sky shows as a pale band past the deep end. There the wall
+	-- behind the reef stands closer, just past the whale's turn, and a little darker, as it has no haze in front.
+	local wall = if few then current.water:Lerp(Color3.new(), 0.12) else current.water
+	if waters[3] then
+		waters[3].CFrame = CFrame.new(0, 110, if few then 1130 else 1404)
+	end
+	for i, part in waters do
+		part.Color = if i == 1 then current.water else wall
 	end
 end
 
@@ -80,7 +87,6 @@ end
 -- animals can be moved less often, hidden or left out at any time, and are exactly right again at once.
 local TAU, UP = math.pi * 2, Vector3.yAxis
 local KIT = { "BlueWhale", "ReefShark", "ReefTang", "SunAngel", "FlashDart", "EmberShelf", "EmberKelp", "MoonCrystal", "GoldenCrown", "TableCoral" }
-local few = lite()
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 
 type Path = { at: { Vector3 }, way: { Vector3 }, bend: { number }, step: number, long: number, middle: Vector3, reach: number }
@@ -183,9 +189,11 @@ local function newBody(name: string, size: number): Body?
 		body.part.Size *= size
 		local fin, joint = model:FindFirstChild("Tail"), model:GetAttribute("Joint")
 		if fin and fin:IsA("BasePart") and typeof(joint) == "Vector3" then
-			body.tail = fin:Clone()
-			body.joint = CFrame.new(joint)
-			body.rest = CFrame.new(-joint) * nose:ToObjectSpace(fin.CFrame)
+			local tail, rest = fin:Clone(), nose:ToObjectSpace(fin.CFrame)
+			tail.Size *= size
+			body.tail = tail
+			body.joint = CFrame.new(joint * size)
+			body.rest = CFrame.new((rest.Position - joint) * size) * rest.Rotation
 		end
 	else
 		local old = shared:FindFirstChild("ReefLifeKit")
@@ -346,7 +354,7 @@ end
 -- The whale and the shark. Few strokes, then a glide while the speed runs off. The body answers the tail about a point behind
 -- the head, so the nose moves a little and the other way.
 type GiantKind = {
-	species: string, start: number, pace: number, every: number, hold: number, rest: number, stride: number, push: number, upright: boolean,
+	species: string, size: number, start: number, pace: number, every: number, hold: number, rest: number, stride: number, push: number, upright: boolean,
 	body: number, tail: number, lag: number, hang: number, pivot: number, heave: number, lean: number, tight: number, soft: number, sight: Vector2, points: { Vector3 },
 }
 type Giant = { kind: GiantKind, path: Path, body: Body?, there: number, wait: number, since: number }
@@ -375,7 +383,7 @@ local function updateGiant(giant: Giant, eye: Vector3, t: number, dt: number, fl
 	local clear = math.min(giant.there, (kind.sight.Y - (at - eye).Magnitude) / (kind.sight.Y - kind.sight.X))
 	local body = giant.body
 	if not body then
-		body = if clear > 0 then newBody(kind.species, 1) else nil
+		body = if clear > 0 then newBody(kind.species, kind.size) else nil
 		if not body then
 			return
 		end

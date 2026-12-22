@@ -57,7 +57,7 @@ return {
 		-- First coral on the left behind the gate
 		{ species = "ReefTang", count = 6, points = { V(34, 72, 555), V(50, 75, 542), V(72, 80, 554), V(86, 87, 566), V(62, 83, 587), V(47, 78, 592), V(36, 75, 578) } },
 	},
-	-- The whale and the shark, each on its own loop. start: studs along it at the beginning. The whale first passes the deep
+	-- The whale and the shark, each on its own loop. size: times the model. start: studs along it at the beginning. The whale first passes the deep
 	-- end after 55 seconds, about when a new player gets to the reef. rest: tail beat left over while it glides. push: studs
 	-- of surge after a downstroke. upright: the tail beats sideways. body, tail, lag: swing of both and how far the tail
 	-- trails. hang: how much lower the tail is held than in the model, where the whale's points up. pivot: studs before the
@@ -66,14 +66,14 @@ return {
 	Shapes = {
 		-- Comes round out of the haze on the left, passes over the deep end, leaves on the right. Never over the swimming space.
 		{
-			species = "BlueWhale", start = 565, pace = 9, every = 27, hold = 0.08, rest = 0, stride = 50, push = 0.6, upright = false,
-			body = 0.068, tail = 0.38, lag = 1.57, hang = 0.3, pivot = 9, heave = 1.2, lean = 0.28, tight = 85, soft = 30, sight = V2(480, 620),
+			species = "BlueWhale", size = 1.5, start = 565, pace = 9, every = 27, hold = 0.08, rest = 0.45, stride = 54, push = 0.6, upright = false,
+			body = 0.068, tail = 0.38, lag = 1.57, hang = 0.42, pivot = 13, heave = 1.2, lean = 0.28, tight = 85, soft = 30, sight = V2(480, 620),
 			points = { V(-70, 159, 865), V(-150, 158, 870), V(-214, 156, 908), V(-234, 154, 978), V(-202, 152, 1048), V(-112, 150, 1084), V(0, 149, 1090), V(112, 150, 1084), V(202, 152, 1048), V(234, 154, 978), V(214, 156, 908), V(150, 158, 870), V(70, 159, 865), V(0, 159, 865) },
 		},
 		-- In over the cliff on the right, once across the lane high up, and out again. 58 studs or more from every egg.
 		{
-			species = "ReefShark", start = 78, pace = 12, every = 21, hold = 0.25, rest = 0.3, stride = 18, push = 0, upright = true,
-			body = 0.06, tail = 0.34, lag = 1.25, hang = 0, pivot = 3.5, heave = 1, lean = 0.45, tight = 32, soft = 9, sight = V2(300, 390),
+			species = "ReefShark", size = 1.4, start = 78, pace = 12, every = 21, hold = 0.25, rest = 0.3, stride = 21, push = 0, upright = true,
+			body = 0.06, tail = 0.34, lag = 1.25, hang = 0, pivot = 5, heave = 1, lean = 0.45, tight = 32, soft = 9, sight = V2(300, 390),
 			points = { V(-214, 138, 768), V(-170, 134, 786), V(-132, 130, 793), V(-96, 124, 782), V(-58, 118, 764), V(-20, 115, 749), V(14, 115, 747), V(38, 117, 764), V(42, 118, 795), V(24, 120, 825), V(-10, 121, 841), V(-52, 122, 844), V(-96, 126, 841), V(-138, 131, 839), V(-182, 134, 848), V(-226, 138, 862), V(-268, 141, 850), V(-284, 141, 812), V(-258, 140, 778) },
 		},
 	},

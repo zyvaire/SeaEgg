@@ -144,9 +144,11 @@ function HatchView.play(hatch: Hatch)
 	end
 	local own = if hatch.owner == Players.LocalPlayer.UserId then { at = hatch.at.Position, radius = 4 * SizeConfig.ById[hatch.size].scale } else nil
 	stage = own or stage
-	-- Cosmetic only. The server has already committed this hatch.
-	local ok, reason = pcall(Handling.land, hatch)
-	if not ok then warn("Egg landing skipped", reason) end
+	-- Cosmetic only: the diver sets the egg down first. The server has already committed this hatch.
+	local landed, reason = pcall(Handling.land, hatch)
+	if not landed then
+		warn("Egg landing skipped:", reason)
+	end
 	if own and HatchDirector.play(hatch, shells[hatch.egg] or {}) then
 		if stage == own then
 			stage = nil

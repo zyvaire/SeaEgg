@@ -32,6 +32,7 @@ local function register(diver: Diver, instance: Instance)
 	elseif instance:IsA("LocalScript") and instance.Name == "Animate" then
 		instance.Enabled = false -- walk/idle tracks would only be overwritten below
 	end
+	Handling.arrived(instance)
 end
 
 local function untrack(character: Model)
@@ -127,7 +128,7 @@ local function pose(diver: Diver, dt: number)
 	end
 	set(diver, "Waist", CFrame.Angles(0.12 * effort, 0, 0))
 	set(diver, "Neck", CFrame.Angles(pitch * 0.55, 0, 0))
-	Handling.pose(character, held, diver.joints, dt, diver.phase, effort)
+	Handling.pose(character, held, diver.joints, dt, diver.phase, effort) -- an egg in reach or in hand
 end
 
 function SwimPose.start()

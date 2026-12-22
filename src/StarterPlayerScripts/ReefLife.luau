@@ -118,31 +118,59 @@ local function along(path: Path, distance: number): Vector3
 	return from:Lerp(to, (distance - path.marks[lo]) / math.max(stop - path.marks[lo], 0.001))
 end
 
-type Swimmer = { part: BasePart, path: Path, start: number, speed: number, side: number, up: number, seed: number, ahead: number, sight: number, wag: number }
+type Swimmer = { part: BasePart, tail: BasePart?, rest: CFrame, joint: CFrame, whale: boolean, path: Path, start: number, speed: number, side: number, up: number, seed: number, ahead: number, sight: number, wag: number }
 local swimmers: { Swimmer } = {}
-local function addFish(path: Path, count: number, size: Vector3, colour: Color3, speed: number, spread: number, sight: number, big: boolean)
+local kit = shared:FindFirstChild("Tidegarden")
+local species = {"SunAngel","FlashDart","ReefTang"}
+local function addFish(name: string, path: Path, count: number, size: Vector3, colour: Color3, speed: number, spread: number, sight: number, big: boolean)
 	for i = 1, count do
-		local part = fishShape:Clone()
+		local template = kit and kit:FindFirstChild(name)
 		local seed = i * 2.399 + path.long
-		local scale = 0.85 + 0.3 * (math.sin(seed * 7) * 0.5 + 0.5)
-		part.Size = size * scale
-		part.Color = colour:Lerp(Color3.new(1, 1, 1), if big then 0 else (i % 3) * 0.08)
-		part.Transparency = if big then 0.4 else 0
-		part.Parent = folder
+		local scale = 1 + 0.09 * math.sin(seed * 7)
+		local part: BasePart
+		local tail: BasePart? = nil
+		local joint = CFrame.identity
+		local rest = CFrame.identity
+		if template and template:IsA("Model") and template.PrimaryPart then
+			part = template.PrimaryPart:Clone()
+			if big then
+				local fin = template:FindFirstChild("Tail")
+				if fin and fin:IsA("BasePart") then
+					tail = fin:Clone()
+					joint = CFrame.new(template:GetAttribute("Joint"))
+					rest = joint:Inverse() * part.CFrame:ToObjectSpace(fin.CFrame)
+				end
+			else
+				part.Size *= scale
+			end
+		else
+			part = fishShape:Clone()
+			part.Size = size * scale
+			part.Color = colour
+			part.Transparency = if big then 0.4 else 0
+		end
 		table.insert(swimmers, {
-			part = part, path = path, start = -i * spread * 1.3 * (0.8 + 0.4 * math.sin(seed)), speed = speed, seed = seed,
+			part = part, tail = tail, joint = joint, rest = rest, whale = name == "BlueWhale", path = path, start = -i * spread * 1.3 * (0.8 + 0.4 * math.sin(seed)), speed = speed, seed = seed,
 			side = math.sin(seed * 3) * spread, up = math.cos(seed * 5) * spread * 0.6, ahead = math.max(1.2, size.Z), sight = sight, wag = if big then 1.4 else 7,
 		})
 	end
 end
+local stockedLite = lite()
 local function stock()
+	for _, s in swimmers do
+		s.part:Destroy()
+		if s.tail then s.tail:Destroy() end
+	end
+	table.clear(swimmers)
 	local few = lite()
+	stockedLite = few
+	kit = shared:FindFirstChild("Tidegarden")
 	for i, loop in Config.Loops do
-		addFish(newPath(loop.points), if few then math.ceil(loop.count / 2) else loop.count, fishShape.Size * loop.size, loop.colour, loop.speed, 1.5, 150, false)
+		addFish(species[(i-1)%3+1], newPath(loop.points), if few then math.ceil(loop.count / 2) else loop.count, fishShape.Size * loop.size, loop.colour, loop.speed, 1.5, if few then 90 else 150, false)
 	end
 	for i, shape in Config.Shapes do
-		if not few or i ~= 2 then
-			addFish(newPath(shape.points), shape.count, shape.size, Color3.fromRGB(30, 96, 136), shape.speed, 11, 420, true)
+		if i <= 2 then
+			addFish(if i == 1 then "BlueWhale" else "ReefShark", newPath(shape.points), 1, shape.size, Color3.fromRGB(30, 96, 136), shape.speed, 11, if few then 325 else 420, true)
 		end
 	end
 end
@@ -151,18 +179,33 @@ stock()
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 local function updateFish(eye: Vector3, now: number)
 	for _, s in swimmers do
-		if (s.path.middle - eye).Magnitude > s.sight + s.path.reach then
-			continue
-		end
+		local tail = s.tail
 		-- Unhurried: each one drifts a little ahead of and behind its place.
 		local d = now * s.speed + s.start + math.sin(now * 0.31 + s.seed) * s.ahead * 0.8
 		local a, b, c = along(s.path, d - s.ahead), along(s.path, d), along(s.path, d + s.ahead)
+		if (b-eye).Magnitude > s.sight + (if s.part.Parent then 14 else 0) then
+			if s.part.Parent then
+				s.part.Parent = nil
+				if tail then tail.Parent = nil end
+			end
+			continue
+		end
 		local forward = (c - a).Unit
 		local right = forward:Cross(Vector3.yAxis).Unit
 		local turn = ((c - b).Unit - (b - a).Unit):Dot(right)
 		local at = b + right * (s.side + math.sin(now * 0.47 + s.seed * 2) * 0.5) + Vector3.new(0, s.up + math.sin(now * 0.6 + s.seed) * 0.4, 0)
+		local phase = now * s.wag + s.seed
+		local world = CFrame.lookAlong(at, forward) * CFrame.Angles(0, math.sin(phase) * (if tail then 0.025 else 0.12), -math.clamp(turn * 1.6, -0.75, 0.75))
+		if not s.part.Parent then s.part.Parent = folder end
 		table.insert(parts, s.part)
-		table.insert(frames, CFrame.lookAlong(at, forward) * CFrame.Angles(0, math.sin(now * s.wag + s.seed) * 0.12, -math.clamp(turn * 1.6, -0.75, 0.75)))
+		table.insert(frames, world)
+		if tail then
+			if not tail.Parent then tail.Parent = folder end
+			local swing = math.sin(phase - 0.55) * 0.19
+			local bend = if s.whale then CFrame.Angles(swing,0,0) else CFrame.Angles(0,swing,0)
+			table.insert(parts,tail)
+			table.insert(frames,world * s.joint * bend * s.rest)
+		end
 	end
 end
 
@@ -296,6 +339,7 @@ RunService.PreRender:Connect(function(dt)
 	look -= step
 	if look <= 0 then
 		look = 0.5
+		if few ~= stockedLite or kit ~= shared:FindFirstChild("Tidegarden") then stock() end
 		findFronds(eye, if few then 45 else 85)
 		specks.Position = eye + workspace.CurrentCamera.CFrame.LookVector * 48
 		drift.Enabled = not still

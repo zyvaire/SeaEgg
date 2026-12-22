@@ -22,32 +22,36 @@ end
 local function make(site,origin)
 	local folder=Instance.new("Folder")
 	folder.Name="Local"..site.Name
-	local state={folder=folder,plants={},school={},origin=origin,shafts={}}
+	local tide=shared:FindFirstChild("Tidegarden")
+	local function get(name,fallback)
+		return (tide and tide:FindFirstChild(name)) or fallback
+	end
+	local state={few=lite(),tide=tide,folder=folder,plants={},school={},origin=origin,shafts={}}
 	local cool=site.Name=="MoonBasin"
 	local tint=if cool then Color3.fromRGB(133,226,255) else Color3.fromRGB(255,223,148)
 	for i=1,12 do
 		local marker=origin:FindFirstChild("Garden"..i)
-		if not marker then continue end
+		if not marker or (state.few and i%2==0) then continue end
 		if i%3==2 then
-			local shelf=(if cool then kit.MoonShelf else kit.EmberShelf):Clone()
+			local shelf=(if cool then kit.MoonShelf else get("EmberShelf",kit.EmberShelf)):Clone()
 			shelf:ScaleTo(shelf:GetScale()*(if i%2==0 then 1.28 else 0.85))
 			local pivot=marker.WorldPosition+Vector3.yAxis*(shelf:GetExtentsSize().Y*0.5-1.15)
 			shelf:PivotTo(CFrame.new(pivot)*CFrame.Angles(0,i*0.82,0))
 			shelf.Parent=folder
 			continue
 		end
-		-- The blue ribbons belong to the Moon Basin only.
-		local kelp=cool and i%3~=0
-		local plant=(if kelp then kit.RibbonKelp else kit.FanCoral):Clone()
-		plant:ScaleTo(plant:GetScale()*(0.73+0.22*math.sin(i*26))*(if kelp then 1.52 else 1))
+		local warm=not cool and get("EmberKelp",nil)
+		local kelp=(cool or warm) and i%3~=0
+		local plant=(if kelp then (warm or kit.RibbonKelp) else kit.FanCoral):Clone()
+		plant:ScaleTo(plant:GetScale()*(0.73+0.22*math.sin(i*26))*(if kelp and cool then 1.52 else 1))
 		local cf=CFrame.new(marker.WorldPosition-Vector3.yAxis*0.32)*CFrame.Angles(0,i*2.4,0)
 		local height=plant:GetExtentsSize().Y*0.5
 		plant:PivotTo(cf*CFrame.new(0,height,0))
 		plant.Parent=folder
 		table.insert(state.plants,{plant,cf,height,i,if kelp then 0.085 else 0.019})
 	end
-	for i=1,(if lite() then 6 else 10) do
-		local fish=kit.SunDart:Clone()
+	for i=1,(if state.few then 3 else 7) do
+		local fish=get(if cool then "ReefTang" else "SunAngel",kit.SunDart):Clone()
 		fish:ScaleTo(fish:GetScale()*(0.8+0.18*math.sin(i*42)))
 		fish.PrimaryPart.CastShadow=false
 		fish.Parent=folder
@@ -86,6 +90,8 @@ Run.Heartbeat:Connect(function(dt)
 	if scan>=.4 then
 		scan=0
 		for _,site in Tags:GetTagged(tag) do
+			local state=live[site]
+			if state and (state.few~=lite() or state.tide~=shared:FindFirstChild("Tidegarden")) then clear(site) end
 			local origin=site:FindFirstChild("Origin")
 			if not origin or not site:IsDescendantOf(workspace) or (camera.CFrame.Position-origin.Position).Magnitude>184 then
 				clear(site)

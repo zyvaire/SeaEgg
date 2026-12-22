@@ -1,8 +1,48 @@
 # Sea Egg | Handoff
 
-Current task: 03 — base ownership and personal sanctuaries. Built and tested in Studio. Bases approved by the owner on 2026-12-22.
+Current task: 04 — Coral Reef environment. Built and tested in Studio. Awaiting owner visual review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 04 | Coral Reef environment · 2026-12-22
+
+Branch `task/04-coral-reef`, from main after the bases were merged. Awaiting owner visual review. No guardian AI, stealing, currency, hatching or further biomes.
+
+- **Place:** `Workspace.SeaEggCoralReef`, 300 × 300 studs from the shell arch (Z 524) to Z 824, with 16 more swimmable studs before an invisible end wall at Z 840. Swimming height is still 100 studs. The swim scripts were not changed.
+- **Route:** open sand down the middle, at least 44 studs wide through the broken arch, with low swells up to 3.2 studs high. Banks up to 11 studs carry the reef into layered limestone cliffs on both sides.
+- **Broken arch:** 95 studs past the shell arch. Outbound it frames the nest, inbound it frames the shell arch.
+- **Nest:** 60 studs right of the route's centre, 202 past the shell arch. A coral ring holds three `SunstripeEgg` copies (one large, two smaller) in a sandy clearing with three gaps: toward home, outbound, and along the cliff. Attachments on `GuardianNest.Origin` mark the eggs, guardian, approach and escapes for later work.
+- **Guardian:** `PLACEHOLDER_GuardianScale` is the owner's SunnyPuff enlarged to 24 studs, awake and still. It shows size only. Delete that one model to remove it.
+- **Kelp Forest hint:** tall kelp and dark stone behind the end wall, not reachable.
+- **Light on sand:** `ReefAmbience` now lays the moving light over raised sand.
+- **Detail:** `ReefDetail` also stops drawing small far shapes at about 70 times their size, sooner across the shell arch. The shell arch uses a lighter smooth ball beyond 110 studs. This also changes how the sanctuary draws at a distance.
+- **Sanctuary changes:** its floor, water, ceiling and distant ridges extend over the reef. The short stub past the arch is gone. Plots and bases are unchanged.
+
+| Test | Observed | Result |
+|---|---|---|
+| Base to nest and back, keys held | 65.1 s. Base to eggs 33 s, eggs to shell arch 9.6 s, eggs to home 32 s | Pass |
+| Frame rate on that swim | 60 fps, worst frame 20 ms, no slow frames | Pass on this PC |
+| Triangles and draw calls on that swim | At most 327k and 467. Before the savings 470k and 479 | Improved |
+| Fixed views, lowest graphics | 207k to 304k triangles, 344 to 442 draw calls | Measured |
+| Fixed views, automatic graphics | 220k to 400k triangles, 377 to 498 draw calls. The highest is the far end looking home | Measured |
+| Low and high swims, keys held | Dive held at Y 61 to 64 and rise held at Y 100 to 159. No snags. Key time ran out on the last leg of each | Pass |
+| Camera | Nothing in the reef came between the camera and diver on any swim | Pass |
+| Return view | Shell arch and pearl visible from the nest through the broken arch | Pass |
+| Two clients | Bases 1 and 2, each saw the other in the reef, reset at the nest returned home | Pass |
+| Emulated Galaxy A06 landscape | Controls clear of the nest | Pass, emulated only |
+| Studio Output | No errors or warnings from the game. Both client windows again logged one failed load of texture 71374899723207, and the models still showed it | Note |
+
+Known limits:
+
+- Looking home from the far end is still the heaviest view, about a third more than the sanctuary's old peak of 293k on automatic graphics.
+- The reef has the same lighting as the sanctuary. There is no separate reef colour change yet.
+- `09-phone-emulated` was taken just before the two small eggs were moved apart. Studio was minimized for the retake.
+- `03-reef-from-above` is the highest a diver can see. The outer cliffs fall outside the frame.
+- The base marker floats over the shell arch when looking home.
+
+Pending: a real phone, gamepad, and the owner's look at the scene and at pop-in.
+
+Captures: `Captures/04-coral-reef/`.
 
 ## 03 | Base ownership and personal sanctuaries · 2026-12-22
 
@@ -330,7 +370,7 @@ Real Studio screenshots in `Captures/01-swim/`: `outbound.jpg`, `return.jpg`, `p
 
 ## Next task
 
-Owner checks still open: set max players to 8, try a real phone, and look for pop-in on a full swim. Do not start the first biome or the economy without an owner brief.
+Owner visual review of the Coral Reef, including a real phone. Do not start guardian AI, egg stealing or another biome before approval.
 
 ## Report after each session
 

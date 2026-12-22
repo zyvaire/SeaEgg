@@ -24,15 +24,17 @@ There are no remotes. `BuildSanctuary` also reads `BaseLayout`, so install it be
 
 ## Edit-mode tools
 
-The three builders are ModuleScripts that never run in game. Each returns a function.
+The five builders are ModuleScripts that never run in game. Each returns a function.
 
 | Local file | Studio path | Type |
 |---|---|---|
 | `tools/BuildReefKit.luau` | `ServerStorage.SeaEggTools.BuildReefKit` | ModuleScript |
 | `tools/BuildSanctuary.luau` | `ServerStorage.SeaEggTools.BuildSanctuary` | ModuleScript |
+| `tools/BuildCoralKit.luau` | `ServerStorage.SeaEggTools.BuildCoralKit` | ModuleScript |
+| `tools/BuildCoralReef.luau` | `ServerStorage.SeaEggTools.BuildCoralReef` | ModuleScript |
 | `tools/PrepareAssets.luau` | `ServerStorage.SeaEggTools.PrepareAssets` | ModuleScript |
 
-To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary`, so manual edits inside it are lost.
+To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
 ```lua
 local t = game.ServerStorage.SeaEggTools
@@ -45,7 +47,9 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 
 ## Studio hierarchy
 
-- `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, ReefApproachStub, Plots, Home
+- `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, Plots, Home
+- `Workspace.SeaEggCoralReef`: Sand, six cliffs, Stones, Gardens, BrokenArch, GuardianNest, ShellsAndStars, Vents, Fish, SunShafts, Drift, KelpForestHint
+- `ServerStorage.SeaEggCoralKit`: extra reef pieces (sand rise, brain, pillar and tree coral, two seashells) and solid copies of the kit stones
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding one `<Station>Anchor` per station and `CreatureAnchor1` to `6`, a `BaseSpawn`, and at run time a `Contents` folder that is emptied when the owner leaves
 - `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish), plus simple `...Far` versions for distance
 - `ServerStorage.SeaEggOriginalSettings`: original lighting and place settings

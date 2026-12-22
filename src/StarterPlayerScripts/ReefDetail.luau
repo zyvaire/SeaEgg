@@ -5,20 +5,24 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local UserSettings = UserSettings():GetService("UserGameSettings")
 
-local FAR_AT = 115 -- studs, unless the part has a FarAt attribute
+local FAR_AT = 115 -- studs, unless the part has a FarAt attribute. 
+local GONE = 70 -- far shapes stop being drawn at this many times their own size, when only a few pixels tall
+local ACROSS = 0.55 -- and sooner on the other side of the shell arch, where its rocks hide most of the view
 local LOW_FACTOR = 0.65 -- swap sooner on low graphics
 local OVERLAP = 4 -- the simple shape appears first, so nothing blinks out
 local PER_FRAME = 400
 
 ------------------------------------------------------------------ near and far shapes
-type Item = { part: BasePart, near: boolean, at: number, shown: boolean? }
+type Item = { part: BasePart, near: boolean, at: number, gone: number, shown: boolean? }
 local items: { Item } = {}
 local slot: { [Instance]: number } = {}
 
 local function track(tag: string, near: boolean)
 	local function add(part: Instance)
 		if part:IsA("BasePart") and not slot[part] then
-			table.insert(items, { part = part, near = near, at = (part:GetAttribute("FarAt") or FAR_AT) :: number })
+			local at = (part:GetAttribute("FarAt") or FAR_AT) :: number
+			local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
+			table.insert(items, { part = part, near = near, at = at, gone = math.max(at + 60, size * GONE) })
 			slot[part] = #items
 		end
 	end
@@ -40,16 +44,20 @@ end
 track("SeaEggNear", true)
 track("SeaEggFar", false)
 
+local archAt: Vector3? = nil
 local cursor = 0
 local function updateDetail(eye: Vector3)
 	local level = UserSettings.SavedQualityLevel.Value
 	local factor = if level > 0 and level <= 3 then LOW_FACTOR else 1
+	local line = if archAt then archAt.Z else math.huge
 	for _ = 1, math.min(PER_FRAME, #items) do
 		cursor = cursor % #items + 1
 		local item = items[cursor]
-		local away = (item.part.Position - eye).Magnitude
+		local at = item.part.Position
+		local away = (at - eye).Magnitude
+		local gone = if (at.Z > line) ~= (eye.Z > line) then item.gone * ACROSS else item.gone
 		local limit = item.at * factor
-		local shown = if item.near then away < limit else away > limit - OVERLAP
+		local shown = if item.near then away < limit else away > limit - OVERLAP and away < gone
 		if shown ~= item.shown then
 			item.shown = shown
 			item.part.Transparency = if shown then 0 else 1
@@ -64,7 +72,6 @@ local copies: { BasePart }, originals: { BasePart }, rest: { CFrame } = {}, {}, 
 local frames: { CFrame } = {}
 local holder = Instance.new("Model")
 holder.Name = "DistantArch"
-local archAt: Vector3? = nil
 
 task.spawn(function()
 	local arch = workspace:WaitForChild("SeaEggSanctuary"):WaitForChild("ExitArch")

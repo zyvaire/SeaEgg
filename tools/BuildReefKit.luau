@@ -245,6 +245,8 @@ return function()
 		solid.SmoothingAngle = 60
 		finish("OrbFar", solid)
 	end
+	-- A lighter smooth ball for the middle distance, where the gem's flat sides would still show.
+	finish("OrbMid", block(Vector3.one * 6, CFrame.new()):IntersectAsync({ ball(Vector3.zero, 4) })).SmoothingAngle = 60
 
 	-- Rails and braces of one 8-stud fence module, without its post.
 	do

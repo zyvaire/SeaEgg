@@ -107,11 +107,39 @@ local function inside(net: Net, p: Vector2): boolean
 	return net.down or (math.abs(p.X) < LANE_X and p.Y > HOME_Z and p.Y < FAR_Z)
 end
 
+-- Sand rises are the top slice of a ball (see BuildCoralKit), so the light can follow them without raycasts.
+type Rise = { x: number, z: number, wide: number, long: number, tall: number }
+local rises: { [Instance]: Rise }, nearRises: { Rise } = {}, {}
+local function addRise(part: Instance)
+	if part:IsA("BasePart") then
+		rises[part] = { x = part.Position.X, z = part.Position.Z, wide = part.Size.X / 2, long = part.Size.Z / 2, tall = part.Size.Y }
+	end
+end
+CollectionService:GetInstanceAddedSignal("SeaEggDune"):Connect(addRise)
+CollectionService:GetInstanceRemovedSignal("SeaEggDune"):Connect(function(part)
+	rises[part] = nil
+end)
+for _, part in CollectionService:GetTagged("SeaEggDune") do
+	addRise(part)
+end
+
+local function riseAt(x: number, z: number): number
+	local high = 0
+	for _, rise in nearRises do
+		local u, v = (x - rise.x) / rise.wide, (z - rise.z) / rise.long
+		local r = u * u + v * v
+		if r < 1 then
+			high = math.max(high, rise.tall * (math.sqrt(100 - 51 * r) - 7) / 3 + 0.14)
+		end
+	end
+	return high
+end
+
 local function place(net: Net, p: Vector2, now: number): Vector3
 	local w = net.wander
 	local x = p.X + math.sin(now * net.speed + p.Y * 0.21) * w + math.sin(now * net.speed * 0.63 + p.X * 0.33) * w * 0.7
 	local z = p.Y + math.cos(now * net.speed * 0.87 + p.X * 0.19) * w + math.cos(now * net.speed * 0.55 + p.Y * 0.29) * w * 0.7
-	return Vector3.new(x, net.y, z)
+	return Vector3.new(x, if net.down then net.y else net.y + riseAt(x, z), z)
 end
 
 local function addStrand(net: Net, from: Vector2, to: Vector2, seed: number): Strand
@@ -142,6 +170,12 @@ local function updateNet(net: Net, eye: Vector3, now: number, reach: number)
 	local cw, rh = net.pitch * 0.87, net.pitch * 1.5
 	local c0, c1 = math.floor((eye.X - reach) / cw), math.ceil((eye.X + reach) / cw)
 	local r0, r1 = math.floor((eye.Z - reach) / rh), math.ceil((eye.Z + reach) / rh)
+	table.clear(nearRises)
+	for _, rise in rises do
+		if math.abs(rise.x - eye.X) < rise.wide + reach and math.abs(rise.z - eye.Z) < rise.long + reach then
+			table.insert(nearRises, rise)
+		end
+	end
 	local seen = {}
 	for column = c0, c1 do
 		for row = r0, r1 do

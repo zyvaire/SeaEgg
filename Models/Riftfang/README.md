@@ -1,0 +1,20 @@
+# Task 12A • Riftfang
+
+![Riftfang](Review.jpg)
+
+![Riftfang egg](Egg.jpg)
+
+## Studio handoff
+
+One agent. Work on top of the latest compatible dev scripts. Back up SeaEggDev first. Preserve Task 11F.3 and existing saves. Use Docs/EXOTIC-CREATURES.md. No lobby stage, wild adult, guardian replacement, public spawning, merge or publishing.
+
+1. Import Riftfang.glb with skin, texture and its 4 s Riftfang_Swim clip. Keep the ten original bones, no auto-rig. Inspect neutral orientation before changing anything. One unit equals one stud. Mesh faces local -Z with +Y up. Its neutral nose and tail are Z -8.26 and +9.48 relative to the author's origin. Keep the Model at scale 1, set PrimaryPart to the mesh, restore the GLB origin as the model pivot (Skull bind location minus local (0,0,-0.5)). Check the mesh pivot survived the Studio import. Preserve faceted normals. Use white Color and TextureID for the shared palette UVs. Keep one Animator under an AnimationController with the imported clip as Animation named Swim. Check the jaw opens down and the tail beats sideways. Compare to Review.jpg before correcting any importer rotation.
+2. Stage this template as ReplicatedStorage.SeaEgg.Models.Creatures.Riftfang. Copy Riftfang.luau into Collection.Exotics as the species renderer. It expects an unposed model with bone names Skull and Scythe. The gills pulse, the tail tips leave short wakes and the nearest tier lights the water. Studio must verify the socket alignment at every size and the animation under Reduced Motion. Use the existing scheduler and cleanup. If offsets differ, correct import/pivot before moving any effects. No new audio IDs are included.
+3. RiftfangEgg.glb is one closed shell. Use the existing PlaceExotics source workflow and matching texture. Preserve the shell, name, horn clearance, carry orientation and fracture pattern. Add RiftfangEgg to EggConfig pointing only to Riftfang. Keep all ordinary size and mutation rolls. Use the five supplied PNGs for skins in ExoticConfig. Keep player-owned items, income, index and placement through the existing server. No new persistence mechanism.
+4. Suggested staging values only. Mythical with existing mythical placeholder economy, mesh 17.74, renderer Riftfang, body Solid, ahead and behind 0, across 0.59, up 0.37, down 0.30, held 6.5, ghost 12, near 4.5, far 10. Try lengths 30, 40, 50, 60 and 70. Recheck at full banking and shrink route travel before changing artwork. In Blender, horizontal sweep radius from author pivot measured 9.878, maximum absolute vertical extent 5.154 before route banking.
+5. Start with the existing hatch system. Add a separate Rift reveal for a solid shark. Open a hot orange seam under the egg, vent bubbles and black flakes, then launch the shark through a short steam ring as the jaws snap. Fade to its normal gill pulse. Keep clear of stations and adjacent plots. Use existing camera, reduced-motion, distance and phone budgets. No model regeneration.
+6. Studio-only forced eggs with mock profiles. Remove test attributes after testing. Show theft, carrying, floor hatch, inventory, pickup, collection, two players, save/rejoin, sizes, five mutations and an avatar beside the largest fish. Check each corner and a full reef, low graphics, phone layout, reduced motion, performance, and all existing save and layout tests. Report observed results and any blockers. Save the dev version and submit a separate review PR with screenshots and video.
+
+## Source and checks
+
+Blender 4.3.2. The .blend files are editable. For posing, Alt-H the hidden rig and turn on overlays. The animation uses 24 fps, frames 1–96 plus the duplicate endpoint at 97. The mesh is 11,572 triangles and the shell 4,220. The included Python files are for an offline scratch copy. forge.py and egg.py overwrite assets. verify.py reimports the animated GLB to check UVs, skin weights, geometry contacts and loop closure. Run checkEgg.py from this folder. show.py expects a writable output root three levels above this folder. Preview lighting and material emission are Blender presentation settings. The Roblox effects module is provided separately for Studio testing.

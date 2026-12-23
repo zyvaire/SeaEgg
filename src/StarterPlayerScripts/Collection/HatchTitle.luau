@@ -18,7 +18,7 @@ function HatchTitle.new(species: string, size: string, mutation: string): ((opac
 	group.BackgroundTransparency = 1
 	group.Visible = false
 	group.AnchorPoint = Vector2.new(0.5, 1)
-	group.Position = UDim2.new(0.5, 0, 1, if small then -84 else -122) -- above the name of what is in hand
+	group.Position = UDim2.new(0.5, 0, 1, if small then -108 else -122) -- above the name of what is in hand
 	group.Size = UDim2.new(1, -40, 0, if small then 74 else 118)
 	group.Parent = screen
 	local function line(text: string, y: number, high: number, colour: Color3): TextLabel

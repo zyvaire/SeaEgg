@@ -132,3 +132,16 @@ Wanted from Blender, most useful first:
 5. **A tall background cliff** made of fewer triangles, 60 to 100 studs high, for the skyline.
 6. **Tall Ember coral** for close to the camera, and dark nest rocks.
 7. Trainer tube, upgrade pad, sign and lantern post in the same style.
+
+## Cliff palettes (Task 12H)
+
+`Art/Cliffs-04`, unchanged from commit 3a15dff. 256 x 256, uploaded once each. Used on the `Rock` mesh of Bluff1 to Bluff3 only.
+
+| Palette | Picture | Copies |
+|---|---|---:|
+| Slate | 95167332517069 | 26 |
+| Terracotta | 84480342509124 | 17 |
+| Purple | 125522873827764 | 15 |
+| First picture, still on everything else | 102258033700938 | |
+
+**Next from the artist:** recolour square 44 (row 6 from the bottom, column 5, now #7480EC) in all three palettes. `Cliff1` to `Cliff8` use 41 to 45, 50 and 51 for rock, so they can then wear the same pictures. The bluffs do not use square 44.

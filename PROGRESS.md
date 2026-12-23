@@ -1,8 +1,83 @@
 # Sea Egg | Handoff
 
-Current task: 12G, ocean and atmosphere overhaul. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12H, reef cliff colours. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12H | Reef cliffs in slate, terracotta and purple · 2026-12-23
+
+Branch `task/12h-reef-cliffs`. Pull request base: `task/12g-ocean-overhaul`. Started from **version 241**, which is also the **rollback point**. Place saved as **version 243**. Not published, not merged. The art awaits the owner's approval.
+
+### What changed
+
+- The 58 large cliffs (`Bluff1` to `Bluff3`) wear the three palettes of `Art/Cliffs-04`: **26 slate, 17 terracotta, 15 purple** (45, 29 and 26%). Only `tools/BuildReefArt.luau` changed.
+- The order is fixed. No two next to each other in a row are alike. Slate stands behind Heartbloom, most terracotta along the way out, most purple in the tall and far rows.
+- Each rock keeps its first picture in the attribute `FirstTexture`. `Tool.Cliffs = false` builds the blue rock again. A palette that cannot be loaded leaves that rock blue, and the builder's report says so.
+- Uploaded once each, to the place owner's account, as approved: Slate `95167332517069`, Terracotta `84480342509124`, Purple `125522873827764`.
+- Light, water, game scripts, sizes, places, collision, shadows and drawing distances are those of version 241. A checksum over all 1,360 parts is the same before and after, and two builds in a row gave the same rock.
+
+### Observed: the look
+
+Pictures were taken in Play mode with the old and the new rock swapped in the same session, from the same camera.
+
+- Tops are warm sandstone, no longer white. Pink trees and coral on the cliffs kept their colour.
+- The picture is as dark as version 241: 0.7% darker on average over 22 views.
+- The change is clear close up and along the way out. **From far away the water still turns most cliffs blue-violet**, so the wide home view differs less than the artist's picture. The light was not changed to make up for it, as instructed.
+
+### Observed: speed
+
+Old and new rock swapped back and forth in one session, three times each per view, desktop 1920 x 1080. CPU / GPU ms, draw calls:
+
+| View | Graphics | Old rock | New rock |
+|---|---|---|---|
+| Home | Medium (10) | 6.11 / 4.56, 539 | 6.14 / 4.65, 536 |
+| Home with Veilwing | Medium | 6.02 / 3.86, 443 | 6.01 / 3.67, 448 |
+| Lane | Medium | 5.63 / 4.26, 427 | 5.64 / 4.34, 433 |
+| Swim out | Medium | 5.20 / 2.82, 482 | 5.10 / 3.00, 484 |
+| Swim home | Medium | 5.64 / 5.77, 465 | 5.62 / 5.20, 475 |
+| Ember Lion | Medium | 5.30 / 5.46, 462 | 5.30 / 5.38, 464 |
+| Moon Manta | Medium | 5.05 / 4.55, 334 | 5.04 / 4.72, 338 |
+| King Puffer | Medium | 5.10 / 4.75, 388 | 5.09 / 4.97, 389 |
+| Whole reef from above | Medium | 5.07 / 4.41, 351 | 5.18 / 4.63, 356 |
+| Heartbloom | Medium | 4.87 / 4.08, 347 | 4.88 / 4.24, 347 |
+| Home | Lowest (1) | 4.85 / 2.42, 245 | 4.94 / 1.98, 245 |
+| Swim home | Lowest | 4.60 / 2.60, 238 | 4.62 / 2.55, 244 |
+| Home | Highest (21) | 7.35 / 6.63, 787 | 7.32 / 6.82, 789 |
+| Swim home | Highest | 7.11 / 6.84, 667 | 7.01 / 6.84, 675 |
+
+Triangles are the same. All views ran at 60 frames a second; the slowest 1% of frames stayed under 20 ms. **The new rock costs up to 10 draw calls and nothing else that can be measured.**
+
+### Task 12G's open questions
+
+- **Two-player errors: read, and not from our scripts.** All of them say `Failed to upload TexturePack ... 429 Rate limit exceeded`. Studio tries to pack creature skins (SurfaceAppearances; 35 in the place, 21 different sets) when a test starts. The server and both clients each try, and Roblox refuses. A normal one-player session logged no errors. The game rules all held in the repeat test: one player gets the egg, others' eggs and creatures stay theirs, both hatch at once (worst frames 23 and 25 ms), a player who leaves leaves nothing behind.
+- **Still open:** the packs that are missing are not saved in the place, so the message will come back in tests. The likely repair is to let Studio make them once in Edit mode and save. That uploads files to the owner's account, so it was not done. Whether a published game shows those skins correctly without the packs has not been tested.
+- **"ContentId ... failed" warnings:** false alarms for the pictures checked. The same pictures loaded when shown.
+- **Memory:** fresh sessions measured 3,427 MB with the old rock and 3,351, 3,383 and 3,411 MB with the new. The 3,759 MB reported for version 241 came late in a long Studio session. The same reef in a fresh one is **below** the 3,480 MB noted for version 231, so 12G's rise was mostly or wholly Studio. Version 231 itself was not measured again.
+- **GPU time** differs a lot between sessions for the same picture (swim home 2.5 ms in 12G, 5.2 to 5.8 now). Only numbers swapped within one session can be compared.
+- **Swim home, 734,000 triangles, is still over our limit of 660,000.** The home cliffs make 247,000 of them, mostly far behind the arch. Drawing them later would solve it. Drawing distances were to stay as they are in this task, so nothing was changed.
+
+### Tests
+
+| Check | Result |
+|---|---|
+| `CheckReefRoutes`, `TestPlayerData`, `TestReefLayouts` (3 x 1,000) on a Play server | PASS, 51 of 51, PASS |
+| Two clients, Mock storage | As above |
+| Rebuild twice | Same rock, same parts |
+| Script copies | `BuildReefArt` changed, all others as in 12G |
+
+A first run of the three checks in Edit mode failed, because Edit keeps old copies of modules. They must run on a Play server.
+
+### Still different from the references
+
+- **The cliffs at the arch and in the deep reef are still blue with white tops.** They are the older `Cliff1` to `Cliff8`, 26 copies, left alone as instructed. Their file was now checked: they use the same rock squares plus square 44 (#7480EC). With the present palettes one thin band would stay blue.
+- The hanging islands and small boulders are blue too.
+- Everything listed under 12G about Heartbloom, Ember, trainer tubes and signs.
+
+### Not tested
+
+Physical phones, sound by ear, leaving and rejoining on this build. Phone emulators were not run again.
+
+**Next task:** the artist adds square 44 to the three palettes, so that the 26 older cliffs can match.
 
 ## 12G | Ocean and atmosphere overhaul · 2026-12-23
 
@@ -101,7 +176,7 @@ Physical phones. Listening to sound: the new Heartbloom sound bed and every othe
 
 **Decision, 2026-12-23:** the owner chose the recoloured cliffs as the next art job.
 
-**Next task:** the artist makes the three cliff palettes in `Docs/ArtDirection/Cliff-Request.md`.
+The palettes were delivered and installed in 12H.
 
 ## 12F | Environment quality correction · 2026-12-23
 

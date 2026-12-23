@@ -54,8 +54,10 @@ About 60% water and sand, 30% reef, 10% accents. The brightest light belongs to 
 ## Lighting and water
 
 - `ReefLifeConfig` holds the mood of each stretch of the route. Settings are tuned there, not by hand.
-- Sun brightness is about 2.8 with darker ambient light, so shadows read. Darken the ambient light before adding sun, or the sand washes out.
+- Sun brightness is about 2.45 with darker ambient light, so shadows read. Darken the ambient light before adding sun, or the sand washes out.
 - Slanted sun rays (`ReefSunlight`) fade out near the camera and need at least 10 segments, or they are invisible.
+- The surface bends down behind the cliffs on four leaning slopes. Never let its flat edge show.
+- The light net on the sand stays faint. Bright white lines everywhere look artificial.
 - The surface and far water glow evenly, so they never turn grey in shadow. Their colours are darker in the settings than on screen.
 - Lava has a small, soft light. Basalt stays matte.
 
@@ -67,7 +69,8 @@ Short, coloured like their owner, and never over a button. One small reef event 
 
 | Level | Who | What changes |
 |---|---|---|
-| High | Desktop, quality 7 to 10 or automatic | Everything |
+| Ultra | Desktop, quality 9 or 10 | Everything, over a longer distance |
+| High | Desktop, quality 7, 8 or automatic | Everything |
 | Medium | Quality 4 to 6 | Fewer light strands and fish |
 | Low | Touch, or quality 1 to 3 | Short sway range, few events, plain water edge |
 

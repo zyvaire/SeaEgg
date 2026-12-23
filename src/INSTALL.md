@@ -470,3 +470,12 @@ Rebuild, in Edit, always from a fresh clone of `ServerStorage.ReefTools`:
 - Terrain slot 26 (Ember sand) is (214,132,80).
 - `Art/Habitats-03/Stage03.luau`, `Lighting.patch` and `Sunshafts.client.luau` were read and used as a guide, not run as supplied.
 - Rollback: place version 219. Saved as version 231.
+
+## Ocean and atmosphere (Task 12G)
+
+No new scripts. Changed: `ReefLifeConfig`, `ReefAmbience`, `ReefDetail`, `ReefLife`, `ReefSunlight`, and in `ServerStorage` `ReefTools.BuildHabitats`, `ReefTools.BuildReefArt` and `SeaEggTools.ReefTerrain09B`.
+
+Rebuild in Edit, from a fresh clone of `ServerStorage.ReefTools`: `BuildHabitats.look()`, then `BuildReefArt.build(...)` as under 12F. `look()` now also places the water surface, the four far slopes of water, the ripples and the dune pattern, and sets terrain slots 27, 34 and 35 (Moon ground). **Its values replace those under 12F.**
+
+- The ripples and dunes use a texture that comes with Roblox. Nothing was uploaded.
+- Rollback: place version 231. Saved as version 241.

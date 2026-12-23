@@ -1,8 +1,92 @@
 # Sea Egg | Handoff
 
-Current task: 12A — Riftfang, the volcanic leviathan, is in the game as an owned giant. Awaiting owner and ChatGPT review.
+Current task: 12A.1, the final polish of Riftfang: camera, eruption, aura and sound. Awaiting owner and ChatGPT review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12A.1 | Riftfang, final cinematic polish · 2026-12-23
+
+Branch `task/12a1-riftfang-polish`, on top of `task/12a-riftfang`. Pull request base: `task/12a-riftfang`. Place saved as **version 184**. **Version 171 is the rollback point.** Not published, not merged. No other creature started.
+
+### Files changed
+
+| Path | Change |
+|---|---|
+| `Collection.RiftFlight` (new) | Where Riftfang rises, faces and swims off, and where its owner's camera stands. The distance is worked out from the outline of its body and the shape of the screen |
+| `Collection.FilmSet` (new) | Lets a hatch ask for a clear view, on its owner's screen only. It ends by itself a quarter of a second after the last request, so an error cannot leave anything hidden |
+| `Collection.HatchRift` | The show itself, rewritten |
+| `Collection.HatchStage`, `HatchExotic` | A show may set the field of view, ask for a clear view, and bring its own Reduced Motion version. Someone else's hatch uses fewer effects while several run |
+| `Collection.CreatureView`, `Exotics.ExoticView` | Creatures between the camera and the hatch fade out and come back. Name labels are hidden while filming |
+| `Exotics.RiftAura`, `Exotics.Riftfang` | Vents breathe out of step; embers and bubbles follow swimming speed; roar jaw curve |
+| `EggClient` | The "hatched" banner waits until the camera is finished. It used to cover the face on phones |
+| `RiftfangConfig` | Jaw, roar, embers, sounds and overall hatch loudness |
+| `src/INSTALL.md`, `Docs/EXOTIC-CREATURES.md` | The two new modules; how a show uses them |
+
+### Improved
+
+| | Version 171 | Version 184 |
+|---|---|---|
+| Facing the camera (1 = straight at it, below 0 = its back) | −0.79 to 0.40 | 0.55 on average, never under 0.25 |
+| Head in the picture | 29–100% | 100% in all 25 |
+| Whole body in the picture | 87–100% | 100% in all 25 |
+| Hidden behind others in a full reef (70 / 50 / 30 studs) | 100% / 0% / 43% of the reveal | 0% / 0% / 0% |
+| Fastest turn | 137–762° a second | 165–229°, as it levels out of the burst |
+| Length of the hatch | 7.1–8.8 s | 7.9–8.1 s |
+
+The windows differ a little: "facing" was measured 0.45–2 s after the burst in the old version, 0.7–1.85 s in the new one, because the new one holds its pose there.
+
+The hatch now has five parts: heartbeat and first cracks; cracks through shell and sand with lifting basalt and water drawn inwards; a short silence; the burst with one shock wave; the roar at the camera and a calm swim off. Reduced Motion shows the whole creature, still and roaring, inside the view the diver already has.
+
+### Preserved
+
+Meshes, textures, proportions, income, saving, inventory, placing, routes, guardian, reefs. No server script was changed. The egg is still in no spawn table: only `SeaEggForceEgg = "RiftfangEgg"` in Studio lays it. Tidecrown's and Lunara's shows are unchanged; both were hatched again and looked right.
+
+### Observed results
+
+| Check | Storage | Result |
+|---|---|---|
+| 25 real hatches: 30, 40, 50, 60, 70 studs, in the middle and near four corners | Mock | All in the picture, unblocked, inside the fence (closest 1.3 studs), camera never in the ground or scenery |
+| 180 calculated flights: five sizes, nine places, four viewing sides | None | None over the fence (closest 1.5 studs) |
+| Full reef of six giants of all three kinds, hatching 70, 50 and 30 studs | Mock | Never blocked; every faded creature came back |
+| Two clients: B tries A's egg and A's hatching creature; both hatch at once; A leaves mid-hatch | Mock | B refused both times. Only the owner's camera moved. Right owners in both bags. Nothing left behind |
+| Death at 2.5 s, reset at 4.2 s, show destroyed at 4 s, three hatches at once | Mock | Camera, field of view, diver and other creatures restored each time; no parts left; memory 3,144 to 3,147 MB |
+| Key pressed during the show | Mock | Camera handed back at once |
+| All six appearances, full hatch | Mock | See captures |
+| iPhone 7, iPhone 16, Galaxy A16 at the lowest graphics, iPad (10th gen.) | Mock | Studio's **simulator** only. Whole body in the picture on each |
+| Reduced Motion through `SeaEggHatchFX`: 30, 50 and 70 studs, three places | Mock | No camera movement, head always in view |
+| `TestPlayerData` | Mock | 51 of 51 |
+| `TestReefLayouts`, 1,000 reefs, three ways | None | PASS |
+| `CheckReefRoutes` | None | PASS |
+| `CheckExoticStorage` | **Real development store**, own test key, removed after | PASS |
+
+The first three automated tests failed when run in Edit mode, because Studio keeps old copies of modules there. On a fresh server, with the same code, they pass. Run them on a server.
+
+**Speed, on this PC only,** 1920 × 1080. The frame rate is held at 60, so the time the processor and graphics card worked is the useful number.
+
+| | Before: CPU / GPU ms | After: CPU / GPU ms | Slowest frame, before / after |
+|---|---|---|---|
+| Empty reef | 5.22 / 5.93 | 5.12 / 5.97 | 19.1 / 19.0 ms |
+| One Riftfang | 5.50 / 5.94 | 5.39 / 5.94 | – / 19.1 |
+| Five Riftfangs | 6.02 / 6.26 | 5.79 / 6.26 | – / 19.2 |
+| Full mixed reef | 6.49 / 6.34 | 6.28 / 6.44 | – / 19.1 |
+| Hatch, four in a row | 5.59–5.66 / 6.08–6.13 | 5.48–5.61 / 6.06–6.15 | 20.8–21.8 / 23.9–25.3 |
+| Hatch in a full reef | 6.25–6.68 / 3.3–4.8 | 5.95–6.49 / 3.2–4.8 | 22–23 / 23–28 |
+| Empty again | 5.12 / 5.98 | 5.17 / 5.91 | – |
+
+**Loudness, measured at the listener:** the hatch peaks at 0.88 of full scale. The first mix went over (1.60) and was turned down. Tidecrown's hatch peaks at 0.37 and Lunara's at 0.29. This says nothing about how it sounds.
+
+### Remaining issues
+
+- **Nobody has listened to it.** The roar, burst and hum use Roblox's own recordings. Character, balance and comfort need a person's ears. It is the loudest of the three hatches.
+- Physical phone or tablet: not tested. The device's own Reduced Motion setting: not switched.
+- One frame in a hatch is a little slower than before (about 4 ms; up to 40 ms was seen once in earlier runs), while the camera looks for its place.
+- In Reduced Motion the diver can stand in front of part of a 30-stud body. The head stays clear.
+- Two loud hatches close together were not measured for loudness.
+- Heated water is still drawn as wavering ribbons; it does not bend the picture behind it.
+
+Captures: `Captures/12a1-riftfang-polish/`, 19 screenshots and five videos. The iPad and Galaxy pictures were taken just before the last change to how bright pale glows light the sand.
+
+**Next task:** the owner hatches a Riftfang in the development place with sound on, and says whether the roar, eruption and camera are approved.
 
 ## 12A | Riftfang, the volcanic leviathan · 2026-12-23
 

@@ -2,6 +2,7 @@
 -- What the hatch shows of giants work with, shared by HatchExotic, which runs them, and HatchRift.
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg")
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
+local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
 local HatchLines = require(script.Parent:WaitForChild("HatchLines"))
 local HatchSupernova = require(script.Parent:WaitForChild("HatchSupernova"))
 
@@ -9,7 +10,7 @@ export type Hatch = HatchSupernova.Hatch
 export type Colours = { main: Color3, second: Color3, bright: Color3, dark: Color3 }
 -- What both shows work with. Positions given to `pen` are from the spot on the sand, with the world's axes.
 export type Stage = {
-	hatch: Hatch, scale: number, studs: number, ground: Vector3, lite: boolean, root: Part,
+	hatch: Hatch, scale: number, studs: number, ground: Vector3, lite: boolean, calm: boolean, root: Part,
 	pen: HatchLines.Painter, colours: Colours, random: Random,
 	light: PointLight, pool: Part, back: Part,
 	plan: ExoticRoute.Plan, ring: ExoticRoute.Path, -- where it will swim, in the world
@@ -17,6 +18,8 @@ export type Stage = {
 	clear: (at: Vector3, room: number) -> Vector3, -- the same, brought out in front of the clam or the trainer
 	past: (at: Vector3) -> number, -- how far a place is beyond the water of the reef; less than 0 inside it
 	view: () -> Vector3,
+	origin: CFrame, -- of the reef it is in
+	solid: RaycastParams, -- rock and sea bed, for finding a clear view
 }
 export type Show = {
 	length: number, hit: number,
@@ -24,9 +27,12 @@ export type Show = {
 	draw: (t: number, since: number) -> (), -- light, before and after
 	path: ExoticRoute.Path, along: (since: number) -> (number, number), -- the creature's way, how far along it is and its speed
 	seen: (since: number) -> number, -- how much of it can be seen
-	camera: (t: number, since: number, side: Vector3) -> (Vector3, Vector3), -- from where, at what
+	camera: (t: number, since: number, side: Vector3) -> (Vector3, Vector3, number?), -- from where, at what, and the field of view
 	reveal: (since: number) -> number,
+	keep: ((t: number, since: number) -> { FilmSet.Shot }?)?, -- what other creatures may not cover on its owner's screen
+	still: Still?, -- its own show for Reduced Motion, with nothing that moves
 }
+export type Still = { length: number, hit: number, at: CFrame, draw: (t: number, since: number) -> () }
 
 local Stage = {}
 local Y = Vector3.yAxis

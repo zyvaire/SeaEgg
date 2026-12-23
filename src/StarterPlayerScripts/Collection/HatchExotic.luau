@@ -25,6 +25,7 @@ local ExoticTypes = require(script.Parent:WaitForChild("Exotics"):WaitForChild("
 local ExoticView = require(script.Parent.Exotics:WaitForChild("ExoticView"))
 local TidecrownBody = require(script.Parent.Exotics:WaitForChild("TidecrownBody"))
 local HatchDirector = require(script.Parent:WaitForChild("HatchDirector"))
+local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
 local HatchLines = require(script.Parent:WaitForChild("HatchLines"))
 local HatchRift = require(script.Parent:WaitForChild("HatchRift"))
 local HatchStage = require(script.Parent:WaitForChild("HatchStage"))
@@ -44,6 +45,7 @@ local sin, cos = math.sin, math.cos
 local LEAVE = 0.6
 local current: Instance? = nil
 local letGo: (() -> ())? = nil
+local running = 0 -- shows on at once, everyone's
 
 local smooth, out, rising = HatchStage.smooth, HatchStage.out, HatchStage.rising
 
@@ -467,8 +469,15 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = root
+	local solid = RaycastParams.new()
+	solid.FilterType = Enum.RaycastFilterType.Exclude
+	local people = {}
+	for _, player in Players:GetPlayers() do
+		table.insert(people, player.Character)
+	end
+	solid.FilterDescendantsInstances = people :: { Instance }
 	local stage: Stage = {
-		root = root, hatch = hatch, scale = scale, studs = studs, ground = ground, lite = ExoticView.modest(),
+		root = root, hatch = hatch, scale = scale, studs = studs, ground = ground, lite = ExoticView.modest() or (not own and running > 1), calm = calm,
 		pen = HatchLines.new(root), colours = colours, random = Random.new(),
 		light = light, pool = HatchLines.part(root, "Pool", Enum.PartType.Cylinder, colours.dark), back = HatchLines.part(root, "Back", Enum.PartType.Cylinder, colours.dark),
 		plan = plan,
@@ -498,6 +507,8 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 		view = function()
 			return workspace.CurrentCamera.CFrame.Position
 		end,
+		origin = origin,
+		solid = solid,
 	}
 	local show = (STYLES[kind.hatch.style] or celestial)(stage)
 
@@ -518,7 +529,10 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 	-- The real creature, made before the show so that nothing is built in the middle of it.
 	local folder = Instance.new("Folder")
 	folder.Name = "Revealed"
-	local path: ExoticRoute.Path = if calm then stage.ring else show.path
+	local still = if calm then show.still else nil
+	local path: ExoticRoute.Path = if still then function()
+		return still.at, 0
+	end elseif calm then stage.ring else show.path
 	local art: ExoticTypes.Art = ExoticView.make(hatch.species, hatch.size, hatch.mutation, path, CFrame.new((path(0)).Position - Y * studs * 0.3), studs, true, 0, folder)
 	art.detail(0, false)
 	art.draw(-studs * 4, 0, 0, true)
@@ -544,7 +558,7 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 	end
 
 	EggEffects.play("Crack", root)
-	local length, hit = if calm then 4.2 else show.length, if calm then 0.9 else show.hit
+	local length, hit = if still then still.length elseif calm then 4.2 else show.length, if still then still.hit elseif calm then 0.9 else show.hit
 	local start = os.clock()
 	local burst, level, shown, checked, struck = false, 0, -1, 0, 0
 	local leaving: number? = nil
@@ -563,7 +577,12 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 		end
 		local since = t - hit
 		stage.pen.begin(0.35)
-		if calm then
+		if still then
+			still.draw(t, since)
+			if own then -- no names, news or other giants in front of it either
+				FilmSet.hold({ { eye = workspace.CurrentCamera.CFrame.Position, middle = still.at.Position, radius = studs * 0.45 } })
+			end
+		elseif calm then
 			HatchLines.disc(stage.pool, ground + Y * 0.08, Y, 4 * scale * smooth(t), 0.6 * smooth(t) * (1 - smooth((t - 2.6) / 1)))
 			stage.pen.ring(Y * 0.3, X, Z, 4 * scale, 0, 0, 0.4, colours.second, smooth(t) * (1 - smooth((t - 2.6) / 1)))
 		else
@@ -621,16 +640,20 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 				art.loud(level > 0 and not calm)
 			end
 			if calm then
-				art.draw(0, workspace:GetServerTimeNow() % 86400, 0, true)
+				art.draw(0, if still then 0 else workspace:GetServerTimeNow() % 86400, 0, true, if still then since else nil)
 			elseif seen > 0 or not leaving then
 				art.draw(along, t + 100, speed, false, show.reveal(since))
 			end
 		end
 		if lens then
-			local at, look = show.camera(t, since, side)
+			local at, look, fov = show.camera(t, since, side)
 			local shake = if since > 0 and since < 0.6 then 0.5 * (1 - since / 0.6) ^ 2 else 0
 			local wobble = Vector3.new(sin(t * 71), sin(t * 83 + 1), sin(t * 59 + 2)) * shake
-			lens.step(t, CFrame.lookAt(ground + at + wobble, ground + look), 62, leaving ~= nil)
+			local weight = lens.step(t, CFrame.lookAt(ground + at + wobble, ground + look), fov or 62, leaving ~= nil)
+			local shots = if weight > 0 and show.keep and not leaving then show.keep(t, since) else nil
+			if shots then
+				FilmSet.hold(shots)
+			end
 		end
 		RunService.PreRender:Wait()
 	end
@@ -639,8 +662,8 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 	if lens then
 		local late = os.clock()
 		while live() and os.clock() - late < 1.2 do
-			local at, look = show.camera(os.clock() - start, os.clock() - start - hit, side)
-			if lens.step(os.clock() - start, CFrame.lookAt(ground + at, ground + look), 62, true) <= 0.001 then
+			local at, look, fov = show.camera(os.clock() - start, os.clock() - start - hit, side)
+			if lens.step(os.clock() - start, CFrame.lookAt(ground + at, ground + look), fov or 62, true) <= 0.001 then
 				break
 			end
 			RunService.PreRender:Wait()
@@ -660,9 +683,11 @@ function HatchExotic.play(hatch: Hatch, pieces: { Piece }, own: boolean)
 		HatchExotic.retire()
 		current = root
 	end
+	running += 1
 	local ok, problem = pcall(perform, root, hatch, pieces, own, calm, function(): boolean
 		return root.Parent ~= nil and (not own or current == root)
 	end)
+	running -= 1
 	if own and current == root then
 		HatchExotic.retire()
 	end

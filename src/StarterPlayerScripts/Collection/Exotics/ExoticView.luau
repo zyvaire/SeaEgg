@@ -13,13 +13,16 @@ local settings = UserSettings():GetService("UserGameSettings")
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
+local FilmSet = require(script.Parent.Parent:WaitForChild("FilmSet"))
 local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
 
 type Giant = {
 	part: BasePart, kind: ExoticConfig.Kind, plan: ExoticRoute.Plan, berth: number, path: ExoticRoute.Path,
 	species: string, size: string, mutation: string, shift: number,
 	folder: Folder?, art: Exotic.Art?, rich: boolean, level: number,
-	at: Vector3, distance: number, unseen: boolean, drawn: number, born: number, clear: boolean,
+	at: Vector3, distance: number, unseen: boolean, drawn: number, born: number,
+	faded: number, -- how much of it is drawn away now: 0 there, 1 gone
+	veil: number, hushed: boolean, -- faded for a hatch camera, and its effects are off meanwhile
 }
 
 local ExoticView = {}
@@ -78,7 +81,7 @@ local function build(giant: Giant, rich: boolean)
 	folder.Parent = workspace
 	art.start()
 	giant.folder, giant.art, giant.rich, giant.level = folder, art, rich, -1
-	giant.clear, giant.drawn = false, 0
+	giant.faded, giant.hushed, giant.drawn = -1, false, 0
 end
 
 local function add(part: Instance)
@@ -109,7 +112,7 @@ local function add(part: Instance)
 		species = species, size = size, mutation = part:GetAttribute("Mutation") :: string, shift = shift,
 		folder = nil, art = nil, rich = false, level = -1,
 		at = (path(ExoticRoute.along(plan, berth, workspace:GetServerTimeNow()))).Position,
-		distance = 0, unseen = false, drawn = 0, born = os.clock(), clear = false,
+		distance = 0, unseen = false, drawn = 0, born = os.clock(), faded = -1, veil = 0, hushed = false,
 	}
 end
 
@@ -139,9 +142,10 @@ function ExoticView.mooring(): Model
 end
 
 -- For tests and reviews: how many have which level of effects now.
-function ExoticView.census(): { [number]: number }
-	local count = {}
+function ExoticView.census(): { [number | string]: number }
+	local count: { [number | string]: number } = {}
 	for _, giant in giants do
+		count.veiled = (count.veiled or 0) + (if giant.veil > 0 then 1 else 0)
 		count[giant.level] = (count[giant.level] or 0) + 1
 	end
 	return count
@@ -188,14 +192,37 @@ local function judge(view: CFrame)
 		local art = giant.art :: Exotic.Art
 		if giant.level ~= level then
 			giant.level = level
-			art.detail(level, not modest and level >= 2)
+			if not giant.hushed then
+				art.detail(level, not modest and level >= 2)
+			end
 		end
 		art.loud(level > 0 and voices > 0)
 		voices -= if level > 0 then 1 else 0
 	end
 end
 
+-- Whether any part of its body is in the way of a hatch being filmed.
+local function inTheWay(giant: Giant, along: number): boolean
+	local studs = giant.plan.studs
+	if #giant.plan.chain > 1 then
+		for _, behind in giant.plan.chain do
+			if FilmSet.hides((giant.path(along - behind)).Position, studs * 0.14) then
+				return true
+			end
+		end
+		return false
+	end
+	local at = giant.path(along)
+	local wide = math.min(giant.plan.side / studs, 0.4)
+	return FilmSet.hides(at.Position, studs * 0.22)
+		or FilmSet.hides(at * Vector3.new(0, 0, -0.35 * studs), studs * 0.12) or FilmSet.hides(at * Vector3.new(0, 0, 0.35 * studs), studs * 0.12)
+		or FilmSet.hides(at * Vector3.new(-wide * studs, 0, 0), studs * 0.1) or FilmSet.hides(at * Vector3.new(wide * studs, 0, 0), studs * 0.1)
+end
+
+local lastDraw = os.clock()
 local function draw()
+	local passed = math.min(0.1, os.clock() - lastDraw)
+	lastDraw = os.clock()
 	if not next(giants) then
 		return
 	end
@@ -208,11 +235,28 @@ local function draw()
 	end
 	local t = workspace:GetServerTimeNow() % 86400
 	local calm = GuiService.ReducedMotionEnabled
+	local filming = FilmSet.filming()
 	local edge = math.tan(math.rad(camera.FieldOfView / 2)) * camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	for _, giant in giants do
 		local art, plan = giant.art, giant.plan
 		if not art then
 			continue
+		end
+		local along = if calm then ExoticRoute.along(plan, giant.berth, 0) else ExoticRoute.along(plan, giant.berth, t)
+		-- Fading in when it is new, and out while it would cover somebody's hatch.
+		if filming or giant.veil > 0 or giant.faded ~= 0 then
+			local goal = if filming and inTheWay(giant, along) then 1 else 0
+			giant.veil += math.clamp(goal - giant.veil, -passed / 0.6, passed / 0.35)
+			local faded = math.clamp(math.max(1 - (now - giant.born) / FADE, giant.veil), 0, 1)
+			if faded ~= giant.faded then
+				giant.faded = faded
+				ExoticView.fade(giant.folder :: Folder, faded)
+			end
+			local hushed = giant.veil > 0.25
+			if hushed ~= giant.hushed then
+				giant.hushed = hushed
+				art.detail(if hushed then 0 else math.max(0, giant.level), not hushed and giant.level >= 2 and not ExoticView.modest())
+			end
 		end
 		-- Out of view it only keeps its place; far away it is worked out less often.
 		local offset = view:PointToObjectSpace(giant.at)
@@ -223,14 +267,8 @@ local function draw()
 			continue
 		end
 		giant.drawn = t
-		local along = if calm then ExoticRoute.along(plan, giant.berth, 0) else ExoticRoute.along(plan, giant.berth, t)
 		art.draw(along, t, plan.speed, calm)
 		giant.at = giant.path(along - (if #plan.chain > 1 then plan.studs * 0.3 else 0)).Position
-		if not giant.clear then
-			local age = (now - giant.born) / FADE
-			giant.clear = age >= 1
-			ExoticView.fade(giant.folder :: Folder, math.clamp(1 - age, 0, 1))
-		end
 	end
 end
 

@@ -54,7 +54,8 @@ About 60% water and sand, 30% reef, 10% accents. The brightest light belongs to 
 ## Lighting and water
 
 - `ReefLifeConfig` holds the mood of each stretch of the route. Settings are tuned there, not by hand.
-- Sun brightness is 2.3 to 2.4. Above that, sand in the home reefs washes out.
+- Sun brightness is about 2.8 with darker ambient light, so shadows read. Darken the ambient light before adding sun, or the sand washes out.
+- Slanted sun rays (`ReefSunlight`) fade out near the camera and need at least 10 segments, or they are invisible.
 - The surface and far water glow evenly, so they never turn grey in shadow. Their colours are darker in the settings than on screen.
 - Lava has a small, soft light. Basalt stays matte.
 
@@ -70,7 +71,7 @@ Short, coloured like their owner, and never over a button. One small reef event 
 | Medium | Quality 4 to 6 | Fewer light strands and fish |
 | Low | Touch, or quality 1 to 3 | Short sway range, few events, plain water edge |
 
-Target: 60 frames a second on desktop, at least 30 on phones. Watch triangles near the arch (about 650,000 in view) and shadows. Far cliffs cast none.
+Target: 60 frames a second on desktop, at least 30 on phones. Keep any normal view under about 660,000 triangles. The skyline uses Roblox's lighter mesh, and deep reef pieces are not drawn from the far end of home. More draw calls cost more here than more triangles.
 
 ## Future places (direction only, none started)
 

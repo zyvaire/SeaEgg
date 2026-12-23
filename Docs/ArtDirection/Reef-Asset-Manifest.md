@@ -62,6 +62,40 @@ Size is width, depth, height in the file's own units, before scaling. "Used" is 
 
 Not used: `Arch2`. A third arch crowded the route.
 
+## Collection 03, habitats (Task 12F)
+
+`Art/Habitats-03`, unchanged from commit 8cde600. Uploaded once as `Models/Habitats03/Habitats03.glb`: 25 assets, 30 meshes. The untouched import is `ServerStorage.SeaEggHabitats03`; templates with the artist's origin and front are in `ServerStorage.SeaEggHabitats`. Same picture as Collection 02, `rbxassetid://102258033700938`. "Used" is copies in the world at version 231. The counts in the table above are from version 219, before older cliffs were taken out.
+
+| Asset | Mesh id | Size | Used |
+|---|---|---|---:|
+| ArchLite | 81529019356041 | 11.2 x 2.5 x 8.5 | 2 |
+| Bed1 | 110456388455074 | 4.9 x 1.9 x 2.6 | 38 |
+| Bed2 | 87685063030366 | 4.4 x 1.9 x 2.7 | 60 |
+| Blossom | 108275444457181 | 3.0 x 1.6 x 2.5 | 92 |
+| Bluff1 | 133713407434935 | 12.0 x 4.0 x 8.3 | 15 |
+| Bluff2 | 82258025078289 | 11.9 x 4.0 x 7.0 | 12 |
+| Bluff3 | 113225484735430 | 12.0 x 4.0 x 7.3 | 12 |
+| Caldera1 | Basalt 108630398562939, Lava 95937402687407 | 12.2 x 5.6 x 7.5 | 1 |
+| Caldera2 | Basalt 131810994259013, Lava 93498334745111 | 12.2 x 5.6 x 7.5 | 1 |
+| Clam | 132174830932605 | 2.1 x 1.6 x 1.4 | 7 |
+| Crown1 | 103281802265015 | 4.1 x 1.9 x 2.4 | 3 |
+| Crown2 | 77283437681492 | 4.1 x 1.9 x 2.8 | 3 |
+| Grass | 75573087048030 | 1.8 x 1.3 x 1.0 | 79 |
+| Moon1 | 135046625215960 | 4.3 x 2.9 x 3.1 | 2 |
+| Moon2 | 112465183885386 | 4.2 x 2.9 x 2.5 | 3 |
+| Moon3 | 74415546741726 | 4.2 x 2.8 x 3.9 | 2 |
+| Post | 85222605352535 | 0.5 x 0.5 x 1.6 | 496 |
+| Rail | 117770582720179 | 3.0 x 0.3 x 0.9 | 496 |
+| Scallop | 89713513285596 | 0.9 x 0.7 x 0.2 | 27 |
+| ShellGate | 101107051237027 | 9.3 x 1.9 x 8.1 | 1 |
+| Star | 73427007926876 | 1.0 x 1.1 x 0.2 | 36 |
+| Station | 127864780520779 | 2.4 x 2.4 x 1.7 | 8 |
+| Vent1 | Lava 81799151145068, Stone 85314396001341 | 2.9 x 2.4 x 1.7 | 1 |
+| Vent2 | Lava 101994464763998, Stone 100915048630459 | 2.6 x 2.4 x 1.7 | 1 |
+| Vent3 | Lava 133085656200186, Stone 83814506556341 | 2.2 x 2.2 x 1.7 | 1 |
+
+`ArchLite` replaces the coral on the arch from a distance and is never drawn together with `Garden`.
+
 ## Changing the layout
 
 1. Edit the tables at the top of `tools/BuildReefArt.luau`, and copy it to `ServerStorage.ReefTools.BuildReefArt`.
@@ -74,12 +108,13 @@ Import the new file, put the mesh in the same-named template in `SeaEggReefArt` 
 
 ## Art still missing
 
-| Needed | Used for now |
+| Needed from the artist | Why |
 |---|---|
-| Tall stepped volcano wall with lava falls, and vent cones | The five small `Ember` pieces, spaced out |
-| Ice crystals and moon rock for Moon Manta's nest | Older crystals |
-| Golden coral and rock for King Puffer's nest | Older golden coral |
-| Clams, shells, starfish, sea grass | Older pieces |
-| Single small pink trees, beside the arch in target picture 3 | The large Heartbloom |
-| Shell gate, fences and home stations in the same block style | Older pieces |
-| Lighter version of the arch `Garden` (17,492 triangles) | The full mesh, simplified by Roblox at distance |
+| Two or three bluffs in grey-violet slate, and one with terracotta ledges | The supplied bluffs are strong blue. The targets mix slate, sand and terracotta |
+| Blossom tree with softer, lighter pink (near #FF9CCB) | The supplied pink is hotter than the target |
+| Nest rim for each guardian: basalt, moon rock, gilded | Older rocks are still round the eggs |
+| Current trainer tube, upgrade pad, name sign, gate post with lantern | Older models beside the new fences |
+| Fence rail with flat, square planks | The supplied rail reads as thin rope from the player camera |
+| Low coral hedge, about 12 studs long and 3 high, under 900 triangles | To frame open sand at the front of each reef, outside the usable area |
+| Very light skyline strip, under 600 triangles for 120 studs | Lowest graphics stops drawing the far bluffs |
+| Large ember fan and tube corals for the front of Ember's nest | The target has tall orange coral close to the camera |

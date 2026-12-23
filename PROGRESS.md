@@ -1,8 +1,87 @@
 # Sea Egg | Handoff
 
-Current task: 12B.2 to 12E, Veilwing corrections and the starter reef in the official art. Awaiting owner and ChatGPT review.
+Current task: 12F, environment quality correction with the Habitats 03 art. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12F | Environment quality correction · 2026-12-23
+
+Branch `task/12f-environment-quality`. Pull request base: `task/12b2-12e-visual-overhaul`. Place saved as **version 231**. **Version 219 is the rollback point.** Not published, not merged. The art direction is **not** declared finished.
+
+### Files changed
+
+| Path | Change |
+|---|---|
+| `Art/Habitats-03` (new) | Official art, copied unchanged from 8cde600 |
+| `Models/Habitats03` (new) | The exact file uploaded, once |
+| `tools/HabitatShape`, `BuildHabitats` (new) | Templates, new fences, clams and gate on the live reefs, light and sand |
+| `tools/BuildReefArt` | New layout: stepped skyline, larger and nearer Heartbloom, denser route, volcano, gold and ice; distance limits |
+| `ReefSunlight` (new) | Slanted sun rays, fewer on phones and low graphics |
+| `ReefLifeConfig`, `ReefAmbience`, `ReefLife`, `ReefEvents`, `ReefDetail` | Deeper water, stronger light net on the sand, vent bubbles, open clams, distance swaps |
+| `tools/ReefTerrain09B` | Ember sand colour |
+
+No server script, saved data, price or creature changed.
+
+### Observed results
+
+All in Studio, with Mock storage unless stated.
+
+| Check | Result |
+|---|---|
+| Titanic Veilwing egg from Ember Lion, through both arches, home | Stored in 11.8 s |
+| Titanic Veilwing egg from King Puffer and Moon Manta | Home in 11.9 and 15.4 s |
+| Staying at the nest: Ember, Puffer, Moon | Egg lost after 2.7, 2.0 and 1.6 s |
+| Two clients | One gets the egg; the other cannot hatch or pick up what is not theirs; both hatch at once, worst frames 25 and 27 ms; a player leaving mid-hatch leaves nothing behind |
+| Hatches alone: Large Normal, then Titanic Diamond | Worst frame since the previous reading 20.1 ms |
+| `TestPlayerData` / `TestReefLayouts` / `CheckReefRoutes` | 51 of 51 / PASS / PASS |
+| `CheckExoticStorage` | **Real development store**, own test key, removed after: PASS |
+| Fish against rock | At least 5.5 studs from solid boxes |
+| Script copies | Every live script matches this branch |
+
+Desktop, 1920 x 1080, quality 10, same views. CPU / GPU ms, draw calls, triangles:
+
+| View | Version 219 | New |
+|---|---|---|
+| Spawn | 5.12 / 3.15, 541, 765k | 6.30 / 1.78, 510, 569k |
+| Home, player camera | 5.06 / 3.58, 568, 764k | 6.99 / 2.02, 580, 590k |
+| Gate | 5.04 / 4.79, 510, 628k | 5.37 / 2.03, 530, 507k |
+| Swim out | 4.97 / 4.27, 546, 541k | 5.48 / 1.82, 528, 474k |
+| Swim home | 5.48 / 5.14, 508, 490k | 6.17 / 2.55, 471, **655k** |
+| Ember Lion | 5.07 / 4.49, 463, 344k | 5.59 / 2.66, 457, **383k** |
+| Moon Manta | 4.85 / 4.03, 394, 189k | 5.12 / 2.38, 356, 196k |
+| King Puffer | 4.97 / 4.90, 414, 389k | 5.26 / 2.58, 396, 391k |
+| Four Veilwings at home | 7.42 / 3.42 | 6.98 / 1.65 |
+| Memory | 3,148 MB | 3,670 MB |
+
+Other settings, new version, CPU / GPU ms:
+
+| View | Medium | Low | iPhone 7 emulator, low | Galaxy A16 emulator, low | iPad emulator, medium |
+|---|---|---|---|---|---|
+| Spawn | 5.73 / 1.03 | 4.96 / 0.96 | 4.87 / 0.46 | 5.43 / 0.77 | 5.34 / 0.90 |
+| Gate | 4.53 / 1.03 | 3.92 / 2.49 | 4.63 / 0.46 | 4.62 / 0.80 | 4.43 / 0.71 |
+| Reef | 4.69 / 1.17 | 4.53 / 0.69 | 5.12 / 0.68 | 4.76 / 0.60 | 4.89 / 0.89 |
+| Deep | 4.64 / 1.00 | 4.12 / 0.89 | 4.61 / 0.62 | 4.59 / 0.64 | 4.48 / 0.76 |
+
+Everything held 60 frames a second. **CPU cost is higher than version 219 in almost every view, by 0.3 to 1.9 ms.** With all the new reef art hidden, the home view still cost 6.33 ms against 6.8 to 7.1, so the art itself explains only part of it; the rest was not traced. GPU readings move between sessions, so read them as "not worse". **An emulator uses this PC's processor and does not show how a real phone will run.**
+
+### Differences from the reference pictures that remain
+
+- The home cliffs are smaller in the picture than in the target, and the sand is emptier. The sand must stay clear for creatures.
+- Heartbloom fills about a quarter of the picture height from the usual home camera, not a third. The water ceiling limits its height. It is much larger from the reefs beside it.
+- Bluffs are strong blue, not slate and terracotta. Pinks are hotter.
+- Ember has the walls, lava, vents and bubbles, but less tall coral close to the camera, and old rocks round the nest.
+- Trainer tubes, upgrade pads, signs and lantern posts are still the older models. Fence rails look thin.
+- The water surface has a light net but no visible ripples or bright broken highlights.
+- The far water still meets the seabed in a faint straight line.
+- On the lowest graphics Roblox stops drawing the furthest bluffs.
+
+### Not tested
+
+Physical phones, listening to sound, a player leaving and rejoining on this build. The mobile and low pictures of version 219 come from the earlier 12E captures, with a different emulated device from the new ones.
+
+Captures: `Captures/12f-environment-quality/`: `boards` (13 three-way comparisons), `v219`, `after`, `low`, `phone`, and three unedited recordings in `video`.
+
+**Next task:** the owner and ChatGPT review the comparison boards and choose which missing pieces in `Reef-Asset-Manifest.md` the artist makes first.
 
 ## 12B.2 to 12E | Official reef art, water, light and Veilwing corrections · 2026-12-23
 

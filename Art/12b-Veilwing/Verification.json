@@ -1,0 +1,80 @@
+{
+  "VeilwingEgg": {
+    "bytes": 618868,
+    "triangles": 4930,
+    "materials": 3,
+    "exportVertices": 9594,
+    "bones": 0,
+    "bounds": [
+      [
+        -1.1644,
+        -1.276,
+        -1.5672
+      ],
+      [
+        1.1644,
+        1.276,
+        1.81
+      ]
+    ],
+    "clips": {}
+  },
+  "Veilwing": {
+    "bytes": 1323044,
+    "triangles": 8712,
+    "materials": 3,
+    "exportVertices": 16764,
+    "bones": 14,
+    "bounds": {},
+    "clips": {
+      "ForwardSwim_VeilwingRig": {
+        "frames": 97,
+        "endDelta": 4.3493461010503615e-17,
+        "bounds": [
+          [
+            -9.8215,
+            -8.0178,
+            -1.3134
+          ],
+          [
+            9.8445,
+            6.1157,
+            4.7259
+          ]
+        ]
+      },
+      "HatchReveal_VeilwingRig": {
+        "frames": 121,
+        "endDelta": 9.281882286071777,
+        "bounds": [
+          [
+            -9.7478,
+            -8.0375,
+            -0.9988
+          ],
+          [
+            9.7667,
+            6.1159,
+            7.5087
+          ]
+        ]
+      },
+      "IdleSwim_VeilwingRig": {
+        "frames": 145,
+        "endDelta": 2.0296792079287207e-17,
+        "bounds": [
+          [
+            -9.6508,
+            -8.054,
+            -1.1946
+          ],
+          [
+            9.6654,
+            6.1162,
+            4.0232
+          ]
+        ]
+      }
+    }
+  }
+}

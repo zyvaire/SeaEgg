@@ -1,8 +1,111 @@
 # Sea Egg | Handoff
 
-Current task: 11B — Lunara, premium creature showcase. Built and tested in Studio. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store.
+Current task: 11E — Tidecrown, giant mythical sea dragon showcase. Built and tested in Studio. Awaiting owner and ChatGPT review. 11B (Lunara) also awaits review. Still outstanding from Task 11: saving against the real data store.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11E | Tidecrown, giant mythical sea dragon · 2026-12-23
+
+Branch `task/11e-tidecrown-studio`, on top of `art/tidecrown-v1`. Place saved as **version 127**. **Version 118 is the rollback point.** Not published, not merged.
+
+An isolated visual test. No existing creature was replaced. Economy, saves, hatching, mutations, guardian AI, swimming and progression were not touched. **Task 11's check against the real data store is still outstanding.**
+
+### What is there
+
+- One 96-stud Tidecrown swimming a slow figure of eight over the shared lane, between the plots. The server only holds one invisible part tagged `TidecrownStage`; every client draws the dragon itself.
+- Attributes on that part: `Length` (10 to 120), `Aura` (true or false), `Path` (`Swim` or `Hover`), `Span`, `Quality` (`Auto`, `Full`, `Phone`).
+- Two test prompts in the lane near spawn, at (16, 65, 44): **T** aura on or off, **Y** next size (32, 64, 96). They change only your own screen.
+
+| Path | Job |
+|---|---|
+| `TidecrownConfig` | Every number, colour and id |
+| `TidecrownShowcase` | One shared update, distance and phone levels, prompts, removal |
+| `TidecrownShowcase.TidecrownBody` | Model, clip, route, spine bend in turns |
+| `TidecrownShowcase.TidecrownAura` | Spine energy, antler lightning, eyes, trails, glints, pushed water, shockwaves, light |
+| `TidecrownShowcase.TidecrownSound` | Low flute call, rush of water, hum |
+| `tools/PlaceTidecrown.luau` | Corrects the clip, builds model and stage in Edit. Safe to run again |
+
+### Import
+
+| Part | Result |
+|---|---|
+| Mesh | One skinned mesh, 11,516 triangles, 18.975 long, supplied texture. Id 122652995858051 |
+| Texture | Id 104530946605938 |
+| Bones | All 19: Skull, Jaw, Spine01 to Spine15, ClawL, ClawR |
+| Swim clip | 97 keys, 4.0 s, first and last the same. Id 116667190374595 |
+
+**One import fault, found and corrected.** Studio's importer turned the mesh and bones half a turn but left the clip in the file's own direction. The dragon played upside down and folded up. Each key is now turned to match its bone. Nothing was resampled or redrawn: 57 bone keys compared with the GLB were within 0.0001° and 0.000001 studs. The clip as imported is kept in `ServerStorage.TidecrownImport`. Picture: `import-clip-fixed-above-as-imported-below.jpg`.
+
+Two smaller notes. The importer warned about scale keys; all are exactly 1, so nothing is lost. It also turned off the file's double-sided setting; the tool turns it back on.
+
+### Movement
+
+- The clip drives every joint. While it swims, the script also bends the resting spine so the body follows where the head has been. No bone, weight or key was changed for this.
+- The bigger, the slower: one stroke takes 6.9 s at 96 studs. A lap takes about 52 s. It leans into turns, and climbs and sinks slightly.
+
+### Aura
+
+Cyan current along the crest, golden lightning between the antlers, turquoise eye gleam, ribbons from the tail and whiskers, a few glints, ripples and claw bubbles in turns, two soft lights, and a double shockwave every 13 to 27 seconds. The pictures are the ones already uploaded for Lunara. No new picture was uploaded.
+
+Sounds, all by Pro Sound Effects from Roblox's library: voice 9125927601 and 9125927369, hum 9116389698, water 9113605893.
+
+### Tested in Studio
+
+| Check | Result |
+|---|---|
+| Jaw, claws, spine and tail | Pass: joints read while playing, and seen moving |
+| 32, 64, 96 studs with a diver | Pass, pictures from one spot |
+| Route | Head stays within 45 studs of the lane's middle, Z 94 to 336. The 96-stud body does pass over plot fronts, well above them |
+| Made or removed during 22 s of swimming | 0 and 0 |
+| 10 aura switches, 9 size changes | 0 made by the switches; always one dragon, 232 objects |
+| Aura off | Nothing left on, sound included |
+| Stage removed and returned | 0 dragons, then 1. It would then have been watched twice; fixed and checked |
+| Absurd sizes (−5, one billion) | Held to 10 and 120 |
+| Reduced Motion (temporary switch, taken out) | Body, clip, trails and lightning stop. A shockwave ring could freeze on screen when the level changed; fixed, then checked again: no ring in 24 s, even when switched on mid-wave |
+| Swimming through it | Pass, not pushed aside |
+| Prompts T and Y | Did not appear at first, because the stage loads after the script. Fixed, then pressed for real. The server's values did not change |
+| Phone, simulated | Pass: touch chose the lighter level by itself |
+| Install tool run twice | Pass: 9,940 objects both times |
+| Sound | Loads and plays. **I cannot hear it, so please judge how it sounds** |
+
+Not tested: a real phone, two real clients side by side, a gamepad on the two prompts.
+
+### Speed
+
+Hovering in full view, Automatic graphics, 8 s each, two rounds.
+
+| | Frame | Worst | Triangles | Draw calls | GPU, 1st round | GPU, 2nd round |
+|---|---|---|---|---|---|---|
+| No dragon | 16.67 ms | 19.3 | 385k to 390k | 547 to 560 | 0.84 ms | 2.80 ms |
+| Dragon, aura off | 16.67 ms | 18.8 | 401k to 402k | 568 to 586 | 1.32 ms | 2.93 ms |
+| Aura, phone level | 16.67 ms | 19.1 | 400k to 402k | 603 to 635 | 1.65 ms | 2.96 ms |
+| Aura, full | 16.66 ms | 18.8 | 402k to 403k | 639 to 640 | 2.49 ms | 3.01 ms |
+
+Lowest graphics, swimming:
+
+| | Frame | Worst | Triangles | Draw calls |
+|---|---|---|---|---|
+| No dragon | 16.67 ms | 18.8 | 97k | 187 |
+| Dragon, aura off | 16.67 ms | 18.5 | 108k | 186 |
+| Aura on | 16.67 ms | 18.9 | 108k | 232 |
+
+- Frames are capped at 60 a second. No frame passed 20 ms in these runs.
+- GPU time climbed through the first round whatever was shown, so trust the second. There, the full aura costs about 0.1 ms.
+- Scripts: about 0.08 ms a frame for the body and 0.02 to 0.04 ms for the aura.
+- One 8 s swimming run had 17 slow frames, the worst 249 ms. The Studio view changed size at some point during that measuring, which is the likely cause. Three repeats of 17 s had one slow frame in all, 20.0 ms. They ran at graphics level 10 in the smaller view.
+- Simulated phone: 16.67 ms, worst 18.9, 108k triangles, 152 draw calls. That is this computer, not a phone.
+
+### Remaining issues
+
+- The importer fault will come back if the GLB is imported again. Run the tool's `straighten` on the new clip.
+- Roblox runs beam pictures up the picture, not across it. Lunara's `Soft` beams may therefore fade at their ends instead of their sides. Seen while building this; Lunara was not changed.
+- Between strikes the antlers have no lightning, on purpose.
+- Bright water makes glow look paler than on a dark background.
+- The dragon and Lunara are both on show, so the lobby is busier than the real game would be.
+
+Captures: `Captures/11e-tidecrown/`, all from Studio's simulated 1080p screen except `phone.jpg` and the import picture. High graphics and the full aura were set for the 1080p ones. The side, rear and aura-off pictures were taken before the eye gleam moved inward to the iris. The prompts are not visible in captures.
+
+**Next task:** owner and ChatGPT review of 11E.
 
 ## 11B | Lunara, premium creature showcase · 2026-12-23
 

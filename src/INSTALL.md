@@ -37,6 +37,11 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/LunaraShowcase/LunaraBody.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraBody` | ModuleScript |
 | `src/StarterPlayerScripts/LunaraShowcase/LunaraAura.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraAura` | ModuleScript |
 | `src/StarterPlayerScripts/LunaraShowcase/LunaraArt.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraArt` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/TidecrownConfig.luau` | `ReplicatedStorage.SeaEgg.TidecrownConfig` | ModuleScript |
+| `src/StarterPlayerScripts/TidecrownShowcase/init.client.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownBody.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownBody` | ModuleScript |
+| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownAura.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownAura` | ModuleScript |
+| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownSound.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownSound` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -116,6 +121,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/TuneReef09C.luau` | `ServerStorage.SeaEggTools.TuneReef09C` | ModuleScript |
 | `tools/PlaceTidegarden.luau` | `ServerStorage.SeaEggTools.PlaceTidegarden`, run last | ModuleScript |
 | `tools/PlaceLunara.luau` | run as a command in Edit, not stored in the place | ModuleScript |
+| `tools/PlaceTidecrown.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
@@ -279,3 +285,20 @@ The skins must be made in Edit: a client script may not set the maps of a Surfac
 
 - Run time, each client: one `Workspace.Lunara` folder per stage, removed with its tag.
 - Rollback: place version 111.
+
+## Tidecrown showcase (Task 11E)
+
+1. Import `Models/Tidecrown/Tidecrown.glb` with Studio's 3D importer, owner kxcxine, one unit = one stud, "Keep Zero Influence Bones" and "Anchored" ticked. Move the result into the folder `ServerStorage.TidecrownImport` as `Scene`.
+2. The importer leaves the clip facing the wrong way. Run `straighten(clip, scene)` from `tools/PlaceTidecrown.luau`, keep the result beside it as `Tidecrown_Swim`, upload that and put its id in `TidecrownConfig.Swim`. The saved place already has all of this.
+3. Install the five scripts at the paths above.
+4. In Edit mode, run `build()` from a required clone of `tools/PlaceTidecrown.luau`. It checks size and bones, builds `ReplicatedStorage.SeaEgg.TidecrownModel` and puts `TidecrownStage` in `Workspace.SeaEggSanctuary`. `build("remove")` takes the stage away. Rebuilding the sanctuary also removes the stage, so run `build()` again afterwards.
+
+| Asset | Id |
+|---|---|
+| Mesh | 122652995858051 |
+| Texture | 104530946605938 |
+| Swim clip, corrected | 116667190374595 |
+
+- Pictures are Lunara's Flow, Star, Bubble and Ripple. Sounds are listed in `TidecrownConfig`.
+- Run time, each client: one `Workspace.Tidecrown` folder per stage, removed with its tag, and one `Workspace.TidecrownPanel` with the two test prompts.
+- Rollback: place version 118.

@@ -925,7 +925,7 @@ local function thrift(model: Instance)
 			end
 			if f.Name == "GateCliffs" and name == "Blossom" then
 				d:SetAttribute("FarAt", 470)
-				d:SetAttribute("Deep", 250)
+				d:SetAttribute("Deep", 215)
 				d:AddTag("SeaEggNear")
 				continue
 			elseif f.Name == "HangingReef" and (name:find("^Vine") or name:find("^Island")) and d.Name ~= "Rock" then
@@ -943,7 +943,7 @@ local function thrift(model: Instance)
 				end
 				for _, shape in { d, far } do
 					shape:SetAttribute("FarAt", if home then 1100 else 300)
-					shape:SetAttribute("Deep", if f.Name == "GateCliffs" then 230 elseif home then 300 else nil)
+					shape:SetAttribute("Deep", if f.Name == "GateCliffs" then 195 elseif home then 300 else nil)
 					shape:SetAttribute("Soonest", if home then 700 else 220)
 				end
 				d:AddTag("SeaEggNear")

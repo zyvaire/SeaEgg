@@ -52,6 +52,18 @@ local kinds: { [string]: Kind } = {
 		near = 5, far = 13,
 		hatch = { style = "Celestial", reveal = 5, main = rgb(150, 96, 255), second = rgb(255, 226, 150), bright = rgb(255, 248, 226), dark = rgb(14, 8, 44) },
 	},
+	Riftfang = {
+		renderer = "Riftfang", mesh = 17.74,
+		studs = { Small = 30, Normal = 40, Large = 50, Huge = 60, Titanic = 70 },
+		body = "Solid", ahead = 0, behind = 0, across = 0.59, up = 0.37, down = 0.3,
+		held = 6.5, ghost = 12,
+		skins = {
+			Silver = "rbxassetid://76681517806442", Golden = "rbxassetid://105483942798495", Diamond = "rbxassetid://80255285515594",
+			Rainbow = "rbxassetid://118083211824446", Abyssal = "rbxassetid://84883902099715",
+		},
+		near = 4.5, far = 10,
+		hatch = { style = "Rift", reveal = 4.8, main = rgb(255, 88, 12), second = rgb(255, 184, 44), bright = rgb(255, 240, 196), dark = rgb(14, 7, 9) },
+	},
 }
 
 return table.freeze({

@@ -35,6 +35,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ReplicatedStorage/SeaEgg/LunaraConfig.luau` | `ReplicatedStorage.SeaEgg.LunaraConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/TidecrownConfig.luau` | `ReplicatedStorage.SeaEgg.TidecrownConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/ExoticConfig.luau` | `ReplicatedStorage.SeaEgg.ExoticConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/RiftfangConfig.luau` | `ReplicatedStorage.SeaEgg.RiftfangConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/ExoticRoute.luau` | `ReplicatedStorage.SeaEgg.ExoticRoute` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/CollectionIndex.luau` | `ServerScriptService.SeaEgg.CollectionIndex` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchExotic.luau` | `...Collection.HatchExotic` | ModuleScript |
@@ -45,6 +46,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/Exotics/TidecrownBody.luau` | `...Collection.Exotics.TidecrownBody` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/TidecrownAura.luau` | `...Collection.Exotics.TidecrownAura` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/TidecrownSound.luau` | `...Collection.Exotics.TidecrownSound` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/Riftfang.luau` | `...Collection.Exotics.Riftfang` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/RiftAura.luau` | `...Collection.Exotics.RiftAura` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/Lunara.luau` | `...Collection.Exotics.Lunara` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/LunaraBody.luau` | `...Collection.Exotics.LunaraBody` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/LunaraAura.luau` | `...Collection.Exotics.LunaraAura` (Exotics is a Folder) | ModuleScript |
@@ -93,6 +96,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/HatchSupernova.luau` | `...Collection.HatchSupernova` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchMoves.luau` | `...Collection.HatchMoves` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchLines.luau` | `...Collection.HatchLines` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchStage.luau` | `...Collection.HatchStage` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchRift.luau` | `...Collection.HatchRift` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchDirector.luau` | `...Collection.HatchDirector` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchCollapse.luau` | `...Collection.HatchCollapse` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
@@ -132,6 +137,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PlaceLunara.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/PlaceTidecrown.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/PlaceExotics.luau` | `ServerStorage.SeaEggTools.PlaceExotics` | ModuleScript |
+| `tools/PlaceRiftfang.luau` | `ServerStorage.SeaEggTools.PlaceRiftfang` | ModuleScript |
 | `tools/CheckReefRoutes.luau` | `ServerStorage.SeaEggTools.CheckReefRoutes` | ModuleScript |
 | `tools/TestPlayerData.luau` | `ServerStorage.SeaEggTools.TestPlayerData` | ModuleScript |
 | `tools/TestReefLayouts.luau` | `ServerStorage.SeaEggTools.TestReefLayouts` | ModuleScript |
@@ -270,6 +276,25 @@ Install the eight new scripts at the paths above, then update `BaseServer`, `Inv
 - Repairing a record: `Docs/DATA-RECOVERY.md`.
 - Rollback: place version 105.
 
+## Riftfang (Task 12A)
+
+1. Import `Models/Riftfang/Riftfang.glb` with Studio's 3D importer (one unit = one stud, "Keep Zero Influence Bones" and "Anchored" ticked). Put the result in `ServerStorage.RiftfangImport` as `Scene`, with its clip beside it.
+2. The clip needs `straighten` from `PlaceRiftfang` before it is uploaded. The id below is the corrected one.
+3. Import `RiftfangEgg.glb`; its shell goes to `ServerStorage.ReefPolish.RiftfangEgg`.
+4. Install the scripts at the paths above. In Edit mode run `build()` of a required clone of `PlaceRiftfang`, then a required clone of `PlaceExotics` with `("RiftfangEgg")`.
+
+| Asset | Id | Mutation picture | Id |
+|---|---|---|---|
+| Creature mesh | 133084165959855 | Silver | 76681517806442 |
+| Creature texture | 91073462998748 | Golden | 105483942798495 |
+| Swim clip | 77809372147317 | Diamond | 80255285515594 |
+| Egg mesh | 95577999931494 | Rainbow | 118083211824446 |
+| Egg texture | 127270679880808 | Abyssal | 84883902099715 |
+
+Sounds, all by Pro Sound Effects in Roblox's library: 9125842137, 9114630281 (growl), 9112823552, 9112823563 (rumble), 9113220485 (eruption), 9113605893 (rush of water).
+
+Rollback: place version 162.
+
 ## Giant owned creatures (Task 11F)
 
 1. The models of Tasks 11B and 11E must be in the place (`LunaraModels`, `TidecrownModel`).
@@ -284,7 +309,7 @@ Install the eight new scripts at the paths above, then update `BaseServer`, `Inv
 | Tidecrown Rainbow | 123005614141388 | | |
 
 - Drawn by `tools/MakeExoticTextures.pl`, kept in `Models/Exotics/Textures`.
-- Studio switches, on Workspace: `SeaEggForceEgg` (`TidecrownEgg`, `LunaraEgg`), `SeaEggForceSize`, `SeaEggForceMutation`. Unset in the saved place.
+- Studio switches, on Workspace: `SeaEggForceEgg` (`TidecrownEgg`, `LunaraEgg`, `RiftfangEgg`), `SeaEggForceSize`, `SeaEggForceMutation`. Unset in the saved place.
 - New giants: `Docs/EXOTIC-CREATURES.md`.
 - Rollback: place version 127.
 

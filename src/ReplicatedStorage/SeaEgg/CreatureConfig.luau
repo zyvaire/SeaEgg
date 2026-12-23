@@ -41,6 +41,7 @@ local species: { [string]: Species } = {
 	-- size. Rarity and income are those of the best reef creature until the economy is balanced.
 	Tidecrown = { name = "Tidecrown", rarity = "Mythical", income = 200, model = "Tidecrown", finished = true, weight = 5200, scale = 1, radius = 5, hover = 4, motion = moored },
 	Lunara = { name = "Lunara", rarity = "Mythical", income = 200, model = "Lunara", finished = true, weight = 3400, scale = 1, radius = 5, hover = 4, motion = moored },
+	Riftfang = { name = "Riftfang", rarity = "Mythical", income = 200, model = "Riftfang", finished = true, weight = 4600, scale = 1, radius = 5, hover = 4, motion = moored },
 }
 
 export type Rarity = { order: number, colour: Color3 }

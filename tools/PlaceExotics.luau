@@ -1,7 +1,8 @@
 -- Studio command, Edit mode only. Run a required clone; safe to run again. It
 --   1. takes away the two showcase stages of Tasks 11B and 11E,
 --   2. makes the still models of the exotics that hands, hotbar, preview and index use, in SeaEgg.Models.Creatures,
---   3. makes their eggs in SeaEgg.Models.Eggs, from the original Crown and Lunar Blender shells and light round them.
+--   3. makes their eggs in SeaEgg.Models.Eggs, from their supplied Blender shells with light round them.
+--      Riftfang itself is made by PlaceRiftfang.
 -- The supplied meshes, imports and the models that swim are only read, never changed.
 local CollectionService = game:GetService("CollectionService")
 local shared = game.ReplicatedStorage.SeaEgg
@@ -10,6 +11,7 @@ local rgb = Color3.fromRGB
 local EGGS = {
 	TidecrownEgg = { main = rgb(0, 190, 255), second = rgb(255, 186, 30), rings = 2 },
 	LunaraEgg = { main = rgb(168, 116, 255), second = rgb(255, 236, 190), rings = 2 },
+	RiftfangEgg = { main = rgb(255, 96, 18), second = rgb(255, 196, 60), rings = 0, whole = true },
 }
 
 local function replace(folder: Instance, model: Model)
@@ -84,7 +86,7 @@ local function egg(name: string)
 	shell.Name = "Shell"
 	shell:ClearAllChildren()
 	still(shell)
-	shell.Size *= 2.5 / shell.Size.Y
+	shell.Size *= if look.whole then 1 else 2.5 / shell.Size.Y -- Riftfang's keeps its size: its horns stand above the egg
 	shell.CFrame = CFrame.identity
 	shell.PivotOffset = CFrame.identity
 	shell.Parent = model
@@ -166,9 +168,15 @@ local function decorate()
 	return count
 end
 
-return function(): string
+-- With the name of one egg, only that egg is made and nothing else is touched.
+return function(only: string?): string
 	assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
-	for _, name in {"TidecrownEgg", "LunaraEgg", "ReefGarden"} do source(name) end
+	if only then
+		assert(EGGS[only], "No such egg")
+		egg(only)
+		return only .. " ready"
+	end
+	for _, name in {"TidecrownEgg", "LunaraEgg", "RiftfangEgg", "ReefGarden"} do source(name) end
 	local plots = decorate()
 	local gone = 0
 	for _, tag in { "TidecrownStage", "LunaraStage" } do
@@ -182,5 +190,5 @@ return function(): string
 	for name in EGGS do
 		egg(name)
 	end
-	return `{gone} stages removed, 2 creatures and 2 eggs ready, {plots} reefs decorated`
+	return `{gone} stages removed, 2 creatures and 3 eggs ready, {plots} reefs decorated`
 end

@@ -1,8 +1,78 @@
 # Sea Egg | Handoff
 
-Current task: 11F.3 — permanent saving verified on the real development data store, hotbar saved, labels cleaned up. Awaiting owner and ChatGPT review.
+Current task: 12A — Riftfang, the volcanic leviathan, is in the game as an owned giant. Awaiting owner and ChatGPT review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12A | Riftfang, the volcanic leviathan · 2026-12-23
+
+Branch `task/12a-riftfang`, on top of `art/12a-riftfang`. Pull request base: `task/11f3-permanent-saving`. Place saved as **version 171**. **Version 162 is the rollback point.** Not published, not merged. No other creature started. Its egg is in **no spawn table**: only the Studio switch `SeaEggForceEgg = "RiftfangEgg"` lays it.
+
+### Changed
+
+| Path | Change |
+|---|---|
+| `Models.Creatures.Riftfang`, `Models.Eggs.RiftfangEgg` | The supplied meshes and textures, geometry untouched: 11,572 and 4,220 triangles, ten bones, one 4 s clip |
+| `EggConfig`, `CreatureConfig`, `ExoticConfig` | Riftfang rows: Mythical, 200 Shells/s before size and mutation, 30 / 40 / 50 / 60 / 70 studs, five mutation pictures |
+| `RiftfangConfig` (new) | Embers, steam, heat, sounds and hatch settings |
+| `Collection.Exotics.Riftfang` (new) | The supplied renderer, plus three calls: aura, voice, and the wide jaw while hatching |
+| `Collection.Exotics.RiftAura` (new) | Embers from five vents, steam bubbles from the gills, wavering hot water over the back |
+| `Collection.HatchRift` (new) | The volcanic hatch |
+| `Collection.HatchStage` (new) | Types and helpers moved unchanged out of `HatchExotic`, so both can use them |
+| `HatchExotic` | Knows the `Rift` style. `Tide` and `Celestial` are unchanged |
+| `TidecrownSound` | Can be given other sounds. Tidecrown still uses its own |
+| `tools/PlaceRiftfang` (new), `tools/PlaceExotics` | Build the creature; build one named egg without touching anything else |
+| `tools/TestPlayerData`, `TestReefLayouts`, `CheckExoticStorage` | Riftfang added |
+
+The saving system was not changed.
+
+**Swim clip.** Studio's importer turned the mesh and bones half a turn but not the clip, as it did for Tidecrown. `PlaceRiftfang.straighten` turns the keys to match. Checked against the GLB at three frames: at most 0.00004 studs off.
+
+### Hatch
+
+Shaking, orange fractures up the shell and across the sand, a magma pool, black rocks lifting, rings of water closing in, burst at 3.4 s, jaws wide open, a round wave along the sand, then the magma fades into the normal aura. The owner's camera follows; nobody else's camera moves. Reduced Motion gets a quiet version without camera or shaking. Phones get fewer rocks, jets and embers.
+
+### Observed results
+
+| Check | Storage | Result |
+|---|---|---|
+| Theft with real key presses: hold E, swim home past the guardian, "Egg secured" | Mock | Works. The start point beside the nest was set by the test |
+| Hatch and placing by mouse click, 200 Shells/s, collecting, pick-up, index | Mock | Works |
+| Two clients: theft, hatch, Large Golden, place, collect 7,660 Shells, everyone leaves, **rejoin** | **Real development store** | Same id, size, mutation, weight, spot and lane. The other player saw it swim and could not pick it up. The test pet was then removed |
+| `CheckExoticStorage`, three giants | **Real development store**, own test key | PASS |
+| `TestPlayerData` | Mock | 51 of 51 |
+| `TestReefLayouts`, 1,000 mixed reefs, three ways | None | 0 to the bag, lost, doubled, moved or touching |
+| `CheckReefRoutes` | None | PASS |
+| All six looks | None | Pictures load and show; see captures |
+
+**Inside its owner's reef.** The outermost points of every bone, in poses from the whole swim clip with banking, at 240 places on both lanes:
+
+| Length | Closest to the edge of the reef |
+|---|---|
+| 30 | 5.7 studs inside |
+| 40 | 7.4 |
+| 50 | 9.1 |
+| 60 | 10.8 |
+| 70 | 11.6 |
+
+Hatching, on the saved version: 25 real hatches (five sizes, four corners and the middle, mock storage), measured in every drawn frame. All stayed inside; the closest came to 2.7 studs from the edge. An earlier run had one 60-stud hatch 0.5 studs over, so the way out was given more margin and all 25 were run again.
+
+**Speed, on this PC only:** an empty reef and one with five Riftfangs in view both ran at 16.7 ms a frame, 95% within 17.8. That is Studio's 60 frames cap, so spare time is unknown.
+
+Also seen working: iPhone 7 and Galaxy A16 in Studio's simulator, the second at the lowest graphics. Reduced Motion while swimming: clip, embers, steam, heat, wakes and lights stop; the gills keep a steady glow. No script errors in any run.
+
+### Remaining issues
+
+- **Sound was not listened to.** The hum, rush and growl were seen playing at the right moments. Volume and character need a person's ears.
+- Heated water is drawn as wavering light ribbons. It does not bend the picture behind it.
+- Physical phone: not tested. The device's own Reduced Motion setting: not switched; the hatch was tested with the `SeaEggHatchFX` attribute and the swimmer by passing the same flag.
+- During a hatch in a full reef another giant can swim in front of the owner's camera.
+- In a hatch the shark can come up with its back to the camera, depending on where its route starts.
+- Weight (4,600 KG base) and income (200) are placeholders, like the other two giants'.
+
+Captures: `Captures/12a-riftfang/`, 23 screenshots and three videos.
+
+**Next task:** the owner hatches a Riftfang in the development place with sound on, and says whether the roar, eruption and camera feel right.
 
 ## 11F.3 | Permanent saving, proven on real storage · 2026-12-23
 

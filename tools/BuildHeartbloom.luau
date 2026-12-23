@@ -154,6 +154,10 @@ end
 local function put(name: string, x: number, z: number, turn: number?, size: number?, skin: string?, up: number?): Instance?
 	return make(name, CFrame.new(x, floorAt(x, z) + (up or 0), z) * CFrame.Angles(0, math.rad(turn or 0), 0), size or 1, skin)
 end
+-- BuildReefArt lays out the world now and borrows single pieces from here.
+function Tool.into(model: Instance, parent: Instance)
+	root, group = model, parent
+end
 function Tool.swap(name: string): number
 	root = workspace.SeaEggHeartbloom
 	local n = 0
@@ -284,7 +288,7 @@ local function garden(kind: string, x: number, z: number, turn: number, size: nu
 		end
 	end
 end
-Tool.garden, Tool.put, Tool.cliff, Tool.tree, Tool.make, Tool.solid = garden, put, cliff, tree, make, solid
+Tool.garden, Tool.put, Tool.cliff, Tool.tree, Tool.make, Tool.solid, Tool.clam = garden, put, cliff, tree, make, solid, clam
 
 -------------------------------------------------------------------- the world
 function Tool.home()

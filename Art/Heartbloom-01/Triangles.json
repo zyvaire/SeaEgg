@@ -1,21 +1,21 @@
 {
   "Heartbloom": {
-    "Reef": 12284,
-    "Braid": 1748,
-    "Canopy": 17160,
-    "Pendants": 1680,
-    "Heart": 944
+    "Reef": 18676,
+    "Braid": 6582,
+    "Canopy": 16940,
+    "Pendants": 3864,
+    "Heart": 1298
   },
   "PlateCoral": {
-    "PlateCoral": 768
+    "PlateCoral": 1496
   },
   "Staghorn": {
-    "Staghorn": 444
+    "Staghorn": 1108
   },
   "TubeSponge": {
-    "TubeSponge": 276
+    "TubeSponge": 324
   },
   "Kelp": {
-    "Kelp": 204
+    "Kelp": 318
   }
 }

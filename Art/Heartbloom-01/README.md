@@ -1,12 +1,13 @@
-# SeaEgg · Heartbloom Reef 01
+# SeaEgg · Heartbloom Reef 01 · Revision 2
 
 ![Blender front](Previews/Heartbloom.jpg)
 ![Four standalone models](Previews/Garden.jpg)
+![Side detail](Previews/Side.jpg)
 ![Rear detail](Previews/Reverse.jpg)
 
 ## Studio handoff
 
-Use the existing development checkout. Keep all local changes. Fetch origin art/heartbloom-01 and bring in only Art/Heartbloom-01 from that branch into the active development branch. Check for conflicting local files first. The art branch starts from main and does not contain the latest gameplay work. Do not switch the game to this branch, merge or publish.
+This revision supersedes b98b37f. If the old models are already in Studio, replace their mesh and palette references in place and preserve placements. Use the existing development checkout. Keep all local changes. Fetch origin art/heartbloom-01 and bring in only Art/Heartbloom-01 from that branch into the active development branch. Check for conflicting local files first. The art branch starts from main and does not contain the latest gameplay work. Do not switch the game to this branch, merge or publish.
 
 1. Import Exports/Heartbloom.fbx as a single model with five separate anchored meshes and shared origin. Preserve relative transforms. Use the embedded palette with white tint. If missing, apply Exports/Palette.png as the colour texture to each mesh. Preserve the authored UVs. The Blender front faces negative Y with Z up.
 2. Start at 80 studs total height, uniform scale. Place once on the outer sanctuary ledge, upper right of the Veilwing swimming shot, golden heart facing plots. Leave the scallop gate visible. Sink the lowest rocks just into terrain. Keep the entire footprint outside fences, swimming lanes and placement zones.

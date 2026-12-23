@@ -774,7 +774,7 @@ end
 function Tool.finish()
 	-- The two far corners of home, where open water showed between the walls of rock.
 	folder("CornerCliffs")
-	rocks("STSPSTTSP")
+	rocks("STSPSTTSPSTTS")
 	for _, s in { -1, 1 } do
 		bluff(if s < 0 then 1 else 3, s * 214, -44, 7.4, s * 135, 2)
 		bluff(if s < 0 then 3 else 2, s * 252, -66, 11.6, s * 128, 2)
@@ -783,6 +783,11 @@ function Tool.finish()
 	-- A low step behind the first two plots, over the end of the sand.
 	for i, c in { { 1, -104, 3.8 }, { 3, -2, 4.3 }, { 2, 98, 3.6 } } do
 		bluff(c[1], c[2], -47, c[3], 180 + (i - 2) * 6, 1)
+	end
+	-- A low step in front of the bare mound on both sides of the gate.
+	for _, s in { -1, 1 } do
+		bluff(if s < 0 then 2 else 1, s * 158, 556, 4.4, s * 14, 0)
+		bluff(if s < 0 then 1 else 3, s * 196, 551, 5, s * 40, 1)
 	end
 	folder("HomeStands")
 	-- Along both long sides: never the same thing twice in a row, never the same distance apart, never opposite each other.

@@ -91,6 +91,8 @@ local function repair(item: any, userId: number): string?
 		local spot = item.placement
 		if item.placed ~= true or type(spot) ~= "table" or not (finite(spot.x) and finite(spot.z) and finite(spot.yaw)) then
 			item.placed, item.placement = false, nil -- safe in the bag
+		elseif not (finite(spot.lane) and spot.lane >= 0 and spot.lane < 1000 and spot.lane % 1 == 0) then
+			spot.lane = nil -- none yet, or damaged: PlacementService gives it one
 		end
 	end
 	return nil

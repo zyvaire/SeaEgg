@@ -334,6 +334,49 @@ return function()
 	end
 	check("giants that find no open water go to the bag, none are lost, and no two share a berth", #list == 12 and #stay >= 2 and #stay < 12 and apart, #stay .. " of 12 swim")
 
+	-- Lanes: a giant comes back to the very path it swam
+	list = { giant("l1", "Tidecrown", "Large", "Normal", -20, 50), giant("l2", "Lunara", "Normal", "Normal", 20, 50), giant("l3", "Tidecrown", "Small", "Normal", 0, 100) }
+	Placement.settle(nil, list)
+	local fine = list[1].placed and list[2].placed and list[3].placed
+	check("giants from a save without lanes are all given one", fine and list[1].placement.lane and list[2].placement.lane and list[3].placement.lane)
+	-- As if bought in another order: the smallest was put down first and has the pick of the lanes.
+	local order = { list[3], list[2], list[1] }
+	for _, item in order do
+		item.placement.lane = nil
+	end
+	for i, item in order do
+		local others = {}
+		for j = 1, i - 1 do
+			others[j] = { species = order[j].species, size = order[j].size, berth = order[j].placement.lane }
+		end
+		item.placement.lane = Route.find(item.species, item.size, others)
+	end
+	store, mock, clock = setup()
+	s1 = store.session(1, "A")
+	l1 = store.load(s1, never, quiet)
+	l1.data.inventory.items = list
+	local left = Schema.copy(list)
+	store.save(s1, l1.data, true, never)
+	back = store.load(store.session(1, "B"), never, quiet)
+	Placement.settle(nil, back.data.inventory.items)
+	fine = #back.data.inventory.items == 3
+	for i, item in back.data.inventory.items do
+		fine = fine and item.placed and same(item.placement, left[i].placement)
+	end
+	check("lanes, spots and turns come back identical after a visit", fine)
+	back.data.inventory.items[1].placement.lane = "x"
+	back.data.inventory.items[2].placement.lane = -4.5
+	back.data.inventory.items[3].placement.lane = 999
+	local mended = Schema.read(back.data, 1, clock.t)
+	Placement.settle(nil, mended.inventory.items)
+	fine = #mended.inventory.items == 3 and #mended.recovery == 0
+	used = {}
+	for _, item in mended.inventory.items do
+		fine = fine and item.placed and item.placement.lane ~= nil and not used[item.placement.lane]
+		used[item.placement and item.placement.lane or -1] = true
+	end
+	check("damaged lanes are mended and every giant stays in the reef", fine)
+
 	copy:Destroy()
 	table.insert(lines, 1, `{#lines - failed} of {#lines} passed`)
 	return table.concat(lines, "\n")

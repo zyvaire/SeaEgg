@@ -42,17 +42,16 @@ end
 function CreatureService.swimmers(player: Player): { ExoticRoute.Swimmer }
 	local list = {}
 	for _, creature in CreatureService.placed(player) do
-		local part = parts[creature.id]
-		local berth = part and part:GetAttribute("Berth") :: number?
-		if berth then
+		local berth = (creature.placement :: Items.Placement).lane
+		if berth and ExoticConfig.Kinds[creature.species] then
 			table.insert(list, { species = creature.species, size = creature.size, berth = berth })
 		end
 	end
 	return list
 end
 
--- `berth` is where a giant swims (ExoticRoute). It keeps it until it is picked up or its owner leaves.
-function CreatureService.show(base: BaseService.Base, creature: Items.Creature, berth: number?)
+-- A giant swims in the lane kept with its placement, this time and every time its owner comes back.
+function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
 	local spot = creature.placement
 	if not spot or parts[creature.id] then
 		return
@@ -76,7 +75,7 @@ function CreatureService.show(base: BaseService.Base, creature: Items.Creature, 
 	part:SetAttribute("X", spot.x)
 	part:SetAttribute("Z", spot.z)
 	if ExoticConfig.Kinds[creature.species] then
-		part:SetAttribute("Berth", berth or 0)
+		part:SetAttribute("Berth", spot.lane or 0)
 	end
 	part:AddTag("SeaEggCreature")
 	parts[creature.id] = part

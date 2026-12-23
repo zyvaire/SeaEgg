@@ -15,11 +15,13 @@ local ShellIcon = require(script.Parent.ShellIcon)
 type Line = { frame: GuiObject, text: TextLabel, edge: UIStroke, height: number, from: number, open: number, extra: { GuiObject } }
 export type Label = {
 	gui: BillboardGui,
-	level: number, -- 0 nothing, 1 name and waiting Shells, 2 everything
+	level: number, -- 0 nothing, 1 the name, 2 with the waiting Shells, 3 everything, 4 with how to collect
 	lift: number, -- pixels above its usual place, to clear a neighbour's label
-	width: () -> number,
+	slide: number, -- pixels sideways, to stay whole at the edge of the screen
+	width: (level: number) -> number,
 	height: (level: number) -> number, -- in pixels before scaling
 	setEarned: (amount: number) -> (),
+	pop: () -> (), -- a small bounce when it is collected
 	update: (dt: number, scale: number, calm: boolean) -> (),
 }
 export type Info = { species: string, rarity: string, mutation: string, size: string, income: number, own: boolean }
@@ -48,7 +50,18 @@ function Labels.tint(label: TextLabel, rarity: string, mutation: string)
 end
 
 local GOLD = Color3.fromRGB(255, 214, 92)
-local TALL = 90
+local WIDE, TALL = 360, 130
+local BIG, SMALL = 24, 17 -- the two sizes of lettering, and their outlines
+local BIG_EDGE, SMALL_EDGE = 3, 2.5
+
+-- Dark colours, such as Abyssal's purple, are lifted until they stand out from the water.
+local function clear(colour: Color3): Color3
+	local light = 0.3 * colour.R + 0.59 * colour.G + 0.11 * colour.B
+	return if light < 0.68 then colour:Lerp(Color3.new(1, 1, 1), (0.68 - light) / (1 - light)) else colour
+end
+local function amountText(amount: number): string
+	return if amount >= 10_000 then Format.short(amount) else Format.full(amount)
+end
 local holder: ScreenGui? = nil
 
 function Labels.creature(part: BasePart, info: Info, height: number, distance: number): Label
@@ -56,7 +69,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "CreatureLabel"
 	gui.Adornee = part
-	gui.Size = UDim2.fromOffset(250, TALL)
+	gui.Size = UDim2.fromOffset(WIDE, TALL)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.SizeOffset = Vector2.new(0, 0.5)
 	gui.MaxDistance = distance
@@ -82,34 +95,41 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	end
 	local earned: TextLabel? = nil
 	if info.own then
-		local text = line(21, GOLD, 2.5, 1)
+		line(SMALL, UiKit.Teal, SMALL_EDGE, 4).Text = "SWIM CLOSE TO COLLECT"
+		local text = line(BIG, GOLD, BIG_EDGE, 2)
 		text.Name = "Earned"
 		text.AutomaticSize = Enum.AutomaticSize.X
-		text.Size = UDim2.fromOffset(0, 23)
+		text.Size = UDim2.fromOffset(0, BIG + 2)
 		text.Position = UDim2.new(0.5, 12, 1, 0)
-		local icon = ShellIcon.new(text, 22)
+		local icon = ShellIcon.new(text, BIG + 1)
 		icon.AnchorPoint = Vector2.new(1, 0.5)
 		icon.Position = UDim2.new(0, -5, 0.5, 0)
-		table.insert(lines[1].extra, icon)
+		table.insert(lines[2].extra, icon)
 		earned = text
 	end
-	line(15, UiKit.Green, 2, 2).Text = `+{Format.full(info.income)} Shells/s`
-	line(13, CreatureConfig.Rarities[info.rarity].colour, 2, 2).Text =
+	line(SMALL, UiKit.Green, SMALL_EDGE, 3).Text = `+{amountText(info.income)} Shells/s`
+	line(SMALL, clear(CreatureConfig.Rarities[info.rarity].colour), SMALL_EDGE, 3).Text =
 		`{info.rarity:upper()}{if info.size == "Normal" then "" else " · " .. info.size:upper()}`
-	local title = line(20, UiKit.Cream, 2.5, 1)
+	local title = line(BIG, UiKit.Cream, BIG_EDGE, 1)
 	title.Name = "Title"
 	title.Text = Items.creatureName(info.species, info.mutation):upper()
 	Labels.tint(title, info.rarity, info.mutation)
+	title.TextColor3 = clear(title.TextColor3)
 	gui.Parent = holder
 
 	local label: Label
-	local settled, written, raised = -1, "", 0
+	local settled, written, raised, slid, popped = -1, "", 0, 0, -1
 	label = {
 		gui = gui,
 		level = 0,
 		lift = 0,
-		width = function()
-			return math.max(110, title.TextBounds.X / zoom.Scale) + 14
+		slide = 0,
+		width = function(level)
+			local widest = 110
+			for _, l in lines do
+				widest = if level >= l.from then math.max(widest, l.text.TextBounds.X / zoom.Scale) else widest
+			end
+			return widest + 14
 		end,
 		height = function(level)
 			local total = 0
@@ -119,20 +139,26 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 			return total
 		end,
 		setEarned = function(amount)
-			local text = Format.full(math.floor(amount + 1e-6))
+			local text = amountText(math.floor(amount + 1e-6))
 			if earned and written ~= text then
 				written = text
 				earned.Text = text
 			end
 		end,
+		pop = function()
+			popped = os.clock()
+		end,
 		update = function(dt, scale, calm)
-			zoom.Scale = scale
-			if raised ~= label.lift then
-				raised += (label.lift - raised) * (if calm then 1 else 1 - math.exp(-9 * dt))
-				if math.abs(label.lift - raised) < 0.5 then
-					raised = label.lift
+			local bounce = if calm then 1 else math.clamp((os.clock() - popped) / 0.35, 0, 1)
+			zoom.Scale = scale * (1 + 0.25 * math.sin(bounce * math.pi))
+			if raised ~= label.lift or slid ~= label.slide then
+				local step = if calm then 1 else 1 - math.exp(-9 * dt)
+				raised += (label.lift - raised) * step
+				slid += (label.slide - slid) * step
+				if math.abs(label.lift - raised) < 0.5 and math.abs(label.slide - slid) < 0.5 then
+					raised, slid = label.lift, label.slide
 				end
-				gui.SizeOffset = Vector2.new(0, 0.5 + raised / TALL)
+				gui.SizeOffset = Vector2.new(slid / WIDE, 0.5 + raised / TALL)
 			end
 			if settled == label.level then
 				return

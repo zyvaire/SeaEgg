@@ -10,6 +10,7 @@ local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
+local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local UiKit = require(shared:WaitForChild("UiKit"))
 local ExoticView = require(script.Parent:WaitForChild("Exotics"):WaitForChild("ExoticView"))
@@ -23,9 +24,12 @@ local pickRemote = shared:WaitForChild("Remotes"):WaitForChild("PickUpCreature")
 local FULL_WITHIN = 130 -- moved every frame
 local SEEN_WITHIN = 320 -- moved every third frame; farther ones wait
 local DETAIL_WITHIN = 46 -- the whole label
+local EARNED_WITHIN = 75 -- the name and what is waiting; farther out only the name
 local NAME_WITHIN = 110
 local DETAIL_MOST = 3 -- whole labels at once; the rest keep a name
 local NAME_MOST = 8
+local DETAIL_MOST_SMALL, NAME_MOST_SMALL = 2, 5 -- the same on a phone
+local HINTS = 3 -- collections after which nobody needs telling how
 local LIFT_MOST = 110 -- pixels a name may move up to stay clear of its neighbours
 local CHEER_FOR = 0.9
 
@@ -57,6 +61,7 @@ CreatureView.onPickedUp = nil :: ((at: Vector3) -> ())?
 local living: { [Instance]: Living } = {}
 local grounds: { [Instance]: PlacementRules.Ground } = {}
 local frame = 0
+local collections = 0
 
 ------------------------------------------------------------------ room to move
 -- Neighbours share the space between them, so their paths can never cross.
@@ -134,7 +139,8 @@ local function add(part: Instance)
 		pick.RequiresLineOfSight = false
 		pick.KeyboardKeyCode = Enum.KeyCode.E
 		pick.GamepadKeyCode = Enum.KeyCode.ButtonY
-		pick.UIOffset = Vector2.new(0, 50)
+		pick.ObjectText = Items.creatureName(read("Species"), read("Mutation"))
+		pick.Style = Enum.ProximityPromptStyle.Custom -- drawn by PromptView
 		pick.Triggered:Connect(function()
 			local at = body.Position
 			local called, ok, why = pcall(function()
@@ -250,7 +256,8 @@ end
 
 ------------------------------------------------------------------ labels
 -- Close creatures, and the one being looked at, get the whole label. One that would cover a more important label
--- shrinks to its name, then moves up until it is clear. Only one with no room at all is left out.
+-- shrinks to its name, then moves up until it is clear. Only one with no room at all is left out. The same goes for the
+-- buttons and counters on the screen.
 local function rankLabels(camera: Camera, scale: number)
 	local eye = camera.CFrame
 	local ranked = {}
@@ -260,7 +267,7 @@ local function rankLabels(camera: Camera, scale: number)
 		local away = gap.Magnitude
 		local facing = if away > 1 then gap.Unit:Dot(eye.LookVector) else 1
 		if away < NAME_WITHIN and facing > 0.2 then
-			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level == 2 then 0.85 else 1)
+			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level >= 3 then 0.85 else 1)
 			table.insert(ranked, { creature = creature, rank = rank, away = away, at = body })
 		else
 			creature.label.level = 0
@@ -269,18 +276,25 @@ local function rankLabels(camera: Camera, scale: number)
 	table.sort(ranked, function(a, b)
 		return a.rank < b.rank
 	end)
-	local taken: { Rect } = {}
-	local whole = 0
-	for i, entry in ranked do
+	local taken = UiKit.controls()
+	local small = UiKit.compact()
+	local names, details = if small then NAME_MOST_SMALL else NAME_MOST, if small then DETAIL_MOST_SMALL else DETAIL_MOST
+	local shown, whole, wide = 0, 0, camera.ViewportSize.X
+	for _, entry in ranked do
 		local label = entry.creature.label
 		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
 		local size = scale * CreatureView.labelScale(entry.away)
 		local function fits(level: number, most: number): (Rect?, number)
-			local half, height = label.width() * size / 2, label.height(level) * size
+			local half, height = label.width(level) * size / 2, label.height(level) * size
+			if top.X < -half or top.X > wide + half then
+				return nil, 0 -- its creature is out of sight
+			end
+			local middle = math.clamp(top.X, half, math.max(half, wide - half))
+			label.slide = middle - top.X
 			local lift = 0
 			for _ = 1, #taken + 1 do
 				local bottom = top.Y - lift
-				local box = Rect.new(top.X - half, bottom - height, top.X + half, bottom)
+				local box = Rect.new(middle - half, bottom - height, middle + half, bottom)
 				local blocker: Rect? = nil
 				for _, other in taken do
 					if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
@@ -298,28 +312,27 @@ local function rankLabels(camera: Camera, scale: number)
 			end
 			return nil, 0
 		end
-		local level = if i > NAME_MOST then 0 elseif entry.away < DETAIL_WITHIN and whole < DETAIL_MOST then 2 else 1
-		local box, lift = nil, 0
-		if level > 0 then
-			box, lift = fits(level, if level == 2 then 0 else LIFT_MOST)
+		local level = if shown >= names then 0 elseif entry.away < DETAIL_WITHIN and whole < details then 3 elseif entry.away < EARNED_WITHIN then 2 else 1
+		if level == 3 and whole == 0 and collections < HINTS and (Shells.earned(entry.creature.part:GetAttribute("ItemId") :: string) or 0) >= 1 then
+			level = 4
 		end
-		if not box and level == 2 then
-			level = 1
-			box, lift = fits(1, LIFT_MOST)
+		local box, lift = nil, 0
+		while level > 0 and not box do
+			box, lift = fits(level, if level >= 3 then 0 else LIFT_MOST)
+			level -= if box then 0 else 1
 		end
 		if box then
 			label.lift = lift
-		end
-		if box then
 			table.insert(taken, box)
-			whole += if level == 2 then 1 else 0
+			shown += 1
+			whole += if level >= 3 then 1 else 0
 		end
-		label.level = if box then level else 0
+		label.level = level
 	end
 end
 
 function CreatureView.labelScale(away: number): number
-	return math.clamp(1.12 - away / 150, 0.62, 1)
+	return math.clamp(1.12 - away / 150, 0.72, 1)
 end
 
 -- The server's part for one creature, and where its body is now.
@@ -336,6 +349,9 @@ function CreatureView.cheer(part: BasePart)
 	local creature = living[part]
 	if creature then
 		creature.cheered = os.clock()
+		collections += 1
+		creature.label.setEarned(Shells.earned(part:GetAttribute("ItemId") :: string) or 0) -- at once, not at its next turn
+		creature.label.pop()
 	end
 end
 
@@ -343,7 +359,7 @@ function CreatureView.update(dt: number)
 	frame += 1
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
-	local scale = if UiKit.compact() then 0.82 else 1
+	local scale = if UiKit.compact() then 0.88 else 1
 	if frame % 8 == 0 then
 		rankLabels(camera, scale)
 	end

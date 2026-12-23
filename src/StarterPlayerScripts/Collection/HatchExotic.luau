@@ -23,6 +23,7 @@ local TidecrownConfig = require(shared:WaitForChild("TidecrownConfig"))
 local EggEffects = require(script.Parent.Parent:WaitForChild("EggClient"):WaitForChild("EggEffects"))
 local ExoticTypes = require(script.Parent:WaitForChild("Exotics"):WaitForChild("ExoticTypes"))
 local ExoticView = require(script.Parent.Exotics:WaitForChild("ExoticView"))
+local TidecrownBody = require(script.Parent.Exotics:WaitForChild("TidecrownBody"))
 local HatchDirector = require(script.Parent:WaitForChild("HatchDirector"))
 local HatchLines = require(script.Parent:WaitForChild("HatchLines"))
 local HatchSupernova = require(script.Parent:WaitForChild("HatchSupernova"))
@@ -39,6 +40,7 @@ type Stage = {
 	plan: ExoticRoute.Plan, ring: ExoticRoute.Path, -- where it will swim, in the world
 	inside: (at: Vector3, room: number) -> Vector3, -- the nearest spot with that much room to the fence
 	clear: (at: Vector3, room: number) -> Vector3, -- the same, brought out in front of the clam or the trainer
+	past: (at: Vector3) -> number, -- how far a place is beyond the water of the reef; less than 0 inside it
 	view: () -> Vector3,
 }
 type Show = {
@@ -114,6 +116,7 @@ end
 ------------------------------------------------------------------ Tidecrown: water and golden lightning
 local STRIKES = { 1.05, 1.7, 2.3, 2.75, 3.25 }
 local SPANS = 4
+local SWAY = 0.1 -- water the beating tail and its fin need beyond the resting spine, in its own lengths
 
 -- Ropes of running water: each a few curved beams end to end, with a bright thread inside.
 type Rope = { points: { Attachment }, wide: { Beam }, core: { Beam }, shown: number }
@@ -186,15 +189,32 @@ local function tide(stage: Stage): Show
 	local reachDown = ExoticConfig.Kinds[stage.hatch.species].down * studs
 	local mouth = stage.clear(stage.inside(stage.ground, math.max(stage.plan.side, reachDown) + 3), studs * 0.3 + 2)
 	local shift = mouth - stage.ground
-	-- Where on its round it joins: far enough to straighten out, and ahead of where it is going.
-	local join, best = 0, math.huge
+	-- Where on its round it joins: far enough to straighten out, and ahead of where it is going. Its tail swings wide as it
+	-- levels out, so the best place is the first of these where the whole body stays inside the fence on the way.
+	local places = {}
 	for i = 0, 35 do
 		local s = i / 36 * math.max(1, stage.plan.round)
 		local at = stage.ring(s)
 		local gap = (at.Position - mouth) * Vector3.new(1, 0, 1)
-		local cost = math.abs(gap.Magnitude - math.max(26, studs * 0.7)) / 20 - (if gap.Magnitude > 1 then gap.Unit:Dot(at.LookVector) else 0) * 1.6
-		if cost < best then
-			join, best = s, cost
+		places[i + 1] = { s = s, cost = math.abs(gap.Magnitude - math.max(26, studs * 0.7)) / 20 - (if gap.Magnitude > 1 then gap.Unit:Dot(at.LookVector) else 0) * 1.6 }
+	end
+	table.sort(places, function(a, b)
+		return a.cost < b.cost
+	end)
+	local join, least = places[1].s, math.huge
+	for _, place in places do
+		local climb, long = rising(mouth, stage.ring, place.s, 1.15)
+		local over = -math.huge
+		for k = 1, 8 do -- from standing straight up to swimming level
+			for _, at in TidecrownBody.trace(studs, climb, long * 0.5 + k / 8 * (long * 0.5 + studs)) do
+				over = math.max(over, stage.past(at))
+			end
+		end
+		if over < least then
+			join, least = place.s, over
+		end
+		if over < -SWAY * studs then
+			break
 		end
 	end
 	local path, reach = rising(mouth, stage.ring, join, 1.15)
@@ -535,6 +555,11 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 				end
 			end
 			return PlacementRules.toWorld(origin, x, z, 0, 0).Position
+		end,
+		past = function(at)
+			local x, z = PlacementRules.toLocal(origin, at)
+			local water = ExoticConfig.Water
+			return math.max(math.abs(x) - water.side, water.front - z, z - water.back)
 		end,
 		view = function()
 			return workspace.CurrentCamera.CFrame.Position

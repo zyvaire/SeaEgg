@@ -1,8 +1,117 @@
 # Sea Egg | Handoff
 
-Current task: 11F.1 — polish and quality control of the giant creatures. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store, blocked until Studio API access is allowed.
+Current task: 11F.2 — saving, placement and final gameplay corrections. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still blocked: saving against the real data store, until Studio API access is allowed on the development place.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11F.2 | Saving, placement and final gameplay corrections · 2026-12-23
+
+Branch `task/11f2-saving-placement`. Pull request base: `task/11f1-polish-studio`. Place saved as **version 157**. **Version 141 is the rollback point.** Not published, not merged. No new creatures, biomes, models or uploaded assets.
+
+**Real saving is still not proven.** The data store answers "Studio access to APIs is not allowed" (502, code 7), checked at the start and the end. `CheckExoticStorage` and the real cross-session test were **not run**. Every saving result below uses mock storage.
+
+To unblock it, the owner does this in the development place only:
+
+1. Open SeaEggDev in Studio.
+2. File > Game Settings > Security (called Experience Settings in newer versions).
+3. Turn on **Enable Studio Access to API Services**, then Save.
+
+Studio then writes to `SeaEggPlayers_Dev_v1`, and `CheckExoticStorage` to `SeaEgg_QA_ExoticRoundTrip_v1`. `DataConfig.LivePlaces` is empty and Studio always uses the development store, so no live record can be reached.
+
+### Changed
+
+| Path | Change |
+|---|---|
+| `Items`, `ExoticRoute`, `PlacementService`, `CreatureService`, `ProfileSchema` | A giant's lane is saved with its spot as `placement.lane`. Older saves get a lane on their next visit. A damaged one is replaced |
+| `HatchExotic`, `TidecrownBody` | The hatching Tidecrown joins its circle where its whole body, tail included, stays inside the fence |
+| `EggConfig`, `GuardianBrain` | Each guardian has its own warning, speed, first attack and reach |
+| `GuardianVisual`, `EggClient`, `EggHud` | Guardians pull back and shudder before lunging. "X is waking up!", "DODGE!", "DODGED!" |
+| `Labels`, `CreatureView`, `UiKit`, `Hotbar`, `ShellHud`, `Placement`, `TouchControls` | Labels: two letter sizes, thick outlines, no overlaps, never over buttons or past the screen edge |
+| **New** `Collection.PromptView`, `EggService` | Steal and pick-up prompts in the game's style, always in one clear place |
+| **New** `tools/TestReefLayouts`; `tools/TestPlayerData` | 1,000 random reefs; three new lane checks |
+
+### Creatures on rejoin
+
+**Cause:** the lane was not saved. On rejoin all lanes were handed out again, biggest first, not in the order the player had placed them. Some reefs that fitted before then did not.
+
+**Result:** 1,000 random full reefs (4,117 giants) on the final code, each reloaded with saved lanes, as an older save, and with damaged lanes: **0 to the bag, 0 lost, 0 doubled, 0 moved, 0 touching.** An earlier run of 10,000 reefs gave the same. Slowest reload 4 ms.
+
+### Saving, with mock storage
+
+- `TestPlayerData`: **47 of 47**.
+- Four real test clients quit while hatching, collecting, placing and picking up, in three rounds: at once; with the first three saves refused; with a save that arrived but was reported as failed. 12 of 12 kept every item once, none lost or doubled, and 12 of 12 came back identical.
+- A load that kept failing: the player was sent away, never let in, and the record stayed untouched.
+- Rapid reconnects, two servers and expired locks are part of the 47 checks, not a live test.
+- List: `Captures/11f2-saving-placement/saving-test-results.txt`.
+
+### Giants inside the reef
+
+Measured in studs past ±56; the fence stands at 56.6.
+
+| | Before | After |
+|---|---|---|
+| Titanic Tidecrown hatching, worst | 3.0 over | at most 0.1 |
+| Large Tidecrown at the back, worst | 1.9 over | at most 0.1 |
+
+After: 150 Tidecrown hatches (5 sizes, 15 spots with gate, corners, sides, centre and every station, both water layers). Nothing touches the clam or trainer. Lunara (5 sizes, 6 spots, both layers) and all swimming laps of both were already inside. Nothing was shrunk or raised.
+
+### Guardians
+
+Order from home: **Ember Lion** (162 studs from safety), **King Puffer** (212), **Moon Manta** (278). Diver: speed 22, dash 44 for 0.3 s every 2 s. Carrying slows it 5% Small, 15% Normal, 20% Large.
+
+Scripted diver with starting stats. "Wait" is seconds before leaving the nest.
+
+| Guardian, warning before > after | Before | After |
+|---|---|---|
+| Ember Lion, 1.5 > 2.2 s | Wait 0: home. Wait 2: Small, Normal and Normal dodging all caught, without a visible attack | Wait 0 and 2: Small, Normal, Large home. Wait 3: Normal and Large home, closest 13. Wait 4: all three **caught**, always by a lunge |
+| King Puffer, 1.85 > 1.7 s | Wait 2: Normal and Large home. Wait 3: Normal caught | Wait 0 and 2: Small, Normal, Large home. Wait 3: Normal **caught**, Large caught even dodging |
+| Moon Manta, 1.5 s | Wait 0: Small, Normal, Large home. Wait 2: Normal caught | Wait 0: Small and Normal home, Large **caught** unless dashing. Wait 1.5: Normal caught swimming straight, home when dodging; Large home when dashing. Wait 2: Small caught |
+
+The lion is now the kindest and the manta clearly the hardest. A Large egg dodging the manta was caught in one run. **Whether it feels right needs a person.**
+
+### Labels and prompts
+
+- Two letter sizes instead of four, both larger. Dark purples are lifted so they stand out. 10,000 and up is shortened (180.3K).
+- Near creatures show everything, farther ones name and Shells, the farthest only the name. A phone shows fewer.
+- Until three collections the nearest label says "SWIM CLOSE TO COLLECT".
+- 24 camera views each: phone 98 labels, 0 over buttons, 0 overlapping, 1 slightly past the edge. Desktop 134 labels, 0 over buttons, 2 briefly overlapping while moving, 1 past the edge.
+- Collecting starts 10 studs before the creature and answered 0.27 to 0.48 s after arrival. The label now drops to zero and bounces at once.
+- Steal and pick-up work with a held key and a held button.
+
+### Other checks
+
+| Check | Result |
+|---|---|
+| Two real clients, **final code** | The other player could not pick up, place, hatch or collect in the reef. Both saw the same giants. Both hatched at once, own cameras only, no errors. The one who left came back with items and index identical |
+| Eight reefs | 39 giants drawn on all eight, on one client. **Eight real players were not run**: it would need about 28 GB of memory. Four real clients was the most |
+| Rapid placing and picking up | 80 quick requests and 60 at once: 6 of 6 items, none doubled |
+| Four exotic hatches at once, twice | Inside the fence, 60 frames a second, one frame of 32 ms |
+| Reduced Motion, 4 giant hatches | Inside the fence. Uses the project's own switch, not the system setting |
+| Memory | 16 hatches: same number of parts, 3,553 to 3,526 MB |
+
+| Speed, 1080p, capped at 60 | Frame | 95% within | CPU | GPU | Draw calls |
+|---|---|---|---|---|---|
+| 11F.1, six giants | 16.64 ms | 17.99 | 8.09 | 4.02 | 834 |
+| Four giants | 16.65 | 17.82 | 6.69 | 5.24 | 787 |
+| Four hatches at once | 16.72 | 17.85 | 7.77 | 6.47 | 1256 |
+| 39 giants, eight reefs | 16.65 | 17.78 | 6.46 | 5.68 | 560 |
+| Lowest graphics, four giants | 16.64 | 17.83 | - | - | 344 |
+| Simulated Galaxy A16 | 16.68 | 17.94 | 5.19 | - | 311 |
+
+The scenes differ from 11F.1's, so this shows the frame rate holds, not that it became faster.
+
+**Physical phone: not tested.** The Galaxy A16 was simulated on this computer, which checks layout, not a phone's speed or touch.
+
+### Remaining issues
+
+- Real saving, see above.
+- The hotbar's order is not saved. Items come back, but may sit in other slots.
+- A full reef can refuse one more giant ("Water"). It stays in the bag.
+- Not tested: a real phone, eight players, a gamepad, how the chases feel to a person.
+
+Captures: `Captures/11f2-saving-placement/`, all from Studio. In the chase videos a script steers the diver and turns the camera towards the guardian. For the rejoin pictures, Play was stopped and started again with the record the game had saved in mock storage. Asset ids are unchanged, see `src/INSTALL.md`.
+
+**Next task:** the owner allows Studio API access on the development place, then `CheckExoticStorage` and a real cross-session rejoin are run.
 
 ## 11F.1 | Polish and quality control · 2026-12-23
 

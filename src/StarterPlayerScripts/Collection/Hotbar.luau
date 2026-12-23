@@ -88,6 +88,7 @@ bar.Position = UDim2.new(0.5, 0, 1, -10)
 bar.BackgroundTransparency = 1
 bar.AutomaticSize = Enum.AutomaticSize.XY
 bar.Parent = screen
+UiKit.keepClear(bar)
 local row = Instance.new("UIListLayout")
 row.FillDirection = Enum.FillDirection.Horizontal
 row.SortOrder = Enum.SortOrder.LayoutOrder

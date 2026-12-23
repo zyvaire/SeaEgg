@@ -5,6 +5,7 @@
 export type Guardian = {
 	name: string,
 	ChaseSpeed: number,
+	Sprint: { speed: number, beyond: number }?, -- how fast it swims while the diver is farther ahead than that
 	Acceleration: number,
 	ReturnSpeed: number,
 	TurnSpeed: number, -- degrees per second
@@ -14,6 +15,8 @@ export type Guardian = {
 	Rise: number, -- how far it lifts off the bed before it swims
 	Radius: number, -- kept clear of solid rock and sand
 	CatchRadius: number, -- from its body centre to the diver's centre
+	TouchRadius: number?, -- the same while it is not lunging, when that is less: then only a lunge really catches
+	Keep: number?, -- while chasing it holds back this far from the diver, and lunges from there
 	FirstLunge: number, -- no lunge until this long after the chase starts
 	LungeRange: number,
 	LungeWindup: number, -- slows down with its mouth open
@@ -32,11 +35,12 @@ export type EggKind = { name: string, species: string, model: string, finished: 
 
 local KingPuffer: Guardian = {
 	name = "King Puffer",
-	ChaseSpeed = 20,
+	ChaseSpeed = 19.5,
+	Sprint = { speed = 25, beyond = 30 }, -- a quick thief still feels it coming, without being caught for it
 	Acceleration = 30,
 	ReturnSpeed = 30,
 	TurnSpeed = 170,
-	WakeTime = 0.5,
+	WakeTime = 0.7,
 	AngryTime = 1,
 	SettleTime = 1.4,
 	Rise = 4,
@@ -44,7 +48,7 @@ local KingPuffer: Guardian = {
 	CatchRadius = 10.5,
 	FirstLunge = 2,
 	LungeRange = 21,
-	LungeWindup = 0.55,
+	LungeWindup = 0.65,
 	LungeAimTime = 0.2,
 	LungeSpeed = 40,
 	LungeTime = 0.5,
@@ -56,20 +60,36 @@ local KingPuffer: Guardian = {
 	TireMax = 28,
 }
 
--- Reuse King Puffer's wake, chase, catch and recovery tuning for this art pass.
-local ember = table.clone(KingPuffer)
-ember.name = "Ember Lion"
-local moon = table.clone(KingPuffer)
-moon.name = "Moon Manta"
--- Give first-time divers a longer reaction window only at the starter nest.
--- Keep the two cloned guardians and server catch validation unchanged.
-KingPuffer.WakeTime = 0.85
-KingPuffer.FirstLunge = 2.8
-KingPuffer.LungeWindup = 0.78
-KingPuffer.ChaseSpeed = 19
+-- The farther in the nest, the harder its guardian. Ember Lion's is the first a new diver meets: a long warning, slower than a
+-- diver with a Normal egg, and it always pulls back before it strikes. Standing still, swimming into it or a late start
+-- still ends in its mouth.
+local EmberLion = table.clone(KingPuffer)
+EmberLion.name = "Ember Lion"
+EmberLion.WakeTime, EmberLion.AngryTime = 0.9, 1.3
+EmberLion.ChaseSpeed = 18.5
+EmberLion.FirstLunge = 0.6
+EmberLion.LungeRange = 22
+EmberLion.LungeWindup = 0.85
+EmberLion.LungeCooldown = 3
+EmberLion.RecoverTime = 1.3
+EmberLion.TouchRadius = 6
+EmberLion.Keep = 16
+
+-- The last one is faster than anyone carrying an egg. Getting home takes a dodge or well-timed dashes.
+local MoonManta = table.clone(KingPuffer)
+MoonManta.name = "Moon Manta"
+MoonManta.WakeTime, MoonManta.AngryTime = 0.5, 1
+MoonManta.ChaseSpeed, MoonManta.Sprint = 21.5, nil
+MoonManta.FirstLunge = 1.5
+MoonManta.LungeRange = 23
+MoonManta.LungeWindup = 0.5
+MoonManta.LungeSpeed = 46
+MoonManta.LungeCooldown = 2
+MoonManta.RecoverTime = 0.9
+
 local nests: { [string]: Nest } = {
-	EmberGarden = { guardian = ember, biome = "CoralReef" },
-	MoonBasin = { guardian = moon, biome = "CoralReef" },
+	EmberGarden = { guardian = EmberLion, biome = "CoralReef" },
+	MoonBasin = { guardian = MoonManta, biome = "CoralReef" },
 	CoralReef = { guardian = KingPuffer, biome = "CoralReef" },
 }
 

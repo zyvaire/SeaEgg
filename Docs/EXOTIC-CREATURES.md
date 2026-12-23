@@ -57,4 +57,4 @@ Add a function to `STYLES` in `Collection/HatchExotic.luau` and name it in `hatc
 
 ## Limits for all of them
 
-`Budget`, `Modest` (phones) and `Quiet` in `ExoticConfig`: nearest giants first, the rest are bodies without effects. A reef holds at most as many as fit without touching; the server refuses more ("Water").
+`Budget`, `Modest` (phones) and `Quiet` in `ExoticConfig`: nearest giants first, the rest are bodies without effects. A reef holds at most as many as fit without touching; the server refuses more ("Water"). A giant's lane is saved with its spot, so a reef comes back as it was left. After changing sizes, routes or `Phases`, run `tools/TestReefLayouts.luau`: lanes that no longer fit are handed out again.

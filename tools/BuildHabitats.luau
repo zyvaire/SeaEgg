@@ -56,7 +56,7 @@ function Tool.put(name: string, at: CFrame, size: number, parent: Instance, far:
 				p:SetAttribute("FarAt", far)
 				p:AddTag("SeaEggNear")
 			end
-			if p.Size.Magnitude < 10 then
+			if p.Size.Magnitude < 6 then -- the rest gets a real shadow, so that it sits on the sand
 				p.CastShadow = false
 			end
 		end
@@ -159,13 +159,72 @@ end
 -- from place to place while playing.
 function Tool.look(): string
 	local L, reef = game:GetService("Lighting"), workspace.SeaEggSanctuary
-	L.Brightness, L.ShadowSoftness = 3, 0.2
-	L.Ambient, L.OutdoorAmbient = rgb(112, 124, 156), rgb(140, 146, 176)
+	L.Brightness, L.ShadowSoftness, L.ExposureCompensation = 2.45, 0.24, -0.08
+	L.Ambient, L.OutdoorAmbient = rgb(83, 96, 132), rgb(111, 122, 153)
 	local air = L:FindFirstChildWhichIsA("Atmosphere", true) :: Atmosphere
-	air.Color, air.Decay, air.Density, air.Haze = rgb(40, 150, 205), rgb(16, 84, 160), 0.36, 1.8
+	air.Color, air.Decay, air.Density, air.Haze, air.Glare = rgb(22, 113, 167), rgb(7, 53, 119), 0.335, 1.65, 0.12
 	local tint = L:FindFirstChild("SeaEggTint", true) :: ColorCorrectionEffect
-	tint.TintColor, tint.Contrast, tint.Saturation = rgb(255, 250, 240), 0.07, 0.02
-	reef.Ground.SandFloor.Color, reef.Water.Surface.Color = rgb(250, 188, 108), rgb(22, 104, 132)
+	tint.TintColor, tint.Brightness, tint.Contrast, tint.Saturation = rgb(244, 249, 255), -0.015, 0.11, 0.055
+	local bloom = L:FindFirstChildWhichIsA("BloomEffect") :: BloomEffect
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 24, 1.15
+	reef.Ground.SandFloor.Color, reef.Water.Surface.Color = rgb(244, 176, 100), rgb(10, 73, 104)
+	-- The surface is higher than before, so that the Heartbloom fits under it. How high anyone can swim has not changed.
+	local water = reef.Water
+	local top = water.Surface :: BasePart
+	top.Position = V(top.Position.X, 290, top.Position.Z)
+	for _, name in { "SunGlow", "Horizon" } do
+		local glow = water[name] :: BasePart
+		glow.Position = V(glow.Position.X, 288, glow.Position.Z)
+	end
+	-- A second, smaller bright place over the far reef.
+	local second = water:FindFirstChild("SunGlow2")
+	if second then
+		second:Destroy()
+	end
+	second = water.SunGlow:Clone()
+	second.Name, second.Position, second.Parent = "SunGlow2", V(24, 288, 760), water
+	for _, beam in second:GetChildren() do
+		if beam:IsA("Beam") then
+			beam.Transparency = NumberSequence.new(0.72)
+		end
+	end
+	-- Soft hills of light and shade in the wide sand, so that it is not one flat colour.
+	local sand = reef.Ground.SandFloor :: BasePart
+	local dunes = sand:FindFirstChild("Dunes") :: Texture? or Instance.new("Texture")
+	dunes.Name, dunes.Texture, dunes.Face = "Dunes", "rbxasset://textures/water/normal_08.dds", Enum.NormalId.Top
+	dunes.StudsPerTileU, dunes.StudsPerTileV, dunes.Transparency, dunes.Color3 = 230, 180, 0.72, Color3.new(1.5, 0.5, 0.35)
+	dunes.Parent = sand
+	for _, old in top:GetChildren() do
+		if old:IsA("Texture") then
+			old:Destroy()
+		end
+	end
+	-- Roblox's own water ripples. Where a device does not have them, the plain surface and the light on it are left.
+	for i, r in { { "01", 190, 150, 0.1, Color3.new(0.28, 0.62, 1.05), Vector2.new(3.2, 1.7) }, { "08", 410, 330, 0.55, Color3.new(0.7, 0.95, 1.1), Vector2.new(-2.1, 3.4) } } do
+		local sheet = Instance.new("Texture")
+		sheet.Name, sheet.Texture, sheet.Face = "Ripple" .. i, "rbxasset://textures/water/normal_" .. r[1] .. ".dds", Enum.NormalId.Bottom
+		sheet.StudsPerTileU, sheet.StudsPerTileV, sheet.Transparency, sheet.Color3 = r[2] :: any, r[3] :: any, r[4] :: any, r[5] :: any
+		sheet:SetAttribute("Flow", r[6])
+		sheet.Parent = top
+	end
+	-- The far walls of water lean outward: the surface bends down behind the cliffs, so that its edge is never seen.
+	for i, s in { { V(-840, 175, 408), V(-1, 0, 0) }, { V(0, 175, 1490), V(0, 0, 1) }, { V(840, 175, 408), V(1, 0, 0) }, { V(0, 175, -720), V(0, 0, -1) } } do
+		local wall = water["FarWater" .. i] :: BasePart
+		wall:ClearAllChildren()
+		wall.Size, wall.CFrame = V(2048, 2, 464), CFrame.lookAlong(s[1], (s[2] * 400 - V(0, 230, 0)).Unit)
+		for _, sheet in top:GetChildren() do
+			if sheet:IsA("Texture") then
+				sheet:Clone().Parent = wall
+			end
+		end
+	end
+	for _, rim in water.Horizon:GetChildren() do
+		rim:Destroy() -- they used to hide that edge
+	end
+	-- Midnight blue ground round the Moon Manta. The colours are part of ReefTerrain09B too.
+	for slot, c in { [27] = { Enum.Material.Sand, rgb(52, 66, 118) }, [34] = { Enum.Material.Slate, rgb(48, 52, 112) }, [35] = { Enum.Material.Limestone, rgb(62, 78, 134) } } :: { [number]: any } do
+		workspace.Terrain:SetMaterialSlot(slot, c[1], "", c[2])
+	end
 	local n = 0
 	for _, b in reef.Plots:GetDescendants() do
 		if b:IsA("MeshPart") and b.Parent and b.Parent.Name == "ReefPolishBorder" and (#b:GetTags() == 0 or b:HasTag("SeaEggNear")) then

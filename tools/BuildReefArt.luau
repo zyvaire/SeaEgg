@@ -91,7 +91,7 @@ local function make(name: string, at: CFrame, size: number, solid: boolean?): Mo
 			-- Too small to see from far away: no longer drawn past this many studs.
 			p:SetAttribute("FarAt", math.floor(math.clamp(big * 30, 120, 460)))
 			p:AddTag("SeaEggNear")
-			if big < 7 then
+			if big < 4.5 then
 				p.CastShadow = false
 			end
 		elseif p.Name == "Lava" then
@@ -181,9 +181,10 @@ local function heartbloom(at: CFrame, size: number, solid: boolean)
 	-- In front of the heart, so that its face is lit and not its back.
 	local spot = Instance.new("Attachment")
 	spot.Parent = heart
-	spot.WorldPosition = (at * CFrame.new(-0.69 * size, 6.1 * size, -2.6 * size)).Position
+	spot.WorldPosition = (at * CFrame.new(-0.69 * size, 6 * size, -1.37 * size - 16)).Position
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = rgb(255, 196, 96), 3.4 * size, 3, false
+	light.Color, light.Range, light.Brightness, light.Shadows = rgb(255, 196, 96), math.min(3.4 * size, 58), if size > 12 then 7 else 3, false
+	light:AddTag("SeaEggHeartLight") -- ReefLife lets it breathe
 	light.Parent = spot
 	;(tree:FindFirstChild("Canopy") :: BasePart):AddTag("SeaEggCrown")
 	if solid then
@@ -249,6 +250,16 @@ function Tool.home()
 		bluff(c[1], c[2], c[3], c[4], 180, 2)
 	end
 	task.wait()
+	-- A low step in front of the walls of rock, so that the ground climbs from the fences up to the skyline.
+	for i, c in { { 3, 223, 62, 4.4 }, { 2, 224, 168, 4 }, { 1, 222, 262, 4.6 }, { 3, 224, 360, 3.9 }, { 2, 222, 456, 4.5 }, { 1, -224, 70, 4.2 }, { 3, -223, 432, 4.4 }, { 2, -222, 508, 4 } } do
+		bluff(c[1], c[2], c[3], c[4], (if c[2] > 0 then 90 else -90) + (i % 3 - 1) * 9, 1)
+	end
+	-- Giants far out. The water turns them into blue shapes, and the reef goes on behind everything else.
+	folder("FarReef")
+	for i, c in { { 1, 560, 120, 33 }, { 3, 548, 640, 35 }, { 2, -560, 640, 35 }, { 3, -540, -60, 32 }, { 1, 40, -440, 34 }, { 1, -250, 1190, 34 }, { 3, 210, 1200, 35 } } do
+		bluff(c[1], c[2], c[3], c[4], math.deg(math.atan2(c[2], c[3] - 408)) - 180 + (i % 3 - 1) * 8, if i % 2 == 0 then 2 else 1)
+	end
+	task.wait()
 	-- The way out. Low steps toward home on both sides of the shell gate, taller ones behind that look toward the reef.
 	folder("GateCliffs")
 	for _, s in { -1, 1 } do
@@ -261,11 +272,19 @@ end
 
 function Tool.heartblooms()
 	folder("Heartbloom")
-	-- On its own ledge just past the walls, beside the middle plots, where every home sees it. 115 studs tall: the most that
-	-- fits under the surface. The old place by the gate was 570 studs from the first plot, too far to fill any view.
-	heartbloom(facing(-258, FLOOR + 1, 270, -62), 13.9, false)
-	for _, b in { { -224, 188, 15 }, { -214, 338, 16 }, { -226, 208, 11 }, { -324, 176, 24 }, { -326, 366, 24 } } do
-		piece("Blossom", b[1], FLOOR - 0.5, b[2], b[3], b[2] * 3)
+	-- On its own ledge past the walls, beside the middle plots, where every home sees it. 161 studs tall: about a third of the
+	-- picture from the first plot, as in Art/Habitats-03/Previews/Home.jpg. Its branches stay behind the wall, over nobody's reef.
+	heartbloom(facing(-290, FLOOR + 1, 290, -62), 19.5, false)
+	-- Smaller trees round it, each at another height: on the sand, on its own ledge, on the rock beside it.
+	for _, b in { { -216, 172, 14, 0 }, { -213, 372, 15, 0 }, { -232, 206, 10, 9 }, { -226, 352, 9, 7 }, { -262, 150, 22, 24 }, { -276, 420, 24, 20 }, { -352, 128, 30, 34 }, { -372, 470, 32, 30 } } do
+		if b[4] > 15 then
+			bluff(1 + b[2] % 3, b[1], b[2], b[4] / 5, -80, 0, false, FLOOR - 2)
+		end
+		piece("Blossom", b[1], FLOOR - 0.5 + b[4], b[2], b[3], b[2] * 3)
+	end
+	-- Coral at its foot.
+	for i, c in { { -216, 236, 8 }, { -214, 262, 6.4 }, { -217, 292, 9 }, { -215, 320, 7 } } do
+		piece(if i % 2 == 0 then "Bed1" else "Bed2", c[1], FLOOR - 0.6, c[2], c[3], -90 + i * 9 - 22, 420)
 	end
 	if Tool.RouteTree then
 		-- Closes the view along the lane, clear of all three nests and behind anyone who swims home. 64 studs tall.
@@ -296,6 +315,10 @@ function Tool.route()
 	local k = 7.2
 	archway(facing(0, FLOOR - 0.6, 624, 0), k, true)
 	archway(facing(0, FLOOR - 0.6, 624, 180), k * 0.985, false)
+	-- The narrow part before the arch: rock close on both sides and reef overhead, so that the water opens up behind it.
+	for i, c in { { 48, 603, 8.8 }, { -48, 600, 9.4 } } do
+		make(CLIFFS[i * 3], facing(c[1], FLOOR - 1.5, c[2], (if c[1] > 0 then 90 else -90) + i * 7), c[3], true)
+	end
 	-- Middle distance: the rock the arch grows out of, one side lower than the other.
 	for _, s in { -1, 1 } do
 		for i, z in { 612, if s > 0 then 634 else 648 } do -- the Ember Lion's nest needs its way out
@@ -355,7 +378,7 @@ function Tool.reef()
 	make("Arch3", facing(-102, FLOOR - 0.8, 664, -24), 5, true)
 	task.wait()
 	folder("HangingReef")
-	for i, h in { { 58, 134, 706, 4.7 }, { -58, 129, 730, 4.2 }, { -96, 134, 806, 4.6 }, { 40, 134, 836, 4.2 }, { -60, 128, 652, 3.8 }, { 112, 133, 786, 4.4 } } do
+	for i, h in { { 58, 134, 706, 4.7 }, { -58, 129, 730, 4.2 }, { -96, 134, 806, 4.6 }, { 40, 134, 836, 4.2 }, { -60, 128, 652, 3.8 }, { 112, 133, 786, 4.4 }, { 40, 141, 588, 5 }, { -38, 143, 604, 5.6 } } do
 		local at = facing(h[1], h[2], h[3], i * 50)
 		make("Island" .. (i % 3 + 1), at, h[4])
 		box(at * CFrame.new(0, -0.55 * h[4], 0), V(4.4, 1.2, 2.2) * h[4])
@@ -366,6 +389,14 @@ function Tool.reef()
 	end
 end
 
+local function lamp(name: string, at: Vector3, colour: Color3, range: number, bright: number)
+	local spot = Instance.new("Attachment")
+	spot.Name, spot.Parent = name, group:FindFirstAncestorOfClass("Model"):FindFirstChildWhichIsA("BasePart", true)
+	spot.WorldPosition = at
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = colour, range, bright, false
+	light.Parent = spot
+end
 -- Dark stepped rock with falling lava. From where an egg is taken the walls fill the left and the middle of the view; the
 -- gap on the right looks through to the cold blue of the Moon Manta.
 local function caldera(n: number, x: number, z: number, size: number, turn: number)
@@ -395,6 +426,7 @@ function Tool.volcano()
 	folder("Volcano")
 	caldera(1, 150, 688, 10.4, 84)
 	caldera(2, 122, 748, 5.8, 14)
+	caldera(2, 126, 642, 5.2, 132)
 	vent(1, 96, 662, 4.6, 65)
 	vent(2, 36, 712, 4.4, 209)
 	vent(3, 96, 722, 4, 89)
@@ -402,10 +434,10 @@ function Tool.volcano()
 	for i, e in { { 108, 676, 2.6, 80 }, { 108, 702, 3, 96 }, { 84, 736, 3, 160 }, { 62, 734, 2.4, 184 }, { 82, 650, 2.2, 40 }, { 44, 730, 1.8, 210 } } do
 		make("Ember" .. ((i * 2) % 5 + 1), facing(e[1], FLOOR - 0.6, e[2], e[4]), e[3], true)
 	end
-	for i, t in { { 104, 650, 5, 60 }, { 106, 712, 4.8, 96 }, { 76, 731, 5, 176 }, { 50, 724, 4.4, 200 }, { 30, 696, 4.4, 250 }, { 66, 651, 4.2, 10 }, { 104, 736, 5.4, 130 } } do
+	for i, t in { { 104, 650, 5, 60 }, { 106, 712, 4.8, 96 }, { 76, 731, 5, 176 }, { 50, 724, 4.4, 200 }, { 30, 696, 4.4, 250 }, { 66, 651, 4.2, 10 }, { 104, 736, 5.4, 130 }, { 34, 674, 4.8, 292 }, { 84, 648, 4.6, 24 }, { 112, 690, 6, 84 } } do
 		lay(if i % 3 == 0 then "Bed1" else "Bed2", t[1], t[2], t[3], t[4], 220)
 	end
-	for _, p in { { "Staghorn", 34, 690, 8 }, { "Staghorn", 100, 690, 10 }, { "Staghorn", 88, 728, 9 }, { "TubeSponge", 32, 703, 6 }, { "PlateCoral", 101, 682, 8.6 }, { "PlateCoral", 70, 728, 7 } } do
+	for _, p in { { "Staghorn", 34, 690, 8 }, { "Staghorn", 100, 690, 10 }, { "Staghorn", 88, 728, 9 }, { "TubeSponge", 32, 703, 6 }, { "PlateCoral", 101, 682, 8.6 }, { "PlateCoral", 70, 728, 7 }, { "PlateCoral", 36, 680, 6.6 }, { "TubeSponge", 102, 706, 8 }, { "Staghorn", 54, 652, 7 } } do
 		plant(p[1], p[2], p[3], p[4], between(-30, 30) + 60)
 	end
 	-- Warm, and only inside the nest.
@@ -420,11 +452,17 @@ end
 -- King Puffer: everything gold. Moon Manta: everything blue ice.
 function Tool.habitats()
 	folder("Gilded")
-	for i, t in { { -106, 722, 8.6, -92 }, { -100, 748, 7.4, -62 }, { -80, 768, 8.8, -28 }, { -52, 771, 7, 4 }, { -103, 698, 6, -112 }, { -30, 762, 5, 30 } } do
+	for i, t in { { -106, 722, 8.6, -92 }, { -100, 748, 7.4, -62 }, { -80, 768, 8.8, -28 }, { -52, 771, 7, 4 }, { -103, 698, 6, -112 }, { -30, 762, 5, 30 }, { -124, 738, 12.5, -88 }, { -96, 786, 11, -36 }, { -112, 690, 9, -120 } } do
 		lay("Crown" .. (1 + i % 2), t[1], t[2], t[3], t[4])
 	end
+	for i, t in { { -101, 734, 4.6, -90 }, { -88, 758, 4.4, -50 }, { -64, 768, 4.8, -10 }, { -36, 766, 4, 24 } } do
+		lay(if i % 2 == 0 then "Bed1" else "Bed2", t[1], t[2], t[3], t[4], 220)
+		plant("Kelp", t[1] - 4, t[2] + 5, 7 + i)
+	end
 	folder("Moon")
-	for i, t in { { 122, 803, 9.4, 88 }, { 114, 831, 10.4, 44 }, { 84, 846, 9, 12 }, { 54, 845, 10, -14 }, { 34, 826, 6.4, -50 }, { 124, 778, 7, 104 }, { 36, 790, 5, -80 } } do
+	-- A pool of cold light in the nest, so that the guardian stands out from the ice behind it.
+	lamp("MoonPool", V(76, 86, 798), rgb(120, 190, 255), 38, 0.9)
+	for i, t in { { 122, 803, 9.4, 88 }, { 114, 831, 10.4, 44 }, { 84, 846, 9, 12 }, { 54, 845, 10, -14 }, { 34, 826, 6.4, -50 }, { 124, 778, 7, 104 }, { 36, 790, 5, -80 }, { 108, 858, 16, 24 }, { 66, 862, 15, -4 }, { 38, 808, 3.6, -70 }, { 116, 814, 4, 80 }, { 98, 838, 4.4, 30 }, { 62, 839, 4, -10 } } do
 		local ice = lay("Moon" .. (i % 3 + 1), t[1], t[2], t[3], t[4])
 		if ice then
 			(ice:FindFirstChild("Ice") :: BasePart):AddTag("SeaEggCrystal")
@@ -515,8 +553,13 @@ function Tool.plots()
 		for i, z in { 149, 267, 385 } do
 			lay("Grass", s * 46.5, z, 2.8, i * 70, 130)
 			lay("Star", s * 44, z + 5, 2, i * 40, 100)
-			plant("Staghorn", s * 47, z - 3.6, 3.4)
+			-- One group of coral at each corner where two reefs meet. The middle of the lane stays free, 70 studs wide.
+			bed(({ "plate", "tube", "stag", "kelp", "tube", "plate" })[i * 2 - (if s > 0 then 1 else 0)], s * 43, z, s * 90 + i * 25, 0.72)
 		end
+	end
+	for _, s in { -1, 1 } do
+		bed(if s > 0 then "stag" else "plate", s * 43, 506, s * 60, 0.95)
+		bed(if s > 0 then "tube" else "stag", s * 45, 22, s * 90, 0.85)
 	end
 	lay("Bed1", -22, -14, 5.6, 180, 330)
 	lay("Bed2", 20, -14, 6, 170, 330)
@@ -525,7 +568,7 @@ end
 
 -- What is far away costs less. The skyline uses Roblox's lighter version of each mesh. What stands deep in the reef is not drawn
 -- from the other end of home, and the other way round: the water hides it there. The big trees and both arches always stay.
-local LIGHT = { HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true }
+local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true }
 local function thrift(model: Instance)
 	for _, f in model:GetChildren() do
 		for _, d in f:GetDescendants() do
@@ -540,7 +583,7 @@ local function thrift(model: Instance)
 			if name == "Arch1" or d:HasTag("SeaEggNear") or d:HasTag("SeaEggFar") or name == "Heartbloom" and d.Position.Z < 600 then
 				continue
 			end
-			d:SetAttribute("FarAt", if name == "Heartbloom" then 480 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 else 660)
+			d:SetAttribute("FarAt", if name == "Heartbloom" then 480 elseif name:find("^Bluff") and d.Size.Y < 42 then 400 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 else 470)
 			d:AddTag("SeaEggNear")
 		end
 	end

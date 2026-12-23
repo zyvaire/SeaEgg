@@ -195,12 +195,39 @@ function Events.crystals()
 	return true
 end
 
--- A clam shows its pearl, breathes out, and shuts.
+-- What a clam breathes out.
+local function puff(from: BasePart, spot: Vector3)
+	local mouth = Instance.new("Attachment")
+	mouth.Parent = from
+	mouth.WorldPosition = spot
+	local p = Instance.new("ParticleEmitter")
+	p.Texture = "rbxasset://textures/whiteCircle.png"
+	p.Color = ColorSequence.new(Color3.fromRGB(214, 250, 255))
+	p.Size, p.Transparency = NumberSequence.new(0.18, 0.5), NumberSequence.new(0.35, 1)
+	p.Lifetime, p.Speed, p.SpreadAngle = NumberRange.new(2, 4), NumberRange.new(2, 5), Vector2.new(22, 22)
+	p.Acceleration, p.Rate, p.LightEmission = Vector3.new(0, 1.5, 0), 0, 0.4
+	p.Parent = mouth
+	p:Emit(14)
+	task.delay(5, mouth.Destroy, mouth)
+end
+-- An open clam: the pearl glows and it breathes out. One with a lid lifts it first.
 function Events.clam()
 	local clam = nearest("SeaEggClam", 120, 1)[1]
 	local lid = clam and clam:FindFirstChild("ClamLid")
 	if not (lid and lid:IsA("BasePart")) then
-		return false
+		local body = clam and clam:FindFirstChildWhichIsA("BasePart")
+		if not body then
+			return false
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness, glow.Shadows = Color3.fromRGB(255, 236, 206), 12, 0, false
+		glow.Parent = body
+		puff(body, body.Position)
+		play(5, function(k)
+			glow.Brightness = 1.6 * swell(k)
+		end)
+		glow:Destroy()
+		return true
 	end
 	local shut = lid:GetPivot()
 	local puffed = false
@@ -210,15 +237,7 @@ function Events.clam()
 		lid:PivotTo(shut * CFrame.Angles(OPEN * lift, 0, 0))
 		if k > 0.12 and not puffed then
 			puffed = true
-			local p = Instance.new("ParticleEmitter")
-			p.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			p.Color = ColorSequence.new(Color3.fromRGB(214, 250, 255))
-			p.Size, p.Transparency = NumberSequence.new(0.3, 0.8), NumberSequence.new(0.2, 1)
-			p.Lifetime, p.Speed, p.SpreadAngle = NumberRange.new(2, 4), NumberRange.new(2, 5), Vector2.new(22, 22)
-			p.Acceleration, p.Rate, p.LightEmission = Vector3.new(0, 1.5, 0), 0, 0.4
-			p.Parent = lid
-			p:Emit(14)
-			task.delay(5, p.Destroy, p)
+			puff(lid, lid.Position)
 		end
 	end)
 	return true

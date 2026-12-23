@@ -46,6 +46,9 @@ local function measure(item: Item)
 	if item.near and not item.far and not item.shared then
 		limit = math.max(limit, math.min(item.at, item.size * tier.gone)) -- nothing takes its place, so big ones stay
 	end
+	if tier == LOW and item.far and item.near and item.near:GetAttribute("NotOnLow") then
+		limit = 0 -- the simple shape is close enough to the real one to stand in for it all the time
+	end
 	local far = if item.gate then FULL else tier -- the shell gate is a landmark on low graphics too
 	item.limit = limit
 	item.gone = math.max(limit + far.past, item.size * far.gone, far.least)
@@ -58,7 +61,7 @@ local function add(part: Instance, near: boolean)
 	end
 	local model = part.Parent
 	local swims = model ~= nil and model:HasTag("SeaEggSchool")
-	local spot = part.Position
+	local spot = (part:GetAttribute("Spot") or part.Position) :: Vector3 -- two shapes of one thing may have different middles
 	local key: string? = nil
 	if not swims then
 		local name = if near then part.Name else string.gsub(part.Name, "Far$", "")
@@ -307,6 +310,9 @@ task.spawn(function()
 		table.insert(originals, part)
 		if shell and not far and part:HasTag("SeaEggNear") then
 			continue -- its simple partner is copied instead
+		end
+		if part.Transparency == 1 and not far then
+			continue -- the pearl of the old gate only marks the place
 		end
 		local copy = part:Clone()
 		copy:ClearAllChildren()

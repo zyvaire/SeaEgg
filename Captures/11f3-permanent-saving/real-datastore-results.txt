@@ -1,0 +1,41 @@
+REAL DATA STORE RESULTS, 11F.3, 2026-12-23
+Roblox Studio, private experience SeaEggDev. Store SeaEggPlayers_Dev_v1. No mock storage in this file.
+
+CheckExoticStorage: PASS in 2.0 s (store SeaEgg_QA_ExoticRoundTrip_v1, its key removed afterwards).
+
+A. ONE PLAYER, SEPARATE PLAY SESSIONS (Play stopped completely in between, record also read with Play stopped)
+Items: "sum" is a fingerprint of every field of every item, in order.
+
+ 1  old code of 11F.2    record created: 8 items (3 placed, 2 in the bag, 3 eggs), 12,345 Shells, no hotbar in it
+ 2  new code opens it    same 8 ids, sizes, mutations, weights, spots, turns, lanes 0 and 5. Hotbar: free slots, filled in bag order
+                         offline 132.0 s x 6,515/s x 25% = 215,008: paid 215,007.9
+    before leaving       items sum 4170426471  hotbar [puff, -, eggA, eggB, eggC, bagA]  Shells 228,537  uncollected 189,999
+    stored record        items sum 4170426471  hotbar the same                           Shells 228,537
+ 3  next session         items sum 4170426471  hotbar the same, gap in slot 2            Shells 234,649 (3.6 s of offline pay)
+                         collection index and uncollected Shells the same (uncollected goes on growing in play)
+ 4-5 two more sessions   (label tests; items moved on purpose)
+ 6  Play stopped about a second after a Titanic Tidecrown egg was accepted for hatching
+    stored record        items sum 568926533   egg gone, one new creature with the egg's weight (777.125), 8 items
+ 7  next session         items sum 568926533   creature revealed and in the hotbar
+ 8  next session         items sum 568926533   hotbar the same
+ 9  321.9 s later        items sum 568926533   "Welcome back" +548,386 = 321.9 s x 6,815/s x 25%
+
+B. TWO REAL TEST CLIENTS (made-up ids -1 and -2), SIX SEPARATE SERVERS, DISCONNECTING IN THE MIDDLE OF AN ACTION
+ server 1   A quits while hatching: one creature, egg gone         B quits while placing: placed, lane 0       5 and 5 items
+ server 2   both came back with 5 items. First three requests of the final saves failed on purpose. B quits while collecting:
+            Shells arrived                                         (A had nothing placed, so its pick-up is not counted)
+ server 3   both came back. A second server tried to open A's record: kept out, and its save refused ("Lost").
+            Both final saves were stored but reported as failed.   A quits while placing, B while hatching     5 and 5 items
+ server 4   both came back with 5 items, spots, lanes and hotbar as stored
+ server 5   both quit while picking up: in the bag                                                            5 and 5 items
+ server 6   both came back with 5 items, hotbar as stored
+ Doubled items 0, lost items 0, in all of them. From server 2 on, items sums before and after are equal. (On the first
+ return they differ because the game replaced the test's made-up income numbers.)
+
+C. OWNERSHIP, TWO REAL CLIENTS, FINAL CODE
+ B on A's creature and eggs: pick up, place, hatch refused; own egg in A's reef refused; collected 0.
+ B naming A's items for its own hotbar: left out. Both hatched at once: 5 and 5 items, no client errors.
+
+D. A SERVER THAT DIES WITHOUT LETTING GO (QA store, key removed afterwards)
+ While its claim is fresh the next server is kept out. After 301 s (the test moved the clock) the next one gets in with the
+ saved 77 Shells, and a late save from the dead server is refused.

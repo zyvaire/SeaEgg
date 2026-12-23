@@ -92,4 +92,19 @@ function Items.radius(item: Item): number
 	return scale * (if item.kind == "Egg" then EggConfig.EggRadius else CreatureConfig.Species[item.species].radius)
 end
 
+-- A hotbar arrangement: one id per slot, "" for an empty one. Keeps only items `mayHold` accepts, each of them once.
+-- Anything may be passed in; what comes back always has exactly `count` slots.
+function Items.arrangement(from: unknown, count: number, mayHold: (id: string) -> boolean): { string }
+	local slots = table.create(count, "")
+	if type(from) == "table" then
+		for i = 1, count do
+			local id = (from :: any)[i]
+			if type(id) == "string" and id ~= "" and not table.find(slots, id) and mayHold(id) then
+				slots[i] = id
+			end
+		end
+	end
+	return slots
+end
+
 return Items

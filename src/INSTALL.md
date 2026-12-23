@@ -135,7 +135,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/CheckReefRoutes.luau` | `ServerStorage.SeaEggTools.CheckReefRoutes` | ModuleScript |
 | `tools/TestPlayerData.luau` | `ServerStorage.SeaEggTools.TestPlayerData` | ModuleScript |
 | `tools/TestReefLayouts.luau` | `ServerStorage.SeaEggTools.TestReefLayouts` | ModuleScript |
-| `tools/CheckExoticStorage.luau` | not in the place; run a required clone on a Studio server, only once API access is allowed | ModuleScript |
+| `tools/CheckExoticStorage.luau` | `ServerStorage.SeaEggTools.CheckExoticStorage`; run it on a Studio server, needs API access | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
@@ -357,8 +357,16 @@ The stage and showcase scripts below were retired by Task 11F. The import steps 
 ## Saving, placement and prompts (Task 11F.2)
 
 1. Add `Collection.PromptView` and `ServerStorage.SeaEggTools.TestReefLayouts`, and update the scripts listed under 11F.2 in `PROGRESS.md`, all before pressing Play. `Collection` and `EggService` need `PromptView`: without it no prompt is drawn.
-2. On a Play server run `TestPlayerData()` (47 of 47), `TestReefLayouts(1000, 11)` and `CheckReefRoutes()` (both PASS). Edit mode can hold old copies of the modules.
+2. On a Play server run `TestPlayerData()` (51 of 51), `TestReefLayouts(1000, 11)` and `CheckReefRoutes()` (both PASS). Edit mode can hold old copies of the modules.
 3. No new asset, remote or Edit-mode builder.
 
 - Saved data: a placed giant's `placement` may hold `lane`, a whole number. Saves without it still load; an older version of the game ignores it.
 - Rollback: place version 141. Saved as version 157.
+
+## Saved hotbar and labels (Task 11F.3)
+
+1. Update `Items`, `InventoryService`, `ProfileSchema`, `Hotbar`, `Collection`, `Labels`, `CreatureView`, `BaseMarker` and `TestPlayerData` together, before pressing Play. No new remote: `Inventory` also takes `"Arrange"` with the slots.
+2. With "Enable Studio Access to API Services" on, Play uses the real store `SeaEggPlayers_Dev_v1`. Set the Workspace attribute `SeaEggStore` to `"Mock"` for a test that keeps nothing.
+3. On a Play server run `CheckExoticStorage()` from `SeaEggTools`: PASS, and it removes its own key.
+
+- Rollback: place version 157. Saved as version 162. Older code ignores and keeps `inventory.hotbar`.

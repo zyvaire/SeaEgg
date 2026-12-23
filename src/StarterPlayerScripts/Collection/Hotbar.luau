@@ -1,5 +1,6 @@
 --!strict
--- The hotbar and the bag. Slots are this player's own arrangement; what they own and hold comes from the server.
+-- The hotbar and the bag. Slots are this player's own arrangement, kept by the server between visits; what they own and
+-- hold comes from the server.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -13,11 +14,12 @@ local UiKit = require(shared:WaitForChild("UiKit"))
 local IndexView = require(script.Parent:WaitForChild("IndexView"))
 local Labels = require(script.Parent.Labels)
 
-export type State = { items: { Items.Item }, equipped: string?, slots: number, capacity: number }
+export type State = { items: { Items.Item }, equipped: string?, hotbar: { string }?, slots: number, capacity: number }
 type Cell = { button: TextButton, edge: UIStroke, view: ViewportFrame, tag: TextLabel, id: string? }
 
 local Hotbar = {}
 Hotbar.onSelect = nil :: ((id: string?) -> ())?
+Hotbar.onArranged = nil :: ((slots: { string }) -> ())?
 
 local COUNT = ReefConfig.HotbarSlots
 local NUMBERS = {
@@ -28,6 +30,7 @@ local EMPTY_EDGE = Color3.fromRGB(74, 120, 160)
 
 local slots: { string } = table.create(COUNT, "") -- item ids; "" is empty
 local owned: { [string]: Items.Item } = {}
+local arranged: string? = nil -- the slots as the server last heard them; nil until the first update
 local state: State = { items = {}, equipped = nil, slots = ReefConfig.InventorySlots, capacity = ReefConfig.ActiveCreatures }
 
 ------------------------------------------------------------------ pictures
@@ -296,6 +299,14 @@ function Hotbar.isBagOpen(): boolean
 end
 
 ------------------------------------------------------------------ updates
+local function tell()
+	local now = table.concat(slots, "\n")
+	if arranged and arranged ~= now and Hotbar.onArranged then
+		arranged = now
+		Hotbar.onArranged(slots)
+	end
+end
+
 function render()
 	for i, cell in cells do
 		local item = owned[slots[i]]
@@ -319,6 +330,7 @@ function render()
 	end
 	bagCount.Text = `{#bag()}/{state.slots}`
 	refreshBag()
+	tell()
 end
 
 function Hotbar.update(new: State)
@@ -326,6 +338,12 @@ function Hotbar.update(new: State)
 	table.clear(owned)
 	for _, item in bag() do
 		owned[item.id] = item
+	end
+	if not arranged then -- as they left it last time
+		slots = Items.arrangement(new.hotbar, COUNT, function(id)
+			return owned[id] ~= nil
+		end)
+		arranged = table.concat(slots, "\n")
 	end
 	for i, id in slots do
 		if id ~= "" and not owned[id] then

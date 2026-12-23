@@ -377,6 +377,32 @@ return function()
 	end
 	check("damaged lanes are mended and every giant stays in the reef", fine)
 
+	-- The hotbar: the same slots after a visit, empty ones included
+	local Count = require(game.ReplicatedStorage.SeaEgg.ReefConfig).HotbarSlots
+	local function row(slots)
+		return table.concat(slots, ",")
+	end
+	store, mock, clock = setup()
+	s1 = store.session(1, "A")
+	l1 = store.load(s1, never, quiet)
+	l1.data.inventory.items = { creature("h1", false), egg("h2"), creature("h3", false), creature("h4", true), egg("h5") }
+	l1.data.inventory.hotbar = { "h5", "", "h1", "", "", "h2" }
+	store.save(s1, l1.data, true, never)
+	back = store.load(store.session(1, "B"), never, quiet)
+	check("the hotbar comes back slot for slot, gaps included", row(back.data.inventory.hotbar) == "h5,,h1,,,h2", row(back.data.inventory.hotbar))
+	d = readWith(function(p)
+		p.inventory.hotbar = nil
+	end)
+	check("a save from before the hotbar was kept loads whole, with free slots", #d.inventory.items == 3 and #d.inventory.hotbar == Count and row(d.inventory.hotbar) == string.rep(",", Count - 1))
+	d = readWith(function(p)
+		p.inventory.hotbar = { "c1", "c1", 7, "gone", "g1", { "c2" }, "c2" }
+	end)
+	check("a damaged hotbar keeps only owned items, each once, and costs no item", #d.inventory.items == 3 and row(d.inventory.hotbar) == "c1,,,,g1,", row(d.inventory.hotbar))
+	d = readWith(function(p)
+		p.inventory.hotbar = "broken"
+	end)
+	check("a hotbar that is not a list is replaced by free slots", #d.inventory.items == 3 and #d.inventory.hotbar == Count)
+
 	copy:Destroy()
 	table.insert(lines, 1, `{#lines - failed} of {#lines} passed`)
 	return table.concat(lines, "\n")

@@ -3,7 +3,10 @@
 -- The server decides the base and sends it as attributes on the Player.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local UiKit = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("UiKit"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -11,6 +14,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local NAVY = Color3.fromRGB(18, 44, 78)
 local CREAM = Color3.fromRGB(255, 244, 222)
 local TEAL = Color3.fromRGB(70, 224, 232)
+local THERE = 80 -- studs; nobody needs to be shown the reef they are in
 
 local function pill(parent: Instance, size: UDim2, textSize: number): TextLabel
 	local label = Instance.new("TextLabel")
@@ -49,6 +53,7 @@ marker.AnchorPoint = Vector2.new(0.5, 1)
 marker.Size = UDim2.fromOffset(126, 46)
 marker.BackgroundTransparency = 1
 marker.Parent = layer
+UiKit.keepClear(marker)
 
 local title = pill(marker, UDim2.new(1, 0, 0, 32), 20)
 title.Text = "YOUR REEF"
@@ -69,7 +74,9 @@ RunService:BindToRenderStep("SeaEggBaseMarker", Enum.RenderPriority.Camera.Value
 	end
 	local drift = if GuiService.ReducedMotionEnabled then 0 else math.sin(os.clock() * 1.7) * 0.6
 	local at = workspace.CurrentCamera:WorldToViewportPoint(home + Vector3.new(0, drift, 0))
-	marker.Visible = at.Z > 0 and player:GetAttribute("CarriedEgg") == nil -- EggClient guides a carrier
+	local gap = (home - workspace.CurrentCamera.CFrame.Position) * Vector3.new(1, 0, 1)
+	-- EggClient guides a carrier.
+	marker.Visible = at.Z > 0 and gap.Magnitude > THERE and player:GetAttribute("CarriedEgg") == nil
 	marker.Position = UDim2.fromOffset(at.X, at.Y)
 end)
 

@@ -32,6 +32,9 @@ local DETAIL_MOST_SMALL, NAME_MOST_SMALL = 2, 5 -- the same on a phone
 local HINTS = 3 -- collections after which nobody needs telling how
 local LIFT_MOST = 110 -- pixels a name may move up to stay clear of its neighbours
 local CHEER_FOR = 0.9
+local EDGE = 4 -- pixels between a label and the edge of the screen, and between two labels
+local FOLLOW_MOST = 90 -- pixels a creature may be past the top or bottom of the screen and keep its label in sight
+local REST = 0.5 -- seconds before a label that found no room is tried again
 
 type Living = {
 	part: BasePart,
@@ -52,6 +55,7 @@ type Living = {
 	phase: number,
 	behind: number, -- time not yet simulated
 	cheered: number, -- when it was last collected from
+	resting: number, -- its label found no room; not before then
 }
 
 local CreatureView = {}
@@ -178,6 +182,7 @@ local function add(part: Instance)
 		phase = math.random() * 10,
 		behind = 0,
 		cheered = -10,
+		resting = 0,
 	}
 	shareSpace(part.Parent :: Instance)
 end
@@ -258,6 +263,42 @@ end
 -- Close creatures, and the one being looked at, get the whole label. One that would cover a more important label
 -- shrinks to its name, then moves up until it is clear. Only one with no room at all is left out. The same goes for the
 -- buttons and counters on the screen.
+local blocked: { Rect } = {} -- the controls, a little wider than they are
+local queue: { Living } = {} -- the labels in sight, most important first
+
+local function crossing(box: Rect, taken: { Rect }): Rect?
+	for _, other in taken do
+		if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
+			return other
+		end
+	end
+	return nil
+end
+
+-- Where a label of this size can go: whole on the screen and clear of everything in `taken`. `x` and `y` are the middle
+-- of its lower edge. Gives nil when it would have to rise more than `most`, or past the top.
+local function room(view: Vector2, x: number, y: number, width: number, height: number, most: number, taken: { Rect }): Rect?
+	local half = width / 2
+	if x < -half or x > view.X + half or y < -FOLLOW_MOST or y - height > view.Y + FOLLOW_MOST or width > view.X - 2 * EDGE then
+		return nil -- its creature is out of sight
+	end
+	local middle = math.clamp(x, half + EDGE, view.X - half - EDGE)
+	local bottom = math.clamp(y, math.min(height + EDGE, view.Y - EDGE), view.Y - EDGE)
+	local start = bottom
+	for _ = 1, #taken + 1 do
+		local box = Rect.new(middle - half, bottom - height, middle + half, bottom)
+		local blocker = crossing(box, taken)
+		if not blocker then
+			return if box.Min.Y >= EDGE - 0.01 then box else nil
+		end
+		bottom = blocker.Min.Y - EDGE -- just above it, and look again
+		if start - bottom > most then
+			return nil
+		end
+	end
+	return nil
+end
+
 local function rankLabels(camera: Camera, scale: number)
 	local eye = camera.CFrame
 	local ranked = {}
@@ -266,7 +307,7 @@ local function rankLabels(camera: Camera, scale: number)
 		local gap = body - eye.Position
 		local away = gap.Magnitude
 		local facing = if away > 1 then gap.Unit:Dot(eye.LookVector) else 1
-		if away < NAME_WITHIN and facing > 0.2 then
+		if away < NAME_WITHIN and facing > 0.2 and os.clock() >= creature.resting then
 			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level >= 3 then 0.85 else 1)
 			table.insert(ranked, { creature = creature, rank = rank, away = away, at = body })
 		else
@@ -276,53 +317,30 @@ local function rankLabels(camera: Camera, scale: number)
 	table.sort(ranked, function(a, b)
 		return a.rank < b.rank
 	end)
-	local taken = UiKit.controls()
+	table.clear(queue)
+	local taken = table.clone(blocked)
 	local small = UiKit.compact()
 	local names, details = if small then NAME_MOST_SMALL else NAME_MOST, if small then DETAIL_MOST_SMALL else DETAIL_MOST
-	local shown, whole, wide = 0, 0, camera.ViewportSize.X
+	local shown, whole, view = 0, 0, camera.ViewportSize
 	for _, entry in ranked do
 		local label = entry.creature.label
 		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
 		local size = scale * CreatureView.labelScale(entry.away)
-		local function fits(level: number, most: number): (Rect?, number)
-			local half, height = label.width(level) * size / 2, label.height(level) * size
-			if top.X < -half or top.X > wide + half then
-				return nil, 0 -- its creature is out of sight
-			end
-			local middle = math.clamp(top.X, half, math.max(half, wide - half))
-			label.slide = middle - top.X
-			local lift = 0
-			for _ = 1, #taken + 1 do
-				local bottom = top.Y - lift
-				local box = Rect.new(middle - half, bottom - height, middle + half, bottom)
-				local blocker: Rect? = nil
-				for _, other in taken do
-					if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
-						blocker = other
-						break
-					end
-				end
-				if not blocker then
-					return box, lift
-				end
-				lift = top.Y - blocker.Min.Y + 3 -- just above it, and look again
-				if lift > most then
-					break
-				end
-			end
-			return nil, 0
+		local function fits(level: number, most: number): Rect?
+			return room(view, top.X, top.Y, label.width(level) * size, label.height(level) * size, most, taken)
 		end
 		local level = if shown >= names then 0 elseif entry.away < DETAIL_WITHIN and whole < details then 3 elseif entry.away < EARNED_WITHIN then 2 else 1
 		if level == 3 and whole == 0 and collections < HINTS and (Shells.earned(entry.creature.part:GetAttribute("ItemId") :: string) or 0) >= 1 then
 			level = 4
 		end
-		local box, lift = nil, 0
+		local box: Rect? = nil
 		while level > 0 and not box do
-			box, lift = fits(level, if level >= 3 then 0 else LIFT_MOST)
+			box = fits(level, if level >= 3 then 0 else LIFT_MOST)
 			level -= if box then 0 else 1
 		end
 		if box then
-			label.lift = lift
+			label.slide, label.lift = (box.Min.X + box.Max.X) / 2 - top.X, top.Y - box.Max.Y
+			table.insert(queue, entry.creature)
 			table.insert(taken, box)
 			shown += 1
 			whole += if level >= 3 then 1 else 0
@@ -331,8 +349,42 @@ local function rankLabels(camera: Camera, scale: number)
 	end
 end
 
+-- Every frame, with the labels as they are drawn right now: while they fold open, slide or follow their creatures, the
+-- less important one makes way at once, and one with nowhere to go disappears instead of covering something.
+local function keepApart(camera: Camera)
+	local view = camera.ViewportSize
+	local taken = table.clone(blocked)
+	local function place(creature: Living)
+		local label = creature.label
+		local width, height = label.size()
+		if height <= 0 then
+			return
+		end
+		local at = camera:WorldToViewportPoint(creature.model:GetPivot().Position + label.gui.StudsOffsetWorldSpace)
+		local slide, lift = label.at()
+		local box = if at.Z > 0 then room(view, at.X + slide, at.Y - lift, width, height, LIFT_MOST, taken) else nil
+		if box then
+			label.move((box.Min.X + box.Max.X) / 2 - at.X, at.Y - box.Max.Y)
+			table.insert(taken, box)
+		else
+			label.hide()
+			creature.resting = os.clock() + REST
+		end
+	end
+	for _, creature in queue do
+		if creature.label.level > 0 and living[creature.part] then
+			place(creature)
+		end
+	end
+	for _, creature in living do -- the ones folding away
+		if creature.label.level == 0 and creature.label.gui.Enabled then
+			place(creature)
+		end
+	end
+end
+
 function CreatureView.labelScale(away: number): number
-	return math.clamp(1.12 - away / 150, 0.72, 1)
+	return math.clamp(1.12 - away / 150, if UiKit.compact() then 0.86 else 0.72, 1) -- a phone has fewer, not smaller ones
 end
 
 -- The server's part for one creature, and where its body is now.
@@ -360,6 +412,10 @@ function CreatureView.update(dt: number)
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
 	local scale = if UiKit.compact() then 0.88 else 1
+	table.clear(blocked)
+	for _, control in UiKit.controls() do
+		table.insert(blocked, Rect.new(control.Min - Vector2.one * EDGE, control.Max + Vector2.one * EDGE))
+	end
 	if frame % 8 == 0 then
 		rankLabels(camera, scale)
 	end
@@ -391,6 +447,7 @@ function CreatureView.update(dt: number)
 			end
 		end
 	end
+	keepApart(camera)
 end
 
 function CreatureView.start()

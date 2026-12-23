@@ -1,14 +1,79 @@
 # Sea Egg | Handoff
 
-Current task: 11F.2 — saving, placement and final gameplay corrections. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still blocked: saving against the real data store, until Studio API access is allowed on the development place.
+Current task: 11F.3 — permanent saving verified on the real development data store, hotbar saved, labels cleaned up. Awaiting owner and ChatGPT review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11F.3 | Permanent saving, proven on real storage · 2026-12-23
+
+Branch `task/11f3-permanent-saving`. Pull request base: `task/11f2-saving-placement`. Place saved as **version 162**. **Version 157 is the rollback point.** Not published, not merged. No new creatures, biomes, models or uploaded assets.
+
+**Setting changed, on the owner's order:** "Enable Studio Access to API Services" is on for SeaEggDev. Checked first: the experience is private, holds only this one place, and had no data stores. No other setting was touched. A place version does not contain this setting; switch it off in File > Experience Settings > Security.
+
+### Changed
+
+| Path | Change |
+|---|---|
+| `InventoryService`, `ProfileSchema`, `Items` | `inventory.hotbar` is saved: an item id per slot, "" for an empty one. The server keeps only items in the player's own bag, each once |
+| `Hotbar`, `Collection` | The bar starts as it was left and reports changes with `Inventory:FireServer("Arrange", slots)` |
+| `CreatureView`, `Labels` | Labels are kept apart, on screen and off the buttons every frame, as they are drawn |
+| `BaseMarker` | "YOUR REEF" is hidden while you are in it, and labels avoid it elsewhere |
+| `tools/TestPlayerData` | Four hotbar checks |
+| `tools/CheckExoticStorage` | Unchanged, now also in `ServerStorage.SeaEggTools` |
+
+### Results on the REAL data store
+
+Full list: `Captures/11f3-permanent-saving/real-datastore-results.txt`.
+
+| Check | Result |
+|---|---|
+| `CheckExoticStorage` | **PASS** |
+| Nine completely separate Play sessions, one player | Creatures, ids, eggs, sizes, mutations, weights, spots, turns, lanes, index, Shells and uncollected Shells came back the same |
+| Offline earnings | Exact both times checked: 215,008 for 132.0 s, 548,386 for 321.9 s with the "Welcome back" window |
+| Hotbar | Came back slot for slot, with its gap |
+| Save made by the older code | Opened whole; hotbar filled in bag order |
+| Play stopped during a hatch | One creature, no egg left, nothing doubled |
+| Two real clients over six servers, quitting while hatching, placing, picking up and collecting | 0 lost, 0 doubled |
+| Final saves that failed three times, or arrived but were reported as failed | Nothing lost |
+| Second server while the first has the player; a server that died | Kept out; cannot overwrite newer data |
+| Two players, final code | Neither could touch the other's things. Forged hotbars were ignored |
+
+"Player progression" today means Shells, items, reef and index. There is no level or training to save yet.
+
+### Results with MOCK storage or none
+
+- `TestPlayerData` **51 of 51** (47 before). `TestReefLayouts` 1,000 reefs, 4,157 giants, three ways: 0 to the bag, lost, doubled, moved or touching. `CheckReefRoutes` PASS.
+- A load that fails for good was tested only with mock storage. The real store cannot be made to fail on demand; the failures in the real tests were added around it.
+
+### Labels
+
+**Causes of the leftovers:** places were worked out every eighth frame while labels slid past each other; the Shell icon was left out of the width; and a label folding open counted as smaller than its letters.
+
+Measured in every drawn frame while the camera circled, dived and spun round a reef with six creatures:
+
+| Screen | Labels drawn | Overlapping | Past the edge | Over buttons |
+|---|---|---|---|---|
+| Small phone, 667 x 375 (iPhone 7) | 4,175 | 0 | 0 | 0 |
+| Phone, 685 x 338 (Galaxy A16) | 2,219 | 0 | 0 | 0 |
+| 1080p | 5,971 | 0 | 0 | 0 |
+
+On phones far labels no longer shrink below 86%. A label with nowhere to go disappears for half a second. Speed with six creatures: 16.66 ms a frame, 95% within 18.04.
+
+### Remaining issues
+
+- **Physical phone: not tested.** Both phones were simulated in Studio.
+- A giant swimming in front of a label still hides part of it.
+- Not repeated, because their code did not change: guardian chases, hatch boundaries, eight reefs, low graphics. Not tested: eight real players, a gamepad.
+- Test records left in the development store: `User_9225804016` (the owner's test account: 8 test items, about 1.2 million Shells), `User_-1` and `User_-2` (made-up ids that Studio's test clients reuse, so later multi-client tests start with 5 items each). Workspace attribute `SeaEggStore = "Mock"` avoids them.
+- Before launch, add the live PlaceId to `DataConfig.LivePlaces`.
+
+**Next task:** the owner plays the development place on a physical phone and reports how labels, prompts and the first chase feel.
 
 ## 11F.2 | Saving, placement and final gameplay corrections · 2026-12-23
 
 Branch `task/11f2-saving-placement`. Pull request base: `task/11f1-polish-studio`. Place saved as **version 157**. **Version 141 is the rollback point.** Not published, not merged. No new creatures, biomes, models or uploaded assets.
 
-**Real saving is still not proven.** The data store answers "Studio access to APIs is not allowed" (502, code 7), checked at the start and the end. `CheckExoticStorage` and the real cross-session test were **not run**. Every saving result below uses mock storage.
+**Real saving was not proven in this task (it is since 11F.3).** The data store answers "Studio access to APIs is not allowed" (502, code 7), checked at the start and the end. `CheckExoticStorage` and the real cross-session test were **not run**. Every saving result below uses mock storage.
 
 To unblock it, the owner does this in the development place only:
 
@@ -105,7 +170,7 @@ The scenes differ from 11F.1's, so this shows the frame rate holds, not that it 
 ### Remaining issues
 
 - Real saving, see above.
-- The hotbar's order is not saved. Items come back, but may sit in other slots.
+- The hotbar's order is not saved. (Fixed in 11F.3.)
 - A full reef can refuse one more giant ("Water"). It stays in the bag.
 - Not tested: a real phone, eight players, a gamepad, how the chases feel to a person.
 
@@ -494,7 +559,7 @@ Branch `task/11-data-saving`, on top of `task/10-creature-income`. Place saved a
 - Items that cannot be used right now, with the reason.
 - Any section this version does not know is kept. Speed, training, rebirths, upgrades, index, trails, settings, quests and so on can each add one.
 
-Not saved: wild eggs, carried eggs that are not safe yet, guardian anger. Hotbar slots are not saved, because they live only on the player's screen; they fill in bag order.
+Not saved: wild eggs, carried eggs that are not safe yet, guardian anger. Hotbar slots are saved since 11F.3.
 
 ### Store names
 

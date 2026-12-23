@@ -73,6 +73,47 @@ local function box(at: CFrame, size: Vector3)
 	p.Anchored, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency = true, false, true, false, 1
 	p.Parent = group
 end
+-- The rock in three colours: Art/Cliffs-04. Only the picture is exchanged; coral and trees on the rock look the same in all three.
+-- Tool.Cliffs = false builds the blue rock of version 241 again, Tool.Stone = false keeps it only on everything but the bluffs.
+Tool.Cliffs, Tool.Stone = true, true
+local ROCK: { [string]: { any } } = {
+	S = { "Slate", "rbxassetid://95167332517069" },
+	T = { "Terracotta", "rbxassetid://84480342509124" },
+	P = { "Purple", "rbxassetid://125522873827764" },
+}
+local loaded: { [string]: boolean } = {}
+local function tint(rock: MeshPart, letter: string, wanted: boolean)
+	local kind = ROCK[letter]
+	rock:SetAttribute("FirstTexture", rock.TextureID) -- the way back
+	if wanted and loaded[kind[2]] then
+		rock.TextureID = kind[2]
+		rock:SetAttribute("Rock", kind[1])
+	end
+end
+-- Everything smaller than a bluff: slate, with a few warm stones by the way out and by King Puffer, and shaded purple in the deep end
+-- and under the hanging reef. Picked by place, so every build is the same and no two rows repeat. The older cliffs never take
+-- terracotta: a blue band in their mesh (square 44) has the same blue in all three pictures, and it clashes with red rock.
+local function stone(name: string, at: Vector3): string
+	local pick = math.floor(math.abs(at.X) * 3.7 + at.Z * 1.9) % 12
+	if name:find("^Cliff") then
+		return if at.Z > 800 and pick % 3 == 0 then "P" else "S"
+	elseif name:find("^Island") then
+		return if pick < 5 then "S" elseif at.Z > 760 or at.X > 90 then "P" elseif pick < 9 then "T" else "S"
+	elseif name:find("^Rock") then
+		return if at.Z > 770 then (if pick < 6 then "P" else "S") elseif pick < 4 then "T" else "S"
+	end
+	return "S"
+end
+local STONE = { Reef = true, Blue = true, Stone = true, Coral = true, GardenFar = true }
+local function dress(name: string, model: Instance)
+	if name:find("^Cliff") or name:find("^Island") or name:find("^Rock%d") or name:find("^Arch") or name:find("^Bed%d") then
+		for _, p in model:GetChildren() do
+			if p:IsA("MeshPart") and (STONE[p.Name] or name == "ArchLite") and p.Name ~= "Fronds" then
+				tint(p, stone(name, p.Position), Tool.Cliffs and Tool.Stone)
+			end
+		end
+	end
+end
 -- Sets one asset down whole. solid: divers and guardians cannot swim through its rock.
 local function make(name: string, at: CFrame, size: number, solid: boolean?): Model
 	local template = ServerStorage.SeaEggReefArt:FindFirstChild(name)
@@ -119,6 +160,7 @@ local function make(name: string, at: CFrame, size: number, solid: boolean?): Mo
 			box(at * CFrame.new(-b[1] * size, b[3] * size, b[2] * size), V(b[4], b[6], b[5]) * size)
 		end
 	end
+	dress(name, model)
 	model:SetAttribute("Size", size)
 	model.Parent = group
 	return model
@@ -194,7 +236,9 @@ end
 
 -- One of the habitat pieces. turn as in facing(). far: no longer drawn past this many studs.
 local function piece(name: string, x: number, y: number, z: number, size: number, turn: number, far: number?): Model
-	return Habitats.put(name, facing(x, y, z, turn), size, group, far)
+	local model = Habitats.put(name, facing(x, y, z, turn), size, group, far)
+	dress(name, model)
+	return model
 end
 -- On the sand and out of the nests.
 local function lay(name: string, x: number, z: number, size: number, turn: number, far: number?): Model?
@@ -203,15 +247,6 @@ local function lay(name: string, x: number, z: number, size: number, turn: numbe
 	end
 	return nil
 end
--- The rock of the bluffs in three colours: Art/Cliffs-04. Only the picture is exchanged; the coral and the trees on it look the same
--- in all three. Tool.Cliffs = false builds the blue rock of version 241 again.
-Tool.Cliffs = true
-local ROCK: { [string]: { any } } = {
-	S = { "Slate", "rbxassetid://95167332517069" },
-	T = { "Terracotta", "rbxassetid://84480342509124" },
-	P = { "Purple", "rbxassetid://125522873827764" },
-}
-local loaded: { [string]: boolean } = {}
 -- One letter for each bluff, in the order they are built, so that every build gives the same rock. No two next to each other in
 -- a row are alike. In all 26 slate, 17 terracotta, 15 purple.
 local tones, tone = "", 0
@@ -221,13 +256,8 @@ local function rocks(letters: string)
 end
 local function paint(rock: MeshPart)
 	tone += 1
-	local kind = ROCK[tones:sub(tone, tone)]
-	assert(kind, "No rock colour for this bluff")
-	rock:SetAttribute("FirstTexture", rock.TextureID) -- the way back
-	if Tool.Cliffs and loaded[kind[2]] then
-		rock.TextureID = kind[2]
-		rock:SetAttribute("Rock", kind[1])
-	end
+	assert(ROCK[tones:sub(tone, tone)], "No rock colour for this bluff")
+	tint(rock, tones:sub(tone, tone), Tool.Cliffs)
 end
 local TREES = { 0.82, 1.05, 0.68, 0.94, 0.75 } -- small trees next to each other are never the same height
 -- A bluff with small pink trees on its flat tops. trees: how many of the three places are used.
@@ -332,6 +362,7 @@ local function archway(at: CFrame, k: number, solid: boolean)
 	local arch = make("Arch1", at, k, solid)
 	local garden = arch:FindFirstChild("Garden") :: BasePart
 	local lite = Habitats.put("ArchLite", at, k, arch)
+	dress("ArchLite", lite)
 	local far = lite:FindFirstChild("Body") :: BasePart
 	far.Name, far.Transparency, far.Parent = "GardenFar", 1, arch
 	lite:Destroy()
@@ -659,7 +690,7 @@ function Tool.build(keep: { any }?): string
 			n += 1
 			solids += if d.Name == "Solid" then 1 else 0
 			if d:GetAttribute("FirstTexture") then
-				local kind = d:GetAttribute("Rock") or "first picture"
+				local kind = `{d:GetAttribute("Rock") or "first picture"} {if d.Name == "Rock" then "bluffs" else "other rock"}`
 				count[kind] = (count[kind] or 0) + 1
 			end
 		end
@@ -669,6 +700,6 @@ function Tool.build(keep: { any }?): string
 		table.insert(cliffs, `{k} {kind}`)
 	end
 	table.sort(cliffs)
-	return `{n} parts, {solids} of them plain boxes. Bluffs: {table.concat(cliffs, ", ")}`
+	return `{n} parts, {solids} of them plain boxes. {table.concat(cliffs, ", ")}`
 end
 return Tool

@@ -31,6 +31,7 @@ export type Show = {
 	reveal: (since: number) -> number,
 	keep: ((t: number, since: number) -> { FilmSet.Shot }?)?, -- what other creatures may not cover on its owner's screen
 	still: Still?, -- its own show for Reduced Motion, with nothing that moves
+	title: { number }?, -- from when to when, after the burst, its owner reads its name
 }
 export type Still = { length: number, hit: number, at: CFrame, draw: (t: number, since: number) -> () }
 

@@ -19,7 +19,9 @@ local level = RiftFlight.level
 
 -- Everything below is in its own wingspans, from its pivot.
 local RISEN = 0.31 -- how high it holds above the sand
-local DEEP = 0.92 -- how far back in the rift it starts
+local DEEP = 0.92 -- how far back in the rift it starts, where its reef has the room
+local LEAST = 0.2 -- and where it has not: its tail never sticks out through the fence behind it
+local TAIL = Vector3.new(0, -0.013, 0.45) -- the point of the star on its tail, at the widest of its swing
 local PLANE = 0.5 -- where the rift stands, behind the place it holds
 local ACROSS, TALL = 0.3, 0.4 -- half the open rift
 local LEAVE = 2.7
@@ -30,6 +32,7 @@ local SIDE = rad(25) -- how far the camera stands to the side of where it faces
 local WIDE, CLOSE = 60, 52 -- fields of view
 
 local BODY = { -- nose, chin, crown, tail and tail fins
+	TAIL,
 	Vector3.new(0, 0.02, -0.335), Vector3.new(0, -0.05, -0.3), Vector3.new(0.05, 0.13, -0.14), Vector3.new(-0.05, 0.13, -0.14),
 	Vector3.new(0.08, -0.05, 0.43), Vector3.new(-0.08, -0.05, 0.43), Vector3.new(0.14, -0.05, 0.24), Vector3.new(-0.14, -0.05, 0.24),
 }
@@ -50,18 +53,18 @@ function VeilFlight.reach(since: number): { Vector3 }
 	return points
 end
 
-local function held(mouth: Vector3, front: Vector3, turn: number, studs: number, s: number): CFrame
+local function held(mouth: Vector3, front: Vector3, turn: number, studs: number, s: number, deep: number): CFrame
 	local gone = (1 - math.clamp((s + 0.4) / 2.05, 0, 1)) ^ 2.4 -- fast out of the rift, and slower as its wings catch the water
-	local at = mouth + Y * studs * RISEN + front * studs * (0.05 * smooth((s - 1) / 1.7) - DEEP * gone)
+	local at = mouth + Y * studs * RISEN + front * studs * (0.05 * smooth((s - 1) / 1.7) - deep * gone)
 	local nose = rad(7) * (1 - smooth((s - 0.2) / 1.2))
 	local look = turn * rad(9) * smooth((s - 0.7) / 0.7) * (1 - smooth((s - LEAVE + 0.3) / 0.8))
 	return CFrame.lookAlong(at, front) * CFrame.Angles(0, look, 0) * CFrame.Angles(nose, 0, 0)
 end
 
-type Try = { cost: number, mouth: Vector3, front: Vector3, turn: number }
+type Try = { cost: number, mouth: Vector3, front: Vector3, turn: number, deep: number }
 
 local function swum(try: Try, studs: number, bend: number, s: number): CFrame
-	local at = held(try.mouth, try.front, try.turn, studs, LEAVE).Position
+	local at = held(try.mouth, try.front, try.turn, studs, LEAVE, try.deep).Position
 	local STEPS = 10
 	for i = 1, STEPS do
 		local u = (i - 0.5) / STEPS * s
@@ -69,7 +72,7 @@ local function swum(try: Try, studs: number, bend: number, s: number): CFrame
 		at += (front + Y * 0.45 * smooth(u)) * PACE * studs * (1 - math.exp(-u / 0.6)) * s / STEPS
 	end
 	local front = CFrame.Angles(0, bend * smooth(s / SWIM), 0):VectorToWorldSpace(try.front)
-	return CFrame.new(at) * held(try.mouth, front, try.turn, studs, LEAVE + s).Rotation * CFrame.Angles(0.12 * smooth(s), 0, 0)
+	return CFrame.new(at) * held(try.mouth, front, try.turn, studs, LEAVE + s, try.deep).Rotation * CFrame.Angles(0.12 * smooth(s), 0, 0)
 end
 
 function VeilFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Flight
@@ -82,7 +85,7 @@ function VeilFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Fl
 	-- How far back the camera must stand is the same whichever way it faces.
 	local outline = {}
 	for _, s in { 0.5, 1, 1.6, 2.1, LEAVE } do
-		local body = held(Vector3.zero, -Z, 1, studs, s)
+		local body = held(Vector3.zero, -Z, 1, studs, s, DEEP)
 		for _, p in VeilFlight.reach(s) do
 			table.insert(outline, body * (p * studs))
 		end
@@ -100,14 +103,23 @@ function VeilFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Fl
 
 	-- Which way to face: every wingtip inside the fence first, then a camera with a clear view, near where the diver looks from.
 	local tries: { Try } = {}
-	for _, room in { 0.34, 0.44, 0.54 } do
+	for _, room in { 0.34, 0.44, 0.54, 0.66 } do
 		local mouth = stage.clear(stage.inside(ground, math.min(room * studs, 50)), studs * 0.2 + 2)
 		for i = 0, 15 do
 			local front = CFrame.Angles(0, i * math.pi / 8, 0).LookVector
 			local right = front:Cross(Y)
 			local over = -math.huge
-			for _, s in { 0.4, 1, 1.6, 2.1, LEAVE } do
-				local body = held(mouth, front, 1, studs, s)
+			-- At the first instant all of it is still behind the rift. It starts only as deep as its tail has water behind it.
+			local deep, tail = DEEP, 0
+			while true do
+				tail = math.max(0, stage.past(held(mouth, front, 1, studs, 0, deep) * (TAIL * studs)) + 1)
+				if tail == 0 or deep <= LEAST then
+					break
+				end
+				deep = math.max(LEAST, deep - 0.09)
+			end
+			for _, s in { 0.12, 0.4, 1, 1.6, 2.1, LEAVE } do
+				local body = held(mouth, front, 1, studs, s, deep)
 				for _, p in VeilFlight.reach(s) do
 					over = math.max(over, stage.past(body * (p * studs)))
 				end
@@ -115,17 +127,15 @@ function VeilFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Fl
 			for side = -1, 1, 2 do
 				over = math.max(over, stage.past(mouth + (right * side * ACROSS - front * PLANE) * studs))
 			end
-			-- For its first moment its tail is still behind the rift, where few can see it; better inside the fence too.
-			local tail = math.max(0, stage.past(held(mouth, front, 1, studs, 0) * (Z * 0.44 * studs)))
 			for turn = -1, 1, 2 do
 				local eye, middle = stand(mouth, front, turn)
-				local cost = math.max(0, over + margin) * 12 + tail * 2 + room * 5 + math.max(0, stage.past(eye) + 3) * 0.35
+				local cost = math.max(0, over + margin) * 12 + tail * 12 + (DEEP - deep) * 9 + room * 5 + math.max(0, stage.past(eye) + 3) * 0.35
 				for k = 0, 3 do
 					cost += if RiftFlight.within(origin, eye:Lerp(middle, k * 0.22), 3) then 4 else 0
 				end
 				cost += (1 - level(eye - middle, Z):Dot(toward)) * 1.5
 				cost += if workspace:Raycast(middle, eye - middle, stage.solid) then 12 else 0
-				table.insert(tries, { cost = cost, mouth = mouth, front = front, turn = turn })
+				table.insert(tries, { cost = cost, mouth = mouth, front = front, turn = turn, deep = deep })
 			end
 		end
 	end
@@ -168,7 +178,7 @@ function VeilFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Fl
 	local mouth, front = try.mouth, try.front
 	local eye, middle = stand(mouth, front, try.turn)
 	local function place(s: number): CFrame
-		return if s <= LEAVE then held(mouth, front, try.turn, studs, s) else swum(try, studs, bend, s - LEAVE)
+		return if s <= LEAVE then held(mouth, front, try.turn, studs, s, try.deep) else swum(try, studs, bend, s - LEAVE)
 	end
 
 	local shift = mouth - ground

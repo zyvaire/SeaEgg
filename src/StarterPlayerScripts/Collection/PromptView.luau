@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
+local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local UiKit = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("UiKit"))
 
 local HEIGHT = 54
@@ -96,7 +97,7 @@ end
 function PromptView.update()
 	local prompt, from = current, holdFrom
 	fill.Visible = prompt ~= nil and from ~= nil
-	pill.Visible = prompt ~= nil and not FilmSet.filming() -- not over what is hatching
+	pill.Visible = prompt ~= nil and not FilmSet.filming() and not Hotbar.isBagOpen() -- not over what is hatching, nor over the bag
 	if prompt and from then
 		local done = math.clamp((os.clock() - from) / math.max(0.05, prompt.HoldDuration), 0, 1)
 		fill.Size = UDim2.new(done, HEIGHT * (1 - done), 1, 0)

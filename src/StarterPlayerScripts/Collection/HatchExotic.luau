@@ -25,6 +25,7 @@ local ExoticTypes = require(script.Parent:WaitForChild("Exotics"):WaitForChild("
 local ExoticView = require(script.Parent.Exotics:WaitForChild("ExoticView"))
 local TidecrownBody = require(script.Parent.Exotics:WaitForChild("TidecrownBody"))
 local HatchDirector = require(script.Parent:WaitForChild("HatchDirector"))
+local HatchTitle = require(script.Parent:WaitForChild("HatchTitle"))
 local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
 local HatchLines = require(script.Parent:WaitForChild("HatchLines"))
 local HatchRift = require(script.Parent:WaitForChild("HatchRift"))
@@ -511,12 +512,17 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 		origin = origin,
 		solid = solid,
 	}
-	local show = (STYLES[kind.hatch.style] or celestial)(stage)
-
+	-- The egg stands there from the first frame. The rest is made over the next few, so that no one frame has to do it all.
 	local egg = ItemModels.egg(hatch.egg, hatch.size)
 	local body = egg.PrimaryPart :: BasePart
 	egg:PivotTo(hatch.at)
 	egg.Parent = root
+	RunService.PreRender:Wait()
+	local show = (STYLES[kind.hatch.style] or celestial)(stage)
+	RunService.PreRender:Wait()
+	if not live() then
+		return
+	end
 	local shards: { Shard } = {}
 	for i, piece in pieces do
 		local part = piece.part:Clone()
@@ -527,6 +533,10 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 		}
 	end
 
+	RunService.PreRender:Wait()
+	if not live() then
+		return
+	end
 	-- The real creature, made before the show so that nothing is built in the middle of it.
 	local folder = Instance.new("Folder")
 	folder.Name = "Revealed"
@@ -540,7 +550,16 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 	ExoticView.fade(folder, 1)
 	folder.Parent = root
 	art.start()
+	RunService.PreRender:Wait()
+	if not live() then
+		return
+	end
 
+	local named, unnamed: any = nil, nil
+	if own and show.title then
+		named, unnamed = HatchTitle.new(hatch.species, hatch.size, hatch.mutation)
+		root.Destroying:Once(unnamed) -- however the show ends
+	end
 	local lens = if own and not calm then HatchSupernova.newLens() else nil
 	letGo = if lens then lens.release else letGo
 	local eye = (workspace.CurrentCamera.CFrame.Position - ground) * Vector3.new(1, 0, 1)
@@ -577,6 +596,9 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 			break
 		end
 		local since = t - hit
+		if named and show.title then
+			named(smooth((since - show.title[1]) / 0.4) * (1 - smooth((since - show.title[2]) / 0.4)) * (1 - gone))
+		end
 		stage.pen.begin(0.35)
 		if still then
 			still.draw(t, since)

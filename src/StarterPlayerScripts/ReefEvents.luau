@@ -1,5 +1,5 @@
 --!strict
--- Cosmetic only, on this client. The Heartbloom's crown sways, and now and then something small happens nearby: a school
+-- Cosmetic only, on this client. Kelp and vines lean, and now and then something small happens nearby: a school
 -- passes overhead, blossom drifts down, crystals glow, a clam opens, or a current leans on the kelp.
 -- One thing at a time, only what is close enough to see. Reduce Motion stops all of it.
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +11,7 @@ local UserSettings = UserSettings():GetService("UserGameSettings")
 
 local WAIT, WAIT_LITE = NumberRange.new(14, 30), NumberRange.new(26, 50) -- seconds between two events
 local SWAY_REACH = 260 -- studs
+local PLANT_REACH = 120 -- kelp and vines lean this close
 local OPEN = -0.62 -- radians a clam's lid lifts
 
 -- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
@@ -55,11 +56,14 @@ local function swell(k: number): number
 end
 
 ------------------------------------------------------------------ the crown
-type Bough = { part: BasePart, rest: CFrame, phase: number }
+type Bough = { part: BasePart, rest: CFrame, phase: number, root: CFrame?, back: CFrame } -- root: where it is held, for plants that lean
 local boughs: { [Instance]: Bough } = {}
 local function addBough(part: Instance)
 	if part:IsA("BasePart") then
-		boughs[part] = { part = part, rest = part.CFrame, phase = (part.Position.X + part.Position.Z) * 0.05 }
+		boughs[part] = {
+			part = part, rest = part.CFrame, phase = (part.Position.X + part.Position.Z) * 0.05,
+			root = if part:GetAttribute("Rooted") then part:GetPivot() else nil, back = part.PivotOffset:Inverse(),
+		}
 	end
 end
 CollectionService:GetInstanceAddedSignal("SeaEggSway"):Connect(addBough)
@@ -79,11 +83,15 @@ RunService.PreRender:Connect(function(dt)
 		clock += math.min(since, 0.2)
 		local at = eye()
 		local parts, frames = {}, {}
+		local near = if lite() then PLANT_REACH * 0.5 else PLANT_REACH
 		for _, b in boughs do
-			if (b.rest.Position - at).Magnitude < SWAY_REACH then
-				local a = clock * 0.55 + b.phase
+			local root = b.root
+			if (b.rest.Position - at).Magnitude < (if root then near else SWAY_REACH) then
+				local a = clock * (if root then 1.1 else 0.55) + b.phase
 				table.insert(parts, b.part)
-				table.insert(frames, b.rest * CFrame.new(0, math.sin(a) * 0.35, 0) * CFrame.Angles(math.sin(a * 0.8) * 0.014, 0, math.cos(a) * 0.014))
+				table.insert(frames, if root
+					then root * CFrame.Angles(math.sin(a) * 0.05, 0, math.sin(a * 0.7 + 1) * 0.07) * b.back
+					else b.rest * CFrame.new(0, math.sin(a) * 0.35, 0) * CFrame.Angles(math.sin(a * 0.8) * 0.014, 0, math.cos(a) * 0.014))
 			end
 		end
 		if #parts > 0 then
@@ -140,7 +148,7 @@ end
 
 -- Blossom lets go of the crown and sinks.
 function Events.blossom()
-	local crown = nearest("SeaEggSway", 200, if lite() then 2 else 5)
+	local crown = nearest("SeaEggCrown", 260, if lite() then 2 else 5)
 	if #crown == 0 then
 		return false
 	end
@@ -151,7 +159,7 @@ function Events.blossom()
 		p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.15, 0.9), NumberSequenceKeypoint.new(1, 0.3) })
 		p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.15), NumberSequenceKeypoint.new(1, 1) })
 		p.Lifetime, p.Speed, p.SpreadAngle = NumberRange.new(7, 11), NumberRange.new(0.4, 1.4), Vector2.new(180, 180)
-		p.Acceleration, p.RotSpeed, p.LightEmission, p.Rate = Vector3.new(0.15, -0.5, 0.1), NumberRange.new(-40, 40), 0.5, 7
+		p.Acceleration, p.RotSpeed, p.LightEmission, p.Rate = Vector3.new(0.15, -0.5, 0.1), NumberRange.new(-40, 40), 0.5, if part.Size.X > 40 then 30 else 7
 		p.Parent = part
 		task.delay(6, function()
 			p.Enabled = false

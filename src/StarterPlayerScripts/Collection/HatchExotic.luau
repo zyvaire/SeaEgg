@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local BaseLayout = require(shared:WaitForChild("BaseLayout"))
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
@@ -37,6 +38,7 @@ type Stage = {
 	light: PointLight, pool: Part, back: Part,
 	plan: ExoticRoute.Plan, ring: ExoticRoute.Path, -- where it will swim, in the world
 	inside: (at: Vector3, room: number) -> Vector3, -- the nearest spot with that much room to the fence
+	clear: (at: Vector3, room: number) -> Vector3, -- the same, brought out in front of the clam or the trainer
 	view: () -> Vector3,
 }
 type Show = {
@@ -182,7 +184,7 @@ local function tide(stage: Stage): Show
 	-- When the spine points up, the underside swings toward the fence.
 	-- Leave room for the full ventral reach plus three studs during the turn.
 	local reachDown = ExoticConfig.Kinds[stage.hatch.species].down * studs
-	local mouth = stage.inside(stage.ground, math.max(stage.plan.side, reachDown) + 3)
+	local mouth = stage.clear(stage.inside(stage.ground, math.max(stage.plan.side, reachDown) + 3), studs * 0.3 + 2)
 	local shift = mouth - stage.ground
 	-- Where on its round it joins: far enough to straighten out, and ahead of where it is going.
 	local join, best = 0, math.huge
@@ -524,6 +526,15 @@ local function perform(root: Part, hatch: Hatch, pieces: { Piece }, own: boolean
 			local x, z = PlacementRules.toLocal(origin, at)
 			local water = ExoticConfig.Water
 			return PlacementRules.toWorld(origin, math.clamp(x, room - water.side, water.side - room), math.clamp(z, water.front + room, water.back - room), 0, 0).Position
+		end,
+		clear = function(at, room)
+			local x, z = PlacementRules.toLocal(origin, at)
+			for _, r in BaseLayout.Blocked do
+				if r.z0 > 90 and x > r.x0 - room and x < r.x1 + room then
+					z = math.min(z, r.z0 - room)
+				end
+			end
+			return PlacementRules.toWorld(origin, x, z, 0, 0).Position
 		end,
 		view = function()
 			return workspace.CurrentCamera.CFrame.Position

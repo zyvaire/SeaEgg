@@ -130,7 +130,10 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PlaceTidegarden.luau` | `ServerStorage.SeaEggTools.PlaceTidegarden`, run last | ModuleScript |
 | `tools/PlaceLunara.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/PlaceTidecrown.luau` | run as a command in Edit, not stored in the place | ModuleScript |
-| `tools/PlaceExotics.luau` | run as a command in Edit, not stored in the place | ModuleScript |
+| `tools/PlaceExotics.luau` | `ServerStorage.SeaEggTools.PlaceExotics` | ModuleScript |
+| `tools/CheckReefRoutes.luau` | `ServerStorage.SeaEggTools.CheckReefRoutes` | ModuleScript |
+| `tools/TestPlayerData.luau` | `ServerStorage.SeaEggTools.TestPlayerData` | ModuleScript |
+| `tools/CheckExoticStorage.luau` | not in the place; run a required clone on a Studio server, only once API access is allowed | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
@@ -333,3 +336,18 @@ The stage and showcase scripts below were retired by Task 11F. The import steps 
 - Pictures are Lunara's Flow, Star, Bubble and Ripple. Sounds are listed in `TidecrownConfig`.
 - Run time, each client: one `Workspace.Tidecrown` folder per stage, removed with its tag, and one `Workspace.TidecrownPanel` with the two test prompts.
 - Rollback: place version 118.
+
+## Reef polish models (Task 11F.1)
+
+1. Import the three files in `Models/ReefPolish` with Studio's 3D importer, owner kxcxine, one unit = one stud, each as one upright MeshPart. Put them in `ServerStorage.ReefPolish` under these names.
+2. In Edit mode, run a required clone of `ServerStorage.SeaEggTools.PlaceExotics`. It builds the two eggs and six coral clumps in each plot. Safe to run again. Expect 8 plots, 48 clumps, one shell per egg.
+3. Run `CheckReefRoutes` and `TestPlayerData` from the same folder on a Play server. Expect a pass and 44 of 44.
+
+| Model | Mesh | Texture |
+|---|---|---|
+| TidecrownEgg | 118636103586651 | 114666723489802 |
+| LunaraEgg | 129337639202273 | 92563917703086 |
+| ReefGarden | 91689838397816 | 119168603523403 |
+
+- Rebuilding the sanctuary removes the clumps, so run `PlaceExotics` again afterwards.
+- Rollback: place version 134. Saved as version 141.

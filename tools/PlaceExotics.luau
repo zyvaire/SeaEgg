@@ -91,7 +91,7 @@ local function egg(name: string)
 	model.PrimaryPart = shell
 	for r = 1, look.rings do
 		local tilt = CFrame.Angles(if r == 1 then 0.42 else -0.5, r * 1.1, if r == 1 then 0.2 else -0.3)
-		local radius, points, count = shell.Size.X * (if r == 1 then 0.74 else 0.82), {}, 4
+		local radius, points, count = math.min(shell.Size.X, 2.5) * (if r == 1 then 0.74 else 0.82), {}, 4
 		for i = 1, count do
 			local a = i / count * 2 * math.pi
 			local point = Instance.new("Attachment")
@@ -150,7 +150,7 @@ local function decorate()
 		folder.Name = "ReefPolishBorder"
 		-- Shallow relief outside the playable sand or in blocked station corners.
 		for _, spot in { {-55, 42, 4}, {55, 64, 4.8}, {-55, 95, 3.5}, {55, 101, 3.3},
-			{-46, 133, 7}, {43, 132, 6} } do
+			{-42.5, 136.5, 7}, {43, 135.5, 6} } do
 			local tuft = garden:Clone()
 			tuft:ClearAllChildren()
 			still(tuft)

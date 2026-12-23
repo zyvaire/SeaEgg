@@ -15,7 +15,7 @@ A giant is a normal owned item: egg, steal, bag, hatch, place, income, save and 
 ## Steps
 
 1. **Creature model.** Put it in `ReplicatedStorage.SeaEgg.Models.Creatures`, named after the species. It needs a `PrimaryPart`, and its pivot must face -Z, the way it swims. `tools/PlaceExotics.luau` shows how the first two were made.
-2. **Egg model.** Put it in `ReplicatedStorage.SeaEgg.Models.Eggs`. One shell as `PrimaryPart`; lights and glints go inside the shell so they follow it into anyone's hands. Add a row to `EGGS` in `tools/PlaceExotics.luau` to reuse a reef egg.
+2. **Egg model.** Put it in `ReplicatedStorage.SeaEgg.Models.Eggs`. One shell as `PrimaryPart`; lights and glints go inside the shell so they follow it into anyone's hands. Add it to `EGGS` in `tools/PlaceExotics.luau`; Tidecrown and Lunara use their own shells from `ServerStorage.ReefPolish`.
 3. **`EggConfig.Eggs`**: name, `species`, model. This is what makes the egg decide the species.
 4. **`CreatureConfig.Species`**: name, rarity, income, weight. Copy the Tidecrown row, `radius` and `motion = moored` included.
 5. **`ExoticConfig.Kinds`**: see below.

@@ -61,8 +61,9 @@ return table.freeze({
 	Lap = 40,
 	-- The water inside a reef, from the middle of the gate: x to each side, z from the gate to the back fence.
 	Water = { side = 54, front = 2.5, back = 141 },
-	-- Two layers of water, studs above the sand: over the tallest coral, and up to the light.
-	Layers = { { low = 13, high = 67 }, { low = 70, high = 124 } },
+	-- Two layers of water, studs above the sand: over the coral and the stations, and up to just under the water surface
+	-- at 123.5. A Titanic Lunara reaches 3.6 above its layer as its wings tip.
+	Layers = { { low = 13, high = 67 }, { low = 66, high = 120 } },
 	Phases = 12, -- places to start from, round one lap
 	Gap = 3, -- studs always kept between two bodies
 	Climb = 5, -- the most one rises and sinks in a lap

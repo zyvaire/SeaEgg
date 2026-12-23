@@ -31,6 +31,12 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/ReefLife.luau` | `StarterPlayer.StarterPlayerScripts.ReefLife` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/ReefSound.luau` | `StarterPlayer.StarterPlayerScripts.ReefSound` (cosmetic only) | LocalScript |
 | `src/ReplicatedStorage/SeaEgg/ReefLifeConfig.luau` | `ReplicatedStorage.SeaEgg.ReefLifeConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/LunaraPose.luau` | `ReplicatedStorage.SeaEgg.LunaraPose` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/LunaraConfig.luau` | `ReplicatedStorage.SeaEgg.LunaraConfig` | ModuleScript |
+| `src/StarterPlayerScripts/LunaraShowcase/init.client.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/LunaraShowcase/LunaraBody.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraBody` | ModuleScript |
+| `src/StarterPlayerScripts/LunaraShowcase/LunaraAura.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraAura` | ModuleScript |
+| `src/StarterPlayerScripts/LunaraShowcase/LunaraArt.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraArt` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -109,6 +115,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/ValidateTidegarden.luau` | Command bar, in Edit | not installed |
 | `tools/TuneReef09C.luau` | `ServerStorage.SeaEggTools.TuneReef09C` | ModuleScript |
 | `tools/PlaceTidegarden.luau` | `ServerStorage.SeaEggTools.PlaceTidegarden`, run last | ModuleScript |
+| `tools/PlaceLunara.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
@@ -242,3 +249,33 @@ Install the eight new scripts at the paths above, then update `BaseServer`, `Inv
 - Checks: `require` a ModuleScript holding `tools/TestPlayerData.luau` in Edit mode and call it. It touches no data store.
 - Repairing a record: `Docs/DATA-RECOVERY.md`.
 - Rollback: place version 105.
+
+## Lunara showcase (Task 11B)
+
+1. Import `Lunara.glb`, `MoonHalo.glb` and `Satellite.glb` from `Models/Lunara` into the folder `ServerStorage.LunaraImports`, owner kxcxine, one unit = one stud.
+2. Install the six scripts at the paths above.
+3. In Edit mode, run a required clone of `tools/PlaceLunara.luau`. It checks the mesh sizes, builds `ReplicatedStorage.SeaEgg.LunaraModels` with its `Skins`, and puts `LunaraStage` in Plot08. `("remove")` takes the stage away.
+
+The skins must be made in Edit: a client script may not set the maps of a SurfaceAppearance. If the output says "Rate limit exceeded for TexturePack uploads", wait a few minutes and run the tool again.
+
+| Mesh | Id | Mesh | Id |
+|---|---|---|---|
+| Body | 98551111080149 | Tail1 | 98556281981123 |
+| LWing | 103523735007488 | Tail2 | 104759549739574 |
+| LTip | 120506516051432 | Tail3 | 71489005116014 |
+| RWing | 85038689851229 | MoonHalo | 79304264685337 |
+| RTip | 84186288552424 | Satellite | 101117466068962 |
+
+| Picture | Id | Picture | Id |
+|---|---|---|---|
+| Supplied atlas (Normal) | 118615054578257 | Polish (roughness) | 90627744441426 |
+| Silver | 102286715604964 | Flow | 140464009145940 |
+| Golden | 117101597514638 | Soft | 108680890962677 |
+| Diamond | 112223872079130 | Star | 82610478246309 |
+| Rainbow | 82985919151011 | Bubble | 134027147052804 |
+| Abyssal | 108858117737990 | Ripple | 136860995726828 |
+| Glow (emissive) | 73388909463339 | Vortex | 77780195211057 |
+| Metal | 77555097249510 | | |
+
+- Run time, each client: one `Workspace.Lunara` folder per stage, removed with its tag.
+- Rollback: place version 111.

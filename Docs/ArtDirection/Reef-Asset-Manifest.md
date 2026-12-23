@@ -125,7 +125,7 @@ No new assets. Copies in the world at version 241: Bluff1 22, Bluff2 16, Bluff3 
 
 Wanted from Blender, most useful first:
 
-1. **Bluff1 to 3 in slate, terracotta and purple.** All share one picture, so Studio cannot recolour them. Only the texture coordinates need to move to other swatches.
+1. **Bluff1 to 3 in slate, terracotta and purple.** **Chosen by the owner as the next job.** Needs three new palette pictures and no new meshes: see `Cliff-Request.md`.
 2. **Heartbloom canopy.** Rounder, layered clumps in place of flat blocks, with a lighter top and magenta underside. Mesh to replace: `Canopy`.
 3. **Heartbloom braid.** More and thinner intertwined roots that spread over the rock. Mesh to replace: `Braid`.
 4. **Heartbloom heart** as its own mesh with a plain bright material, so that it still glows on low graphics.

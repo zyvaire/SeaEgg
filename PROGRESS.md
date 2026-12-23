@@ -86,7 +86,7 @@ The numbers in brackets are Studio's own quality steps, 1 to 21. Step 10 is what
 
 ### Differences from the reference pictures that remain
 
-- The cliffs are still strong blue with white tops. The reference has slate, terracotta and purple. Their picture texture cannot be recoloured in Studio.
+- The cliffs are still strong blue with white tops. The reference has slate, terracotta and purple. A plain colour setting does not tint them, but a new palette picture does (tested after version 241). The request is in `Docs/ArtDirection/Cliff-Request.md`.
 - The home cliffs are lower and look more alike than in the reference, and the open sand still takes up much of the picture. It has to stay clear for creatures.
 - Heartbloom is about a third of the picture height by calculation from the Veilwing camera. The crown is flat and blocky where the reference is round and full, with thinner roots.
 - Ember has less tall coral close to the camera than the reference. The old rocks round the nest remain.
@@ -99,7 +99,9 @@ The numbers in brackets are Studio's own quality steps, 1 to 21. Step 10 is what
 
 Physical phones. Listening to sound: the new Heartbloom sound bed and every other sound need a person to listen. Leaving and rejoining on this build.
 
-**Next task:** the owner and ChatGPT review the comparison boards and decide whether the artist makes the recoloured cliffs first.
+**Decision, 2026-12-23:** the owner chose the recoloured cliffs as the next art job.
+
+**Next task:** the artist makes the three cliff palettes in `Docs/ArtDirection/Cliff-Request.md`.
 
 ## 12F | Environment quality correction · 2026-12-23
 

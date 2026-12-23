@@ -4,20 +4,21 @@ local rgb, V, V2 = Color3.fromRGB, Vector3.new, Vector2.new
 
 export type Mood = { air: Color3, decay: Color3, density: number, ambient: Color3, outdoor: Color3, tint: Color3, bright: number, water: Color3 }
 -- water: the surface seen from below. It is Neon, so it shows brighter than it is written here.
-local home: Mood = { air = rgb(30, 136, 186), decay = rgb(8, 70, 148), density = 0.32, ambient = rgb(98, 108, 142), outdoor = rgb(126, 130, 162), tint = rgb(255, 247, 232), bright = 2.8, water = rgb(14, 90, 116) }
-local reef: Mood = { air = rgb(36, 146, 194), decay = rgb(12, 82, 154), density = 0.34, ambient = rgb(98, 108, 144), outdoor = rgb(126, 130, 164), tint = rgb(255, 248, 234), bright = 2.9, water = rgb(18, 104, 128) }
-local deep: Mood = { air = rgb(30, 118, 186), decay = rgb(10, 56, 138), density = 0.37, ambient = rgb(98, 110, 154), outdoor = rgb(124, 132, 174), tint = rgb(250, 249, 252), bright = 2.8, water = rgb(16, 80, 118) }
+local home: Mood = { air = rgb(22, 113, 167), decay = rgb(7, 53, 119), density = 0.335, ambient = rgb(83, 96, 132), outdoor = rgb(111, 122, 153), tint = rgb(244, 249, 255), bright = 2.45, water = rgb(10, 73, 104) }
+local reef: Mood = { air = rgb(26, 123, 177), decay = rgb(9, 65, 134), density = 0.35, ambient = rgb(84, 97, 135), outdoor = rgb(111, 120, 155), tint = rgb(245, 250, 255), bright = 2.5, water = rgb(12, 85, 113) }
+local deep: Mood = { air = rgb(20, 92, 158), decay = rgb(7, 39, 105), density = 0.38, ambient = rgb(79, 93, 135), outdoor = rgb(103, 116, 153), tint = rgb(232, 243, 255), bright = 2.4, water = rgb(10, 61, 99) }
 
 return {
 	-- Along the route. The mood between two rows is a blend of both.
 	Route = { { z = 380, mood = home }, { z = 600, mood = reef }, { z = 900, mood = deep } } :: { { z: number, mood: Mood } },
 	-- Around the nests: full inside `inner`, gone at `outer`.
 	Nests = {
-		{ at = V(-60, 68, 726), inner = 18, outer = 62, mood = { air = rgb(56, 152, 186), decay = rgb(18, 76, 146), density = 0.33, ambient = rgb(118, 114, 134), outdoor = rgb(146, 142, 156), tint = rgb(255, 247, 226), bright = 2.9, water = rgb(26, 102, 124) } },
-		{ at = V(68, 70, 684), inner = 18, outer = 58, mood = { air = rgb(74, 104, 160), decay = rgb(44, 40, 104), density = 0.34, ambient = rgb(118, 92, 112), outdoor = rgb(146, 118, 132), tint = rgb(255, 236, 218), bright = 2.6, water = rgb(26, 74, 108) } },
-		{ at = V(80, 70, 796), inner = 18, outer = 60, mood = { air = rgb(42, 104, 196), decay = rgb(20, 34, 124), density = 0.37, ambient = rgb(92, 104, 164), outdoor = rgb(112, 122, 184), tint = rgb(240, 244, 255), bright = 2.4, water = rgb(18, 62, 114) } },
+		{ at = V(-60, 68, 726), inner = 18, outer = 62, mood = { air = rgb(18, 104, 142), decay = rgb(6, 50, 104), density = 0.34, ambient = rgb(92, 96, 118), outdoor = rgb(120, 118, 132), tint = rgb(255, 249, 234), bright = 2.6, water = rgb(10, 72, 92) } },
+		{ at = V(68, 70, 684), inner = 18, outer = 58, mood = { air = rgb(24, 66, 128), decay = rgb(16, 20, 72), density = 0.36, ambient = rgb(92, 76, 104), outdoor = rgb(118, 98, 122), tint = rgb(255, 243, 232), bright = 2.25, water = rgb(10, 44, 82) } },
+		{ at = V(80, 70, 796), inner = 18, outer = 60, mood = { air = rgb(24, 54, 138), decay = rgb(14, 14, 78), density = 0.39, ambient = rgb(64, 68, 130), outdoor = rgb(80, 86, 148), tint = rgb(238, 238, 255), bright = 1.65, water = rgb(8, 40, 86) } },
 	} :: { { at: Vector3, inner: number, outer: number, mood: Mood } },
 	MoodSeconds = 1.1, -- how long the water takes to turn
+	Heart = V(-252, 180, 254), -- the golden heart of the big tree at home: motes and a soft hum
 
 	-- Wildlife. The animals are models in ReplicatedStorage.SeaEgg.Tidegarden, ReefLife moves them.
 	Settle = 2.5, -- seconds to come to rest when Reduce Motion goes on, and to wake up again
@@ -84,7 +85,7 @@ return {
 		SunAngel = { long = 2, colour = rgb(255, 196, 60) }, ReefTang = { long = 1.9, colour = rgb(60, 140, 235) }, FlashDart = { long = 2, colour = rgb(60, 214, 214) },
 	},
 	-- Rocks that let go of a few bubbles now and then.
-	BubbleRocks = { V(-31, 62, 543), V(33, 63, 556), V(-47, 65, 590), V(34, 63, 612), V(-46, 65, 676), V(61, 68, 647), V(-41, 64, 747), V(27, 63, 640), V(100, 73, 813), V(-88, 72, 741), V(66, 77, 714), V(-28, 62, 828) },
+	BubbleRocks = { V(-31, 62, 543), V(33, 63, 556), V(-47, 65, 590), V(34, 63, 612), V(-46, 65, 676), V(61, 68, 647), V(-41, 64, 747), V(27, 63, 640), V(100, 73, 813), V(-88, 72, 741), V(66, 77, 714), V(-28, 62, 828), V(-203, 62, 150), V(-206, 63, 262), V(-204, 62, 350), V(203, 62, 90), V(204, 62, 240), V(204, 62, 410), V(-43, 64, 149), V(43, 64, 267), V(-43, 64, 385), V(44, 64, 506) },
 
 	-- Sounds are from Roblox's own licensed library (ProSoundEffects). Everything stays far below the guardians and eggs.
 	Sound = {
@@ -102,6 +103,8 @@ return {
 			{ at = V(-60, 68, 726), reach = 62, id = 9120304951, volume = 0.05, speed = 0.8 },
 			{ at = V(68, 70, 684), reach = 58, id = 9119413402, volume = 0.075, speed = 0.62, lowpass = 420 },
 			{ at = V(80, 70, 796), reach = 60, id = 9125927601, volume = 0.045, speed = 0.4, lowpass = 900 },
+			-- The Heartbloom at home. The same licensed recording, lower and softer.
+			{ at = V(-250, 100, 290), reach = 190, id = 9120304951, volume = 0.035, speed = 0.55, lowpass = 700 },
 		},
 	},
 }

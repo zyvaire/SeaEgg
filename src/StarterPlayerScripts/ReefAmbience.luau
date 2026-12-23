@@ -4,6 +4,7 @@
 -- It never touches the diver, the camera or input. Low graphics does less work, and Reduce Motion holds everything still.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local UserSettings = UserSettings():GetService("UserGameSettings")
@@ -16,6 +17,8 @@ type Tier = { rate: number, kelp: number, fish: number, net: number, fine: boole
 local FULL: Tier = { rate = 40, kelp = 170, fish = 1, net = 1, fine = true, bends = 7, rest = false }
 -- Saved level 4 to 6: everything is there, over a shorter distance.
 local MID: Tier = { rate = 30, kelp = 125, fish = 0.72, net = 0.8, fine = true, bends = 5, rest = true }
+-- Saved level 9 and 10.
+local ULTRA: Tier = { rate = 45, kelp = 210, fish = 1, net = 1.18, fine = true, bends = 9, rest = false }
 local LOW: Tier = { rate = 30, kelp = 90, fish = 0.45, net = 0.6, fine = false, bends = 4, rest = true }
 
 -- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
@@ -169,11 +172,11 @@ end
 -- Nodes sit on a loose honeycomb, wander slowly, and pull the strands between them.
 -- Strands that drop out of reach are kept for the next ones that come in, so swimming makes no new instances.
 type Look = { width: number, alpha: number }
-type Node = { home: Vector2, spot: Vector3, step: number }
+type Node = { home: Vector2, spot: Vector3, step: number, sun: number }
 type Strand = { a: Attachment, b: Attachment, beams: { Beam }, alpha: { number }, curve: number, step: number }
 type Net = {
 	y: number, pitch: number, reach: number, wander: number, speed: number, fine: { Look }, plain: { Look },
-	color: Color3, anchor: BasePart, down: boolean, looks: { Look }, tier: Tier?,
+	color: Color3, anchor: BasePart, down: boolean, patchy: number, looks: { Look }, tier: Tier?,
 	nodes: { [number]: Node }, strands: { [number]: Strand }, spare: { Strand },
 }
 local LANE_X, HOME_Z, FAR_Z = 0, 0, 0 -- read from CausticSheet
@@ -185,7 +188,7 @@ end
 -- Honeycomb corner (column, row) in studs, pushed off the grid so no two cells match.
 local function corner(net: Net, column: number, row: number): Vector2
 	local lift = if (column + row) % 2 == 0 then 0.25 else -0.25
-	local push = Vector2.new(hash(column, row) - 0.5, hash(row + 31, column - 7) - 0.5) * 1.15
+	local push = Vector2.new(hash(column, row) - 0.5, hash(row + 31, column - 7) - 0.5) * 1.5
 	return Vector2.new(column * 0.87 + push.X, row * 1.5 + lift + push.Y) * net.pitch
 end
 
@@ -225,11 +228,26 @@ local function riseAt(x: number, z: number): number
 	return a * (1 - v) + b * v + 0.35
 end
 
+-- Under an arch or a cliff the sand gets less light. One look toward the sun for each corner, the first time it is used.
+local shade = RaycastParams.new()
+shade.FilterType = Enum.RaycastFilterType.Include
+local function sunAt(p: Vector2): number
+	local reef = workspace:FindFirstChild("SeaEggHeartbloom")
+	if not reef then
+		return 1
+	end
+	shade.FilterDescendantsInstances = { reef }
+	return if workspace:Raycast(Vector3.new(p.X, 64, p.Y), Lighting:GetSunDirection() * 130, shade) then 0.3 else 1
+end
+
 local function nodeAt(net: Net, column: number, row: number): Node
 	local id = column * 4096 + row
 	local node = net.nodes[id]
 	if not node then
-		node = { home = corner(net, column, row), spot = Vector3.zero, step = -1 }
+		node = { home = corner(net, column, row), spot = Vector3.zero, step = -1, sun = 1 }
+		if not net.down then
+			node.sun = sunAt(node.home)
+		end
 		net.nodes[id] = node
 	end
 	return node
@@ -323,12 +341,18 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 	end
 	local fade = math.clamp((away / reach - 0.45) / 0.55, 0, 1)
 	local pulse = 0.12 * math.sin(now * net.speed * 1.7 + seed * 40)
+	-- Light gathers in some places and thins out in others, and those places wander. Less of it gets to the deep end.
+	local pool = math.clamp(math.noise(p.X / 52, p.Z / 52, now * 0.02) * 1.5 + 0.5, 0, 1)
+	local share = (1 - net.patchy + net.patchy * pool) * math.min(from.sun, to.sun)
+	if not net.down then
+		share *= 1 - 0.3 * math.clamp((p.Z - 640) / 180, 0, 1)
+	end
 	for l, beam in strand.beams do
 		if bent or fresh then
 			beam.CurveSize0, beam.CurveSize1 = curve, curve
 		end
 		-- A new sequence only when the light has changed enough to see: this used to be most of the script's garbage.
-		local alpha = net.looks[l].alpha * (1 - fade) * (0.85 + pulse)
+		local alpha = net.looks[l].alpha * (1 - fade) * (0.85 + pulse) * share
 		if math.abs(alpha - strand.alpha[l]) > 0.008 then
 			strand.alpha[l] = alpha
 			beam.Transparency = NumberSequence.new({
@@ -374,22 +398,35 @@ local function updateNet(net: Net, tier: Tier, eye: Vector3, look: Vector3, now:
 end
 
 local nets: { Net } = {}
+-- Two sheets of ripples slide over each other at different speeds, so the pattern never comes round again in sight.
+local sheets: { { sheet: Texture, along: Vector2 } } = {}
 task.spawn(function()
 	local water = workspace:WaitForChild("SeaEggSanctuary"):WaitForChild("Water")
 	local sheet = water:WaitForChild("CausticSheet") :: BasePart
 	local surface = water:WaitForChild("Surface") :: BasePart
+	for i, child in surface:GetChildren() do
+		if child:IsA("Texture") then
+			table.insert(sheets, { sheet = child, along = child:GetAttribute("Flow") or Vector2.new(1.5, 1) })
+		end
+	end
 	LANE_X = sheet.Size.X / 2 - 2
 	HOME_Z = sheet.Position.Z - sheet.Size.Z / 2 + 2
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
 		y = sheet.Position.Y + 0.02, pitch = 8.4, reach = 98, wander = 1.4, speed = 0.8, down = false,
-		fine = { { width = 4, alpha = 0.24 }, { width = 1.06, alpha = 0.8 } }, plain = { { width = 1.85, alpha = 0.61 } },
-		color = Color3.fromRGB(255, 219, 121), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		fine = { { width = 4.2, alpha = 0.15 }, { width = 1.1, alpha = 0.4 } }, plain = { { width = 1.9, alpha = 0.38 } },
+		color = Color3.fromRGB(255, 222, 138), anchor = sheet, patchy = 0.72, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
-		y = surface.Position.Y - 1.2, pitch = 38, reach = 310, wander = 6, speed = 0.6, down = true,
-		fine = { { width = 15, alpha = 0.17 }, { width = 3.6, alpha = 0.42 } }, plain = { { width = 9, alpha = 0.34 } },
-		color = Color3.fromRGB(180, 250, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		y = surface.Position.Y - 1.2, pitch = 34, reach = 300, wander = 7, speed = 0.5, down = true,
+		fine = { { width = 17, alpha = 0.13 }, { width = 4.5, alpha = 0.13 } }, plain = { { width = 13, alpha = 0.16 } },
+		color = Color3.fromRGB(150, 240, 255), anchor = surface, patchy = 0.8, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+	})
+	-- Broad soft patches: the sky through the crests of the waves.
+	table.insert(nets, {
+		y = surface.Position.Y - 2, pitch = 88, reach = 430, wander = 16, speed = 0.22, down = true,
+		fine = { { width = 96, alpha = 0.15 } }, plain = { { width = 96, alpha = 0.15 } },
+		color = Color3.fromRGB(110, 226, 255), anchor = surface, patchy = 0.95, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 end)
 
@@ -397,7 +434,7 @@ end)
 local elapsed, clock, step = 0, 0, 0
 RunService.PreRender:Connect(function(dt)
 	elapsed += dt
-	local tier = if lite() then LOW elseif middling() then MID else FULL
+	local tier = if lite() then LOW elseif middling() then MID elseif UserSettings.SavedQualityLevel.Value >= 9 then ULTRA else FULL
 	if elapsed < 1 / tier.rate - 0.002 then
 		return
 	end
@@ -420,9 +457,12 @@ RunService.PreRender:Connect(function(dt)
 	if count > 0 then
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	-- The two nets take turns, so each one moves at half the rate.
+	for _, s in sheets do
+		s.sheet.OffsetStudsU, s.sheet.OffsetStudsV = clock * s.along.X, clock * s.along.Y
+	end
+	-- The nets take turns. The sand gets every other one, the slow ones overhead share the rest.
 	local turn = if not tier.rest then step elseif every then -1 else step // 2
-	local net = if turn >= 0 then nets[turn % 2 + 1] else nil
+	local net = if turn >= 0 then nets[if turn % 2 == 0 then 1 elseif turn % 4 == 1 then 2 else 3] else nil
 	if net then
 		updateNet(net, tier, eye, look, clock, step)
 	end

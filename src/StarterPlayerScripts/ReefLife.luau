@@ -29,11 +29,25 @@ local tint = Lighting:WaitForChild("SeaEggTint") :: ColorCorrectionEffect
 local COLOURS, NUMBERS = { "air", "decay", "ambient", "outdoor", "tint", "water" }, { "density", "bright" }
 local few = lite()
 local waters: { BasePart } = {}
+-- Moving ripples on the underside of the surface. ReefAmbience slides them, their colour follows the water here.
+local ripples: { { sheet: Texture, colour: Color3 } } = {}
+local rest: { CFrame } = {} -- where the slopes of far water belong
+local SIDES = { Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(0, 0, -1) }
 task.spawn(function()
 	local water = workspace:WaitForChild("SeaEggSanctuary"):WaitForChild("Water")
 	table.insert(waters, water:WaitForChild("Surface") :: BasePart)
 	for i = 1, 4 do
 		table.insert(waters, water:WaitForChild("FarWater" .. i) :: BasePart)
+	end
+	for i = 1, 4 do
+		rest[i] = waters[i + 1].CFrame
+	end
+	for _, part in waters do
+		for _, sheet in part:GetChildren() do
+			if sheet:IsA("Texture") then
+				table.insert(ripples, { sheet = sheet, colour = sheet.Color3 })
+			end
+		end
 	end
 end)
 local wanted: { [string]: any } = table.clone(Config.Route[1].mood)
@@ -52,7 +66,7 @@ local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t * (3 - 2 * t)
 end
-local function updateMood(eye: Vector3, dt: number)
+local function updateMood(eye: Vector3, dt: number, now: number)
 	local route = Config.Route
 	for key, value in route[1].mood do
 		wanted[key] = value
@@ -69,17 +83,25 @@ local function updateMood(eye: Vector3, dt: number)
 	blend(current, wanted, if fresh then 1 else 1 - math.exp(-dt * 3 / Config.MoodSeconds))
 	fresh = false
 	air.Color, air.Decay, air.Density = current.air, current.decay, current.density
-	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = current.ambient, current.outdoor, current.bright
+	Lighting.Ambient, Lighting.OutdoorAmbient = current.ambient, current.outdoor
+	-- The sun comes and goes a little, as if waves passed over it. Far too slow to flicker.
+	Lighting.Brightness = current.bright * (1 + 0.03 * math.sin(now * 0.31) + 0.02 * math.sin(now * 0.83 + 1))
 	tint.TintColor = current.tint
-	-- Low graphics leave out the far walls of water, and bare sky shows as a pale band past the deep end. There the wall
-	-- behind the reef stands closer, just past the whale's turn, and a little darker, as it has no haze in front.
+	-- The lowest setting leaves out everything past some 500 studs, and bare sky shows as a pale band behind the reef. There
+	-- the far water comes along with the diver, just inside that distance.
 	local sea, dim = current.water, if few then 0.88 else 1
-	local wall = Color3.new(sea.R * 0.45 * dim, sea.G * 0.91 * dim, sea.B * dim) -- bluer than the surface: light fades with distance
-	if waters[3] then
-		waters[3].CFrame = CFrame.new(0, 110, if few then 1130 else 1404)
+	local wall = Color3.new(sea.R * 0.7 * dim, sea.G * 0.95 * dim, sea.B * dim) -- bluer than the surface: light fades with distance
+	local close = UserSettings.SavedQualityLevel.Value == 1
+	for i, home in rest do
+		local side = SIDES[i]
+		waters[i + 1].CFrame = if close then CFrame.lookAlong(Vector3.new(eye.X, 100, eye.Z) + side * 470, side * 0.3 - Vector3.yAxis) else home
 	end
 	for i, part in waters do
 		part.Color = if i == 1 then sea else wall
+	end
+	local lit = sea.B / Config.Route[1].mood.water.B
+	for _, r in ripples do
+		r.sheet.Color3 = Color3.new(r.colour.R * lit, r.colour.G * lit, r.colour.B * lit)
 	end
 end
 
@@ -532,8 +554,44 @@ flecks.Size = NumberSequence.new(0.1, 0.03)
 flecks.Color = ColorSequence.new(Color3.fromRGB(255, 150, 70), Color3.fromRGB(226, 52, 40))
 flecks.Parent = ember
 
+-- Petals of light that sink from the Heartbloom. Large, as they are seen from the reefs across the lane.
+local crown = pin("HeartMotes", Config.Heart + Vector3.new(6, -30, 6), Vector3.new(60, 50, 110))
+local petals = glimmer:Clone()
+petals.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(1, 0.2) })
+petals.Color = ColorSequence.new(Color3.fromRGB(255, 214, 120), Color3.fromRGB(255, 140, 200))
+petals.Lifetime, petals.Acceleration = NumberRange.new(8, 13), Vector3.new(0.12, -0.18, 0.05)
+petals.Parent = crown
+
+-- Now and then a small cloud of plankton lights up ahead of the diver, and goes out again.
+local cloud = pin("Plankton", Vector3.zero, Vector3.new(9, 5, 9))
+local plankton = glimmer:Clone()
+plankton.Color = ColorSequence.new(Color3.fromRGB(110, 255, 226), Color3.fromRGB(90, 170, 255))
+plankton.Enabled, plankton.Speed = false, NumberRange.new(0.1, 0.5)
+plankton.Parent = cloud
+local planktonIn = 12
+local function updatePlankton(frame: CFrame, dt: number)
+	planktonIn -= dt
+	if planktonIn <= 0 then
+		planktonIn = (if few then 30 else 14) + math.random() * 16
+		local at = frame * Vector3.new(math.random(-26, 26), math.random(-6, 8), -math.random(34, 58))
+		cloud.Position = Vector3.new(at.X, math.clamp(at.Y, 68, 130), at.Z)
+		plankton:Emit(if few then 9 else 24)
+	end
+end
+
+-- The heart of each big tree breathes, one slow breath in eight seconds.
+local hearts: { [Instance]: number } = {}
+local function updateHearts(now: number)
+	for _, light in CollectionService:GetTagged("SeaEggHeartLight") do
+		local full = hearts[light] or (light :: PointLight).Brightness
+		hearts[light] = full
+		;(light :: PointLight).Brightness = full * (0.88 + 0.12 * math.sin(now * 0.78))
+	end
+end
+
 local function setRates()
-	drift.Rate, glimmer.Rate, flecks.Rate = if few then 5 else 14, if few then 3 else 8, if few then 2 else 5
+	drift.Rate, glimmer.Rate, flecks.Rate = if few then 5 else 16, if few then 3 else 8, if few then 2 else 7
+	petals.Rate = if few then 2 else 6
 end
 setRates()
 
@@ -600,6 +658,12 @@ local function updateBubbles(eye: Vector3, dt: number)
 	bubbleIn = if lite() then 4 + math.random() * 5 else 1.5 + math.random() * 3.5
 	local rocks = Config.BubbleRocks
 	local at = rocks[math.random(#rocks)]
+	for _ = 1, 8 do
+		if (at - eye).Magnitude < 90 then
+			break
+		end
+		at = rocks[math.random(#rocks)]
+	end
 	if (at - eye).Magnitude < 90 then
 		vent.Position = at
 		bubbles:Emit(math.random(3, 8))
@@ -625,7 +689,7 @@ RunService.PreRender:Connect(function(dt)
 	if held >= (if few then 1 / 20 else 1 / 45) then
 		local step = held
 		held = 0
-		updateMood(eye, step)
+		updateMood(eye, step, clock)
 		look -= step
 		if look <= 0 then
 			look = 0.5
@@ -639,10 +703,13 @@ RunService.PreRender:Connect(function(dt)
 			drift.Enabled = not still
 			glimmer.Enabled = not still and (eye - moon).Magnitude < 170
 			updateChimneys(eye, still)
+			petals.Enabled = not still and (eye - crown.Position).Magnitude < 420
 			flecks.Enabled = not still and (eye - ember.Position).Magnitude < 150
 		end
 		if not still then
 			updateBubbles(eye, step)
+			updatePlankton(camera.CFrame, step)
+			updateHearts(clock)
 		end
 		updateFronds(clock)
 	end

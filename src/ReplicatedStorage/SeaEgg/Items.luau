@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local CreatureConfig = require(script.Parent.CreatureConfig)
 local EggConfig = require(script.Parent.EggConfig)
+local ExoticConfig = require(script.Parent.ExoticConfig)
 local MutationConfig = require(script.Parent.MutationConfig)
 local SizeConfig = require(script.Parent.SizeConfig)
 
@@ -83,6 +84,9 @@ end
 
 -- Space needed on the sand, in studs from the middle.
 function Items.radius(item: Item): number
+	if item.kind == "Creature" and ExoticConfig.Kinds[item.species] then
+		return CreatureConfig.Species[item.species].radius -- its mooring; the body swims above
+	end
 	local scale = SizeConfig.ById[item.size].scale
 	return scale * (if item.kind == "Egg" then EggConfig.EggRadius else CreatureConfig.Species[item.species].radius)
 end

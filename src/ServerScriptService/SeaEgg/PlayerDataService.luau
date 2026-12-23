@@ -7,6 +7,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 
 local BaseService = require(script.Parent.BaseService)
+local CollectionIndex = require(script.Parent.CollectionIndex)
 local Config = require(script.Parent.DataConfig)
 local CreatureIncomeService = require(script.Parent.CreatureIncomeService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -66,6 +67,7 @@ local function snapshot(visit: Visit): ProfileSchema.Data?
 		inventory = InventoryService.export(player) :: any,
 		economy = EconomyService.export(player) :: any,
 		income = CreatureIncomeService.export(player, at) :: any,
+		index = CollectionIndex.export(player) :: any,
 	} do
 		for key, value in saved do
 			data[section][key] = value
@@ -149,6 +151,7 @@ local function begin(visit: Visit, loaded: ProfileStore.Loaded)
 	visit.data = data
 	PlacementService.settle(player, data.inventory.items)
 	InventoryService.import(player, data.inventory :: any)
+	CollectionIndex.import(player, data.index)
 	EconomyService.import(player, data.economy)
 	CreatureIncomeService.import(player, data.income, data.accounted)
 	local award = loaded.award

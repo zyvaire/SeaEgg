@@ -25,6 +25,7 @@ export type Species = {
 local puffer: Motion = { pattern = "Hover", speed = 2.8, wander = 8, rest = 1.8, bob = 0.45, wiggle = 5 }
 local reefFish: Motion = { pattern = "Dart", speed = 6, wander = 9, rest = 1.6, bob = 0.25, wiggle = 9 }
 local glider: Motion = { pattern = "Glide", speed = 3.4, wander = 10, rest = 0.6, bob = 0.6, wiggle = 3 }
+local moored: Motion = { pattern = "Hover", speed = 1, wander = 0, rest = 60, bob = 0, wiggle = 0 }
 
 -- Written in Edit mode by the asset installer after validating both model folders.
 local expanded = script.Parent:GetAttribute("CoralReef09Ready") == true
@@ -36,6 +37,10 @@ local species: { [string]: Species } = {
 	Stingray = { name = "Stingray", rarity = "Epic", income = 35, model = "Stingray", finished = expanded, weight = 36, scale = 1.3, radius = 3.6, hover = 1.6, motion = glider },
 	RoyalPuffer = { name = "Royal Puffer", rarity = "Legendary", income = 75, model = "RoyalPuffer", finished = expanded, weight = 22, scale = 1.3, radius = 3.1, hover = 2.4, motion = puffer },
 	CrystalPuffer = { name = "Crystal Puffer", rarity = "Mythical", income = 200, model = "CrystalPuffer", finished = expanded, weight = 30, scale = 1.3, radius = 3.1, hover = 2.6, motion = puffer },
+	-- Exotics: ExoticConfig says how big they are and how they swim. `radius` is their mooring on the sand, the same for every
+	-- size. Rarity and income are those of the best reef creature until the economy is balanced.
+	Tidecrown = { name = "Tidecrown", rarity = "Mythical", income = 200, model = "Tidecrown", finished = true, weight = 5200, scale = 1, radius = 5, hover = 4, motion = moored },
+	Lunara = { name = "Lunara", rarity = "Mythical", income = 200, model = "Lunara", finished = true, weight = 3400, scale = 1, radius = 5, hover = 4, motion = moored },
 }
 
 export type Rarity = { order: number, colour: Color3 }

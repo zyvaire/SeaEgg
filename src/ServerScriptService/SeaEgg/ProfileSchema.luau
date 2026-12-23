@@ -20,6 +20,7 @@ export type Data = {
 	economy: { version: number, shells: number, owed: number },
 	income: { version: number, earned: { [string]: number } },
 	inventory: { version: number, items: { Items.Item } }, -- the order of the list is the order of the bag
+	index: { version: number, found: { [string]: { [string]: boolean } } }, -- species ever hatched, and with which mutations
 	recovery: { Recovered },
 	-- Later systems add their own sections beside these. A section this code does not know is kept as it is.
 	[string]: any,
@@ -53,6 +54,7 @@ function ProfileSchema.fresh(now: number): Data
 		economy = { version = 1, shells = 0, owed = 0 },
 		income = { version = 1, earned = {} },
 		inventory = { version = 1, items = {} },
+		index = { version = 1, found = {} },
 		recovery = {},
 	} :: any
 end
@@ -158,6 +160,17 @@ function ProfileSchema.read(saved: any, userId: number, now: number): (Data?, st
 	end
 	inventory.items = items
 	data.recovery = recovery
+
+	-- Profiles from before there was an index have none; CollectionIndex fills it from what they own. A creature the game
+	-- does not know stays in it, like in `recovery`.
+	if type(data.index) ~= "table" or type(data.index.found) ~= "table" then
+		data.index = { version = 1, found = {} }
+	end
+	for species, page in data.index.found do
+		if type(species) ~= "string" or type(page) ~= "table" then
+			data.index.found[species] = nil
+		end
+	end
 
 	for id, amount in income.earned do
 		if not finite(amount) or amount < 0 then

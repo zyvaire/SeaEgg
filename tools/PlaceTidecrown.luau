@@ -1,6 +1,6 @@
 --!strict
--- Run in Edit mode: require(clone).build() builds the Tidecrown showcase from the import. require(clone).build("remove") takes the
--- stage away again. Safe to run twice. It never uploads anything.
+-- Run in Edit mode: require(clone).build() builds ReplicatedStorage.SeaEgg.TidecrownModel from the import. Safe to run twice.
+-- It never uploads anything. Run tools/PlaceExotics.luau afterwards.
 --
 -- Before: import Models/Tidecrown/Tidecrown.glb with Studio's 3D importer (one unit = one stud, "Keep Zero Influence
 -- Bones" and "Anchored" ticked) and move the result into ServerStorage.TidecrownImport, with its clip Tidecrown_Swim.
@@ -8,7 +8,7 @@
 -- Studio's importer turns the mesh and its bones half a turn but writes the clip in the file's own direction, so every
 -- key is off by twice its bone's rest offset and the dragon folds up. `straighten` turns the keys to match. Nothing is
 -- resampled or redrawn: 97 keys in, 97 keys out.
-local CollectionService = game:GetService("CollectionService")
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -35,17 +35,10 @@ function Tool.straighten(clip: KeyframeSequence, scene: Instance): KeyframeSeque
 	return fixed
 end
 
-function Tool.build(command: string?): string
+function Tool.build(): string
 	local shared = ReplicatedStorage:FindFirstChild("SeaEgg") :: Instance
 	local Config = require(shared:FindFirstChild("TidecrownConfig") :: ModuleScript) :: any
-	for _, old in CollectionService:GetTagged(Config.Tag) do
-		if old:IsDescendantOf(workspace) then
-			old:Destroy()
-		end
-	end
-	if command == "remove" then
-		return "stage removed"
-	end
+
 	local import = ServerStorage:FindFirstChild("TidecrownImport")
 	assert(import, "Import Tidecrown.glb into ServerStorage.TidecrownImport first")
 	local source = import:FindFirstChild("Tidecrown", true) :: MeshPart
@@ -78,18 +71,6 @@ function Tool.build(command: string?): string
 	swim.AnimationId = Config.Swim
 	swim.Parent = model
 	model.Parent = shared
-
-	local stage = Instance.new("Part")
-	stage.Name = "TidecrownStage"
-	stage.Size = Vector3.new(4, 1, 4)
-	stage.Anchored, stage.CanCollide, stage.CanTouch, stage.CanQuery, stage.CastShadow = true, false, false, false, false
-	stage.Transparency = 1
-	stage.CFrame = CFrame.new(Config.Stage) * CFrame.Angles(0, math.pi / 2, 0) -- the route runs along the lane
-	for name, value in Config.StageAttributes do
-		stage:SetAttribute(name, value)
-	end
-	stage.Parent = workspace:FindFirstChild("SeaEggSanctuary")
-	CollectionService:AddTag(stage, Config.Tag)
 	return "ready: " .. bones .. " bones"
 end
 

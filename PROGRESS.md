@@ -1,8 +1,82 @@
 # Sea Egg | Handoff
 
-Current task: 11E — Tidecrown, giant mythical sea dragon showcase. Built and tested in Studio. Awaiting owner and ChatGPT review. 11B (Lunara) also awaits review. Still outstanding from Task 11: saving against the real data store.
+Current task: 11F — Tidecrown and Lunara as owned giant creatures. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11F | Tidecrown and Lunara, owned giant creatures · 2026-12-23
+
+Branch `task/11f-exotic-creatures`, on top of `task/11e-tidecrown-studio`. Place saved as **version 134**. **Version 127 is the rollback point.** Not published, not merged.
+
+Tidecrown and Lunara are now hatched, owned, placed, earning and saved like every other creature. The showcase stages, their prompts and their two scripts are gone. Models, animations, sounds and effects were kept and moved into renderers for owned items. **The check against the real data store is still outstanding.**
+
+### What is there
+
+- **Own eggs.** `TidecrownEgg` hatches only Tidecrown, `LunaraEgg` only Lunara. Size and mutation stay random. They reuse two supplied reef egg shapes with new pictures and light rings. **They are in no spawn table**: only the Studio switch `SeaEggForceEgg` lays them.
+- **Sizes in studs.** Tidecrown (length) 32, 48, 64, 80, 90. Lunara (width) 30, 45, 60, 75, 90. Small to Titanic.
+- **Swimming.** Each giant circles inside its owner's fence, in one of two layers of water, sized for its whole moving body. The server picks a lane where bodies cannot meet, and refuses a giant that does not fit.
+- **Hatch shows.** Tidecrown: ropes of water, golden lightning, burst. Lunara: moons, stars, eclipse. Both happen where the egg stands. The owner gets the item after the show (4 s and 5 s).
+- **Collection index.** A button in the bag. Saved with the player, filled from existing items for old saves.
+- **Effects.** Nearest first: one full, two good, five simple. Less on phones. Bodies only beyond that or beyond 320 studs.
+- **New giants.** Settings and steps in `Docs/EXOTIC-CREATURES.md`. A model alone is enough with the `Plain` renderer.
+
+Rarity and income equal the best reef creature. That is a placeholder, not balancing.
+
+| Path | Job |
+|---|---|
+| `ExoticConfig`, `ExoticRoute` | Settings; routes and lanes inside a reef |
+| `CollectionIndex` (server) | Which species, sizes and mutations a player has found |
+| `Collection.Exotics.*` | `ExoticView` picks levels; `Tidecrown`, `Lunara`, `Plain` draw |
+| `Collection.HatchExotic`, `Collection.IndexView` | Hatch shows; index panel |
+| `EggHandling` | Glow of a carried egg is hidden with its shell (it showed twice) |
+| `tools/PlaceExotics.luau`, `tools/MakeExoticTextures.pl` | Stills and eggs; the seven new pictures |
+| Also changed | `EggConfig`, `CreatureConfig`, `Items`, `ItemModels`, `PlacementRules`, `LunaraConfig`, `TidecrownConfig`, `BaseServer`, `CreatureService`, `HatchService`, `HeldItem`, `PlacementService`, `PlayerDataService`, `ProfileSchema`, `CreatureView`, `HatchView`, `HatchSupernova` (one export), `Hotbar`, `Placement`, `Collection` |
+
+### Tested in Studio (mock storage)
+
+| Check | Result |
+|---|---|
+| Whole loop with real keys: steal, carry, safe, bag, place, hatch, place, earn, collect, pick up, place again | Pass in one run. Its video was lost; the stills remain |
+| Income a second | Tidecrown 160 Small, 200 Normal, 300 Large, 600 Huge. Lunara 200 Normal, 600 Huge |
+| 5 hatches at once, 6 places at once, 5 pick-ups at once | 1 of each counted |
+| Placing a placed one, forged ids, used ids | Refused |
+| Tidecrown at 32, 48, 64, 80 | Pass, pictures of each |
+| Inside the fence while swimming, all sizes | Bodies within ±56 of the middle, never past the gate. Thin glow trails reach 57.7 |
+| Five giants in one reef | Pass. A sixth was refused for lack of water |
+| Two real clients | Both saw the same giants in the same places. The other player could not pick up, place or hatch them. Their camera was left alone during the owner's hatch |
+| Leaving and coming back | 6 of 6 items, ids, index and Shells kept; no duplicates. Studio gives new player ids, so the new client was handed the saved record |
+| Reduced Motion (temporary switch) | Giants still, hatch leaves the camera alone |
+| `Plain` renderer | Drew Lunara without her own code |
+| `tools/TestPlayerData.luau` | 43 of 44. The other was a wrong expectation in the test; corrected and passed alone. The corrected file was not run again in one piece |
+| All 99 scripts in the saved place against `src/` | Equal |
+
+**The King Puffer beat the scripted diver in every attempt to film the steal again**: several with a Large egg and three with a Small one, each swimming one straight line. The Large run on video ends 15 studs before safety. One earlier run got home, so it is possible. The guardian was not changed.
+
+### Speed
+
+1080p, high graphics, 12 s each, frames capped at 60 a second.
+
+| | Frame | 95% within | CPU | GPU | Draw calls |
+|---|---|---|---|---|---|
+| Five giants, no effects | - | - | 6.35 ms | 3.17 ms | 515 |
+| Five giants, phone budget | - | - | 7.55 ms | 3.56 ms | 688 |
+| Five giants, full budget | 16.67 ms | 17.92 | 7.83 ms | 3.89 ms | 758 |
+| 40 giants, all eight reefs | 16.69 ms | 18.18 | 8.62 ms | 4.69 ms | - |
+
+- The 40 were made on one client for this test only. Worst frame 28.1 ms.
+- Simulated phone with two giants: 60 frames a second. That is this computer, not a phone.
+
+### Remaining issues
+
+- A Huge Tidecrown hatched right at the gate leans about 2 studs over it for a moment.
+- After rejoining, a giant keeps its spot but may swim in another lane.
+- On a small phone the creature's label sits close to the hint text.
+
+**Not tested:** the real data store, a real phone, more than two players, a gamepad. **I cannot hear the sounds, so please judge them.**
+
+Captures: `Captures/11f-exotic-creatures/`, all from Studio. `v1` is the steal and chase, ending in a catch; `v2` and `v3` the hatches; `v4` five giants in one reef.
+
+**Next task:** owner and ChatGPT review of 11F.
 
 ## 11E | Tidecrown, giant mythical sea dragon · 2026-12-23
 

@@ -1,7 +1,5 @@
 -- Studio command, Edit mode only. Builds ReplicatedStorage.SeaEgg.LunaraModels from the three imports in
--- ServerStorage.LunaraImports, and puts one display stage in Plot08, the last plot to be given out. Safe to run again.
--- "remove" takes the stage away and leaves the models. The imports are never changed.
-local CollectionService = game:GetService("CollectionService")
+-- ServerStorage.LunaraImports. Safe to run again. The imports are never changed. Run tools/PlaceExotics.luau afterwards.
 local shared = game.ReplicatedStorage.SeaEgg
 -- Exact box of each mesh in the GLBs. An import that differs is reported, not stretched.
 local SIZES = {
@@ -16,15 +14,7 @@ local SHEETS = {
 	Diamond = 112223872079130, Rainbow = 82985919151011, Abyssal = 108858117737990,
 }
 local GLOW, METAL, POLISH = 73388909463339, 77555097249510, 90627744441426
-return function(mode: string?)
-	local plot = workspace.SeaEggSanctuary.Plots.Plot08
-	local old = plot:FindFirstChild("LunaraStage")
-	if old then
-		old:Destroy()
-	end
-	if mode == "remove" then
-		return "stage removed"
-	end
+return function()
 	local meshes: { [string]: MeshPart } = {} -- the importer names some models like the mesh inside them
 	for _, item in game.ServerStorage.LunaraImports:GetDescendants() do
 		if item:IsA("MeshPart") then
@@ -69,17 +59,6 @@ return function(mode: string?)
 		shared.LunaraModels:Destroy()
 	end
 	models.Parent = shared
-	local stage = Instance.new("Part")
-	stage.Name = "LunaraStage"
-	stage.Size = Vector3.new(4, 0.2, 4)
-	stage.Transparency = 1
-	stage.Anchored = true
-	stage.CanCollide, stage.CanTouch, stage.CanQuery, stage.CastShadow = false, false, false, false
-	stage.CFrame = plot.Origin.CFrame * CFrame.new(0, 0, -66) * CFrame.Angles(0, math.pi, 0) -- facing the gate
-	stage:SetAttribute("Width", 90)
-	stage:SetAttribute("Look", "Abyssal")
-	stage:SetAttribute("Path", "Hover")
-	stage.Parent = plot
-	CollectionService:AddTag(stage, "LunaraStage")
+
 	return "ready"
 end

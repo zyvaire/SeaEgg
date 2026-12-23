@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
+local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
 local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
@@ -57,6 +59,25 @@ local function others(home: Model): { PlacementRules.Circle }
 	return list
 end
 
+-- Whether a giant would find open water. Worked out again only when the reef or the item in hand changes.
+local asked, answer = "", true
+local function hasWater(home: Model, item: Items.Creature): boolean
+	local swimmers = {}
+	local contents = home:FindFirstChild("Contents")
+	local key = item.id
+	for _, part in if contents then contents:GetChildren() else {} do
+		local berth = part:GetAttribute("Berth") :: number?
+		if berth then
+			table.insert(swimmers, { species = part:GetAttribute("Species") :: string, size = part:GetAttribute("Size") :: string, berth = berth })
+			key ..= part:GetAttribute("ItemId") :: string
+		end
+	end
+	if key ~= asked then
+		asked, answer = key, ExoticRoute.find(item.species, item.size, swimmers) ~= nil
+	end
+	return answer
+end
+
 ------------------------------------------------------------------ the preview
 local ghost: Model? = nil
 local ghostId: string? = nil
@@ -89,6 +110,9 @@ end
 local function makeGhost(item: Items.Item)
 	clearGhost()
 	local model = ItemModels.build(item)
+	if item.kind == "Creature" then
+		ItemModels.fit(model, item.species, "ghost")
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Transparency = math.max(part.Transparency, 0.4)
@@ -248,6 +272,10 @@ function Placement.update()
 			if ok and item.kind == "Creature" and #circles >= Hotbar.capacity() then
 				ok, why = false, "Full"
 			end
+			local giant = item.kind == "Creature" and ExoticConfig.Kinds[item.species] or nil
+			if ok and giant and item.kind == "Creature" and not hasWater(home, item) then
+				ok, why = false, "Water"
+			end
 			spot = { x = px, z = pz, ok = ok, why = if ok then nil else why, at = at }
 			if ghostId ~= item.id then
 				makeGhost(item)
@@ -267,6 +295,9 @@ function Placement.update()
 				then "A to place · D-pad right to turn"
 				elseif input == Enum.PreferredInput.Touch then "Tap the sand to move it"
 				else "Click to place · R to turn"
+			if giant then
+				how ..= ` · {giant.studs[item.size]} studs, it swims round your whole reef`
+			end
 			Hotbar.setHint(if ok then (if item.kind == "Egg" then how .. " · It hatches at once" else how) else PlacementRules.Reasons[why :: string], if ok then nil else UiKit.Coral)
 		end
 	end

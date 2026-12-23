@@ -23,7 +23,7 @@ type Wake = { points: { Attachment }, past: { Vector3 }, side: string, beams: { 
 type Ripple = { a: Attachment, b: Attachment, beam: Beam }
 type Crystal = { part: BasePart, rest: CFrame, skin: SurfaceAppearance?, size: number }
 export type Aura = {
-	look: Config.Look, scale: number, width: number, fit: number, floor: number,
+	look: Config.Look, scale: number, width: number, fit: number, floor: number, room: number,
 	halo: BasePart, haloRest: CFrame, haloGlow: { Beam },
 	ring: BasePart, arcs: { Arc },
 	crystals: { Crystal },
@@ -213,7 +213,8 @@ local function emitter(part: BasePart, name: string, texture: string, colours: {
 	return new
 end
 
-function Aura.new(template: Instance, name: string, width: number, floor: CFrame, folder: Instance): Aura
+-- `room`: how wide the ripples may open.
+function Aura.new(template: Instance, name: string, width: number, floor: CFrame, room: number, folder: Instance): Aura
 	local look = Config.Looks[name]
 	local scale, fit = width / Config.Mesh, Config.Fit(width)
 	local halo, haloRest, haloGlow = buildHalo(template, look, scale, folder)
@@ -263,7 +264,7 @@ function Aura.new(template: Instance, name: string, width: number, floor: CFrame
 	light.Parent = ring
 
 	local self: Aura = {
-		look = look, scale = scale, width = width, fit = fit, floor = floor.Y,
+		look = look, scale = scale, width = width, fit = fit, floor = floor.Y, room = room,
 		halo = halo, haloRest = haloRest, haloGlow = haloGlow,
 		ring = ring, arcs = {}, crystals = {},
 		still = pin("Wakes", folder, CFrame.new(floor.Position)), wakes = {}, pushed = 0,
@@ -489,7 +490,7 @@ function Aura.update(self: Aura, rig: Body.Rig, root: CFrame, t: number, open: n
 				size = self.width * (0.2 + 1.4 * (1 - (1 - age) ^ 2))
 				power = math.min(1, power * 1.6)
 			end
-			resize(ripple.a, ripple.b, ripple.beam, size)
+			resize(ripple.a, ripple.b, ripple.beam, math.min(size, self.room))
 			local seen = power * math.sin(math.pi * age) ^ 0.8 * (1 - 0.4 * age)
 			ripple.beam.Transparency = NumberSequence.new(math.clamp(1 - seen, 0, 1))
 		end

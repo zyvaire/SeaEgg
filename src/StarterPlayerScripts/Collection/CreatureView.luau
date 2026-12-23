@@ -8,9 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local UiKit = require(shared:WaitForChild("UiKit"))
+local ExoticView = require(script.Parent:WaitForChild("Exotics"):WaitForChild("ExoticView"))
 local Labels = require(script.Parent.Labels)
 local MutationFx = require(script.Parent.MutationFx)
 local Shells = require(script.Parent.Shells)
@@ -97,7 +99,9 @@ local function add(part: Instance)
 	local function read(name: string): any
 		return part:GetAttribute(name)
 	end
-	local model = ItemModels.creature(read("Species"), read("Size"), read("Mutation"))
+	-- A giant swims round the whole reef (ExoticView), so only its mooring is here: label, prompt and collecting.
+	local giant = ExoticConfig.Kinds[read("Species")] ~= nil
+	local model = if giant then ExoticView.mooring() else ItemModels.creature(read("Species"), read("Size"), read("Mutation"))
 	local body = model.PrimaryPart :: BasePart
 	local motion = CreatureConfig.Species[read("Species")].motion
 	local home = part.CFrame + Vector3.yAxis * ItemModels.hover(read("Species"), model)
@@ -113,7 +117,7 @@ local function add(part: Instance)
 	bubbles.Size = NumberSequence.new(0.08 * body.Size.X / 4, 0.2 * body.Size.X / 4)
 	bubbles.Transparency = NumberSequence.new(0.35, 1)
 	bubbles.Lifetime = NumberRange.new(1.2, 2.4)
-	bubbles.Rate = 1.5
+	bubbles.Rate = if giant then 0 else 1.5
 	bubbles.Speed = NumberRange.new(0.2, 0.7)
 	bubbles.SpreadAngle = Vector2.new(60, 60)
 	bubbles.Acceleration = Vector3.new(0, 1.6, 0)
@@ -154,7 +158,7 @@ local function add(part: Instance)
 			size = read("Size"), income = read("Income"), own = read("Owner") == player.UserId,
 		}, body.Size.Y / 2 + 0.6, NAME_WITHIN),
 		bubbles = bubbles,
-		sparks = MutationFx.apply(model, read("Mutation"), 1),
+		sparks = if giant then nil else MutationFx.apply(model, read("Mutation"), 1),
 		prompt = prompt,
 		motion = motion,
 		home = home,
@@ -374,6 +378,7 @@ function CreatureView.update(dt: number)
 end
 
 function CreatureView.start()
+	ExoticView.start()
 	CollectionService:GetInstanceAddedSignal("SeaEggCreature"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("SeaEggCreature"):Connect(remove)
 	for _, part in CollectionService:GetTagged("SeaEggCreature") do

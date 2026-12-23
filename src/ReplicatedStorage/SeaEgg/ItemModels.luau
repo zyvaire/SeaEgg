@@ -4,6 +4,7 @@
 -- back anchored and out of the way of physics. Eggs pivot at the floor, creatures at their middle.
 local CreatureConfig = require(script.Parent.CreatureConfig)
 local EggConfig = require(script.Parent.EggConfig)
+local ExoticConfig = require(script.Parent.ExoticConfig)
 local MutationConfig = require(script.Parent.MutationConfig)
 local SizeConfig = require(script.Parent.SizeConfig)
 local Items = require(script.Parent.Items)
@@ -84,6 +85,38 @@ function ItemModels.mutate(model: Model, mutationId: string)
 	end
 end
 
+-- An exotic has its own colours for every mutation. The parts of a Rainbow one take a colour each under its picture.
+function ItemModels.dress(model: Model, species: string, mutationId: string)
+	local kind = ExoticConfig.Kinds[species]
+	local skin: Instance? = if kind.skinFolder then script.Parent else nil
+	for _, name in kind.skinFolder or {} do
+		skin = skin and skin:FindFirstChild(name)
+	end
+	skin = skin and skin:FindFirstChild(mutationId)
+	if not kind.skins and not kind.skinFolder then
+		ItemModels.mutate(model, mutationId) -- no art of its own: the tint every reef creature uses
+		return
+	end
+	model:SetAttribute("Mutation", mutationId)
+	local picture = kind.skins and kind.skins[mutationId]
+	local i = 0
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Material == Enum.Material.Neon then
+			part.Color = if kind.glow then kind.glow[mutationId] or part.Color else part.Color
+		elseif part:IsA("MeshPart") then
+			i += 1
+			if skin then
+				skin:Clone().Parent = part
+				if mutationId == "Rainbow" then
+					part.Color = Color3.fromHSV(i * 0.13 % 1, 0.7, 1)
+				end
+			elseif picture then
+				part.TextureID = picture
+			end
+		end
+	end
+end
+
 function ItemModels.egg(eggId: string, size: string): Model
 	local kind = EggConfig.Eggs[eggId]
 	local model = copy("Eggs", kind.model)
@@ -101,6 +134,12 @@ function ItemModels.creature(speciesId: string, size: string, mutation: string):
 	local model = copy("Creatures", kind.model) or placeholder(kind.name, kind.rarity, Vector3.new(3.4, 3, 4))
 	settle(model)
 	model.Name = speciesId
+	local exotic = ExoticConfig.Kinds[speciesId]
+	if exotic then -- its template already faces the right way
+		ItemModels.dress(model, speciesId, mutation)
+		model:ScaleTo(exotic.studs[size] / exotic.mesh)
+		return model
+	end
 	local part = model.PrimaryPart :: BasePart
 	part.PivotOffset = CFrame.identity
 	ItemModels.mutate(model, mutation)
@@ -112,6 +151,15 @@ function ItemModels.build(item: Items.Item): Model
 	return if item.kind == "Egg"
 		then ItemModels.egg(item.egg, item.size)
 		else ItemModels.creature(item.species, item.size, item.mutation)
+end
+
+-- An exotic small enough to hold or to preview. Everything else is left as it is.
+function ItemModels.fit(model: Model, species: string, use: "held" | "ghost")
+	local exotic = ExoticConfig.Kinds[species]
+	if exotic then
+		local size = model:GetExtentsSize()
+		model:ScaleTo(model:GetScale() * (if use == "held" then exotic.held else exotic.ghost) / math.max(size.X, size.Y, size.Z))
+	end
 end
 
 -- How high a creature's middle floats above the sand.

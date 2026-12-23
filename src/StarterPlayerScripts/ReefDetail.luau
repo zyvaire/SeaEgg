@@ -197,7 +197,7 @@ local function sweep(list: { Item }, cursor: number, count: number, eye: Vector3
 		local away = (spot - eye).Magnitude
 		local gone = if (spot.Z > line) ~= (eye.Z > line) then item.gone * item.across else item.gone
 		local limit = item.limit
-		if out > 0 and spot.Z < line and not item.gate then
+		if out > 0 and (item.deep or spot.Z < line and not item.gate) then
 			limit += (math.min(limit, item.deep or limit * LEAST) - limit) * out
 		end
 		local shape = 0

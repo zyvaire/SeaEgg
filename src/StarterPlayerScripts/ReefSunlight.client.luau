@@ -7,16 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local settings = UserSettings():GetService("UserGameSettings")
 
 type Spot = { x: number, z: number, wide: number, power: number, foot: number?, far: number?, colour: string? }
-local SPOTS: { Spot } = {
-	-- Home: between the plots and the cliffs, over the lane, and a pool of light on the Heartbloom
-	{ x = -236, z = 356, wide = 58, power = 0.8, foot = 70, far = 620, colour = "gold" }, { x = -268, z = 182, wide = 48, power = 0.65, foot = 80, far = 620, colour = "gold" }, { x = -206, z = 292, wide = 34, power = 0.4, foot = 64, far = 620, colour = "gold" },
-	{ x = -96, z = 128, wide = 22, power = 0.8 }, { x = 14, z = 236, wide = 30, power = 0.9 }, { x = 146, z = 176, wide = 24, power = 0.8 }, { x = -34, z = 392, wide = 26, power = 0.9 },
-	{ x = 128, z = 402, wide = 30, power = 0.9 }, { x = -150, z = 452, wide = 24, power = 0.8 }, { x = 214, z = 268, wide = 34, power = 0.9 }, { x = 34, z = 74, wide = 20, power = 0.7 },
-	-- The way out: beside the gate, through both sides of the arch, then the clearing behind it
-	{ x = -48, z = 552, wide = 22, power = 1.1 }, { x = 30, z = 586, wide = 16, power = 1.1 }, { x = -22, z = 648, wide = 24, power = 1.3 }, { x = 22, z = 704, wide = 26, power = 1 }, { x = -10, z = 752, wide = 34, power = 1.1, colour = "gold" },
-	-- The nests: gold, amber, moonlight
-	{ x = -66, z = 730, wide = 32, power = 1.3, colour = "gold" }, { x = 84, z = 702, wide = 22, power = 0.7 }, { x = 80, z = 804, wide = 34, power = 1.2, colour = "moon" }, { x = -34, z = 826, wide = 30, power = 0.8 },
-}
+local SPOTS: { Spot } = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("ReefLifeConfig")).SunSpots
 local LEAN = Vector3.new(-0.3, -1, 0.13) -- studs sideways for each stud down
 local REACH, REACH_FEW = 340, 190
 local CLEAR = NumberRange.new(24, 66) -- gone closer than this, all there from here on

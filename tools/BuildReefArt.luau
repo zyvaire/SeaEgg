@@ -692,7 +692,7 @@ end
 
 -- What is far away costs less. The skyline uses Roblox's lighter version of each mesh. What stands deep in the reef is not drawn
 -- from the other end of home, and the other way round: the water hides it there. The big trees and both arches always stay.
--- Bluffs give way to their far shape 300 studs away. The ones at home only do so while the diver is out in the reef: ReefDetail
+-- Bluffs give way to their far shape 300 studs away. The ones at home and by the gate only do so while the diver is out in the reef: ReefDetail
 -- brings their distance down from FarAt to Deep, little by little. Soonest: never nearer than this on low graphics.
 local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true, Gilded = true }
 local function thrift(model: Instance)
@@ -710,11 +710,12 @@ local function thrift(model: Instance)
 				d.CastShadow = false -- high up or behind the walls: nobody misses these shadows
 			end
 			if f.Name == "GateCliffs" and name == "Blossom" then
-				d:SetAttribute("FarAt", 320)
+				d:SetAttribute("FarAt", 470)
+				d:SetAttribute("Deep", 320)
 				d:AddTag("SeaEggNear")
 				continue
 			elseif name:find("^Bluff") then
-				local home = f.Name ~= "GateCliffs" and f.Name ~= "ReefCliffs"
+				local home = f.Name ~= "ReefCliffs" -- seen from home, the gate cliffs too
 				local far = d.Parent:FindFirstChild("RockFar") :: BasePart
 				if f.Name == "FarReef" and d.Position.Z > 600 then
 					far:Destroy() -- behind the deep end: a plain wall of haze looks better there

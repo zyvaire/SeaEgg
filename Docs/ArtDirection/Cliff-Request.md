@@ -58,3 +58,19 @@ The game's water light makes everything bluer. Sandstone tops of #F3D7BA already
 1. The three pictures are uploaded once, after the owner agrees.
 2. Every cliff gets one of the palettes in `tools/BuildReefArt.luau`, so that neighbours differ. The 26 older `Cliff1` to `Cliff8` copies can be tried with them too; which squares those use has not been checked.
 3. Colours, frame rate and memory are measured again against version 241, from the same cameras. Three more pictures of 256 x 256 should cost very little, but copies with different pictures cannot be drawn together, so draw calls may rise.
+
+## Addition after Task 12I: square 44 and the sand shelves
+
+The three delivered palettes are now also on the older cliffs, the boulders and the hanging islands. Their models were checked square by square. One square is still blue there, and the `Sand` shelves have two squares of their own.
+
+Wanted: the same three PNG files, with these squares changed too. All other squares stay as delivered.
+
+| Square | Row, column | Now | Used on | Slate | Terracotta | Purple |
+|---:|---|---|---|---|---|---|
+| 44 | 6, 5 | #7480EC | `Cliff1` to `Cliff8` (4 to 7% of the surface), `Rock01` to `Rock12` (6 to 9%), islands (4%) | Between #696685 and #795977 | Between #965463 and #A24852 | Between #795994 and #905682 |
+| 48 | 7, 1 | White | Tops of `Sand1` to `Sand6` | About #ECB573 | About #EFA961 | About #EEBF88 |
+| 52 | 7, 5 | #FFF2D1 | Sides of `Sand1` to `Sand6` | About #C78C5C | About #C17C51 | About #C99472 |
+
+The colours are starting points read from the delivered palettes. **Check squares 48 and 52 against the coral first**: if any coral uses them, leave them and say so. Only four `Sand` shelves are left, beside King Puffer, so 44 is the one that matters.
+
+After delivery: three uploads with the owner's consent, and three numbers in `tools/BuildReefArt.luau`.

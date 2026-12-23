@@ -1,5 +1,5 @@
 --!strict
--- What the hatch shows of giants work with, shared by HatchExotic, which runs them, and HatchRift.
+-- What the hatch shows of giants work with, shared by HatchExotic, which runs them, HatchRift and HatchVeil.
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg")
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
@@ -43,6 +43,37 @@ function Stage.smooth(t: number): number
 end
 function Stage.out(t: number): number
 	return 1 - (1 - math.clamp(t, 0, 1)) ^ 3
+end
+
+-- A sound of the show, heard from where it is.
+function Stage.sound(stage: Stage, id: string, speed: number, volume: number, open: boolean?): AudioPlayer
+	local emitter = Instance.new("AudioEmitter")
+	emitter:SetDistanceAttenuation({ [0] = 1, [60] = 0.8, [150] = 0.25, [260] = 0 })
+	emitter.Parent = stage.root
+	local low = Instance.new("AudioEqualizer") -- through the water, only the depth of it is heard; more of a voice
+	low.LowGain, low.MidGain, low.HighGain = 4, if open then 0 else -4, if open then -9 else -18
+	low.Parent = stage.root
+	local player = Instance.new("AudioPlayer")
+	player.Asset, player.PlaybackSpeed, player.Volume = id, speed, volume
+	player.Parent = stage.root
+	for from, to in { [player] = low, [low] = emitter } :: { [Instance]: Instance } do
+		local wire = Instance.new("Wire")
+		wire.SourceInstance, wire.TargetInstance = from, to
+		wire.Parent = to
+	end
+	return player
+end
+
+-- Particles that leave the top of `base`. Off until they are given a rate.
+function Stage.puffs(base: BasePart, picture: string, colour: Color3, glow: number): ParticleEmitter
+	local new = Instance.new("ParticleEmitter")
+	new.Texture = picture
+	new.Color = ColorSequence.new(colour)
+	new.LightInfluence, new.LightEmission = 0, glow
+	new.EmissionDirection = Enum.NormalId.Top
+	new.Rate = 0
+	new.Parent = base
+	return new
 end
 
 -- A smooth way from `from`, leaving straight up, onto the ring at `join`. Before its start it is straight down.

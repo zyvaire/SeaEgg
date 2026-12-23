@@ -39,7 +39,7 @@ return function(reefs: number?, seed: number?): string
 			if #items >= Reef.ActiveCreatures then
 				break
 			end
-			local species = if random:NextNumber() < 0.75 then ({ "Tidecrown", "Lunara", "Riftfang" })[random:NextInteger(1, 3)] else small[random:NextInteger(1, #small)]
+			local species = if random:NextNumber() < 0.75 then ({ "Tidecrown", "Lunara", "Riftfang", "Veilwing" })[random:NextInteger(1, 4)] else small[random:NextInteger(1, #small)]
 			local size = Sizes.List[random:NextInteger(1, if random:NextNumber() < 0.5 then 3 else 5)].id
 			local item: any = {
 				kind = "Creature", id = `r{which}-{tries}-{random:NextInteger(1, 1e6)}`, species = species, eggId = "e", rarity = "Mythical",

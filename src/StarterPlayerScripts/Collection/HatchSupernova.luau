@@ -114,7 +114,22 @@ local function newLens(): Lens
 			skip()
 		end
 	end))
-	table.insert(connections, player.CharacterRemoving:Connect(release))
+	table.insert(connections, player.CharacterRemoving:Connect(function()
+		release()
+		-- Roblox gives a new body no camera while the view is borrowed, so after a reset it would go on watching the old one.
+		for _ = 1, 50 do
+			local body = player.Character
+			local alive = body and body ~= character and body:FindFirstChildOfClass("Humanoid")
+			if alive then
+				local subject = camera.CameraSubject
+				if camera.CameraType == Enum.CameraType.Custom and not (subject and subject:IsDescendantOf(workspace)) then
+					camera.CameraSubject = alive
+				end
+				return
+			end
+			task.wait(0.1)
+		end
+	end))
 
 	local function step(t: number, wanted: CFrame, fov: number, leaving: boolean): number
 		if over then

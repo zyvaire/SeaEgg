@@ -1,8 +1,101 @@
 # Sea Egg | Handoff
 
-Current task: 12A.1, the final polish of Riftfang: camera, eruption, aura and sound. Awaiting owner and ChatGPT review.
+Current task: 12B.1, Veilwing, the Celestial Abyss Wyvern, as an owned giant. Awaiting owner and ChatGPT review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12B.1 | Veilwing, the Celestial Abyss Wyvern · 2026-12-23
+
+Branch `task/12b1-veilwing`, on top of `art/12b-veilwing` (60a0b72). Pull request base: `task/12a1-riftfang-polish`. Place saved as **version 199**. **Version 184 is the rollback point.** Not published, not merged. No other creature started. Its egg is in **no spawn table**: only the Studio switch `SeaEggForceEgg = "VeilwingEgg"` lays it, and that is unset in the saved place.
+
+### Files changed
+
+| Path | Change |
+|---|---|
+| `Models.Creatures.Veilwing`, `Models.Eggs.VeilwingEgg`, `VeilwingSkins` | The supplied meshes and pictures: 8,712 and 4,930 triangles, 14 bones, three clips |
+| `VeilwingConfig` (new) | Light, crystals, timings and sounds |
+| `EggConfig`, `CreatureConfig`, `ExoticConfig` | Veilwing rows |
+| `Collection.Exotics.Veilwing`, `VeilAura` (new) | Swimming, gliding and banking; the Celestial Veil |
+| `Collection.HatchVeil`, `VeilFlight` (new) | The Celestial Rift; where it moves and where its owner's camera stands |
+| `EggClient.VeilEgg` (new), `EggClient` | Crystals and star threads round the egg, in the nest, in hands and on the sand |
+| `ItemModels` | A mutation can have one picture for each part of a model |
+| `HatchStage`, `HatchRift`, `RiftFlight`, `HatchExotic` | Helpers moved so both shows use them; the `Veil` style |
+| `HatchSupernova` | **Bug fix for every giant:** after a reset in the middle of a hatch, the camera went on watching the old body |
+| `PromptView` | **Fix for every giant:** the "Pick up" button no longer lies over the hatch being filmed. It comes back afterwards |
+| `tools/PlaceVeilwing` (new), `TestPlayerData`, `TestReefLayouts`, `CheckExoticStorage` | Builds it; Veilwing added to the tests |
+| `src/INSTALL.md`, `Docs/EXOTIC-CREATURES.md` | Paths, asset ids, how to add a model with several materials |
+
+No server script, saving rule, route, guardian or reef was changed. The data schema is the same.
+
+### Import corrections
+
+- Each file arrives as three meshes, one for each material. The creature's three share one skeleton; none is loose.
+- The nose arrives on +Z, so the pivot is turned to look the other way. The clips needed **no** correction, unlike Riftfang's and Tidecrown's.
+- Wings are two-sided and show from below. The model was not redrawn, resampled or reduced.
+- Plain colours were given to the parts so that they are not white while pictures load.
+- Under the game's light the body is a little paler and more lilac than in the Blender render.
+
+### Sizes and provisional values
+
+| | Small | Normal | Large | Huge | Titanic |
+|---|---|---|---|---|---|
+| Wingspan at rest, studs | 30 | 40 | 50 | 60 | 70 |
+| Widest while moving, measured | 32.3 | 42.3 | 52.8 | 63.4 | 74.0 |
+| Shells a second, without mutation | 160 | 200 | 300 | 600 | 1,200 |
+
+Mythical, 200 Shells/s and weight 3,800 before size, the same income as Riftfang. **Provisional: the owner has not approved them.** Size and mutation multipliers are the game's own.
+
+### Observed results
+
+| Check | Storage | Result |
+|---|---|---|
+| Real keys and mouse: hold E, swim home in 10.4 s, secure, place egg, hatch, place creature, +300 Shells/s, collect, pick up | Mock | Works. Same id and weight throughout |
+| Rejoin from the record the game saved | Mock | Same ids, sizes, mutations, weights, spots and lanes; offline pay given |
+| 25 hatches: five sizes, centre and four corners | Mock | Head and both wings in the picture 100%, blocked 0%, 7.9–8.0 s, 6.9–16.1 studs over the sand |
+| Titanic hatched in a reef with four other giants; six giants swimming together | Mock | Not blocked in the pictures; others faded and came back |
+| Interruptions: death, reset, show destroyed, same egg placed five times, three eggs at once, creature carried away | Mock | Camera and field of view restored, nothing left behind, one creature for each egg |
+| Two clients: same egg, B on A's egg and creature, both hatch at once, A leaves mid-hatch | Mock | One owner for each. B refused. Each camera moved only for its own hatch. B unaffected |
+| All six appearances: reef, bag, hotbar, index, hatch | Mock | Right colours |
+| "Pick up" button beside a creature during a hatch | Mock | Hidden in 469 of 477 frames (it goes as the camera leaves), back afterwards |
+| iPhone 7, iPhone 16, Galaxy A16 at the lowest graphics, iPad (10th gen.), 1080p at the highest setting | Mock | Studio's **simulator** only. iPhone 16: one Large hatch, watched. The others: six hatches each, head and wings 100%, blocked 0%, slowest frame 25 ms |
+| Reduced Motion through `SeaEggHatchFX` | Mock | Camera taken in 0 frames of 511 |
+| `TestPlayerData` | Mock | 52 of 52 |
+| `TestReefLayouts`, 1,000 reefs, three ways | None | PASS |
+| `CheckReefRoutes` | None | PASS, 14,400 samples |
+| `CheckExoticStorage`, four giants | **Real development store**, own test key, removed after | PASS |
+
+The four automated tests ran on a play server. After them only scripts on the player's side changed.
+
+**Speed, on this PC only,** 1920 × 1080, held at 60 frames a second:
+
+| | CPU / GPU ms | Slowest frame |
+|---|---|---|
+| Empty reef, before | 5.29 / 4.26 | – |
+| One Veilwing | 5.99 / 5.41 | – |
+| Five Veilwings | 8.90 / 5.30 | – |
+| Six mixed giants | 7.75 / 6.26 | – |
+| Hatches | 5.8–6.9 / 3.1–6.5 | 21–30 ms |
+| Two clients hatching at once | – | 34–39 ms |
+| Empty again | 5.32 / 4.02 | – |
+
+Parts and memory return to where they were (78,509 to 78,506; 3,290 to 3,278 MB). Five Veilwings cost about 3 ms more processor time than five Riftfangs did in 12A.1.
+
+**Loudness, measured at the listener,** full scale is 1: Veilwing's hatch 0.60, Riftfang 0.82, Tidecrown 0.37, Lunara 0.29. Two Veilwings at once 0.59; five swimming 0.71. This says nothing about how it sounds.
+
+### Remaining issues
+
+- **Nobody has listened to it.** Its call, chimes and rift need a person's ears.
+- Physical phone or tablet: not tested. The device's own Reduced Motion setting: not switched.
+- Rejoining was tested with Mock storage. The real store was tested by `CheckExoticStorage`, not by a player leaving and coming back.
+- With two clients, "B cannot collect A's Shells" was not shown again: the test stood too far away. The server's code for it did not change.
+- In the two front corners, the star of its tail is past the fence for an instant as it comes through, high up behind the rift: 4 studs (Small) to 10 (Titanic).
+- Studio prints "No asset content representation found" when some pictures and meshes first load, also for older eggs. They do show.
+- Beside a creature, the "Pick up" button still overlaps the open bag. It did before.
+- Video 3 and the visitor's part of the tests: the video shows a hatch owned by someone else, played on one client by a test script. The real two-client run was measured, not filmed.
+
+Captures: `Captures/12b1-veilwing/`, 30 screenshots and ten videos.
+
+**Next task:** the owner hatches a Veilwing in the development place with sound on, and says whether its sound, rift, camera and provisional values are approved.
 
 ## 12A.1 | Riftfang, final cinematic polish · 2026-12-23
 

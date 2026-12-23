@@ -108,6 +108,7 @@ local eggs: { [string]: EggKind } = {
 	TidecrownEgg = { name = "Tidecrown Egg", species = "Tidecrown", model = "TidecrownEgg", finished = true },
 	LunaraEgg = { name = "Lunara Egg", species = "Lunara", model = "LunaraEgg", finished = true },
 	RiftfangEgg = { name = "Riftfang Egg", species = "Riftfang", model = "RiftfangEgg", finished = true },
+	VeilwingEgg = { name = "Veilwing Egg", species = "Veilwing", model = "VeilwingEgg", finished = true },
 }
 
 return table.freeze({

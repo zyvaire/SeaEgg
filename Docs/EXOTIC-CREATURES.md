@@ -63,6 +63,8 @@ Three things a show may add, all optional:
 
 For a face-to-face reveal, keep the pose apart from the swimming route as `RiftFlight` does. It picks the direction, fits the camera to the real outline and the shape of the screen, and swims off in one gentle bend.
 
+`HatchVeil` and `VeilFlight` show a second way in: out of an upright opening behind the egg, with the clip's own opening of the wings timed to the film. A model with more than one material keeps its mutation pictures in a folder for each mutation, one `SurfaceAppearance` named after each part.
+
 ## Limits for all of them
 
 `Budget`, `Modest` (phones) and `Quiet` in `ExoticConfig`: nearest giants first, the rest are bodies without effects. A reef holds at most as many as fit without touching; the server refuses more ("Water"). A giant's lane is saved with its spot, so a reef comes back as it was left. After changing sizes, routes or `Phases`, run `tools/TestReefLayouts.luau`: lanes that no longer fit are handed out again.

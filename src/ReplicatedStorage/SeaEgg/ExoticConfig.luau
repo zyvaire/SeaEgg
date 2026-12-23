@@ -19,7 +19,7 @@ export type Kind = {
 	held: number, -- studs along its longest side in a diver's hands
 	ghost: number, -- the same in the placement preview
 	skins: { [string]: string }?, -- a colour picture for each mutation
-	skinFolder: { string }?, -- or SurfaceAppearances named after the mutations, by path from SeaEgg
+	skinFolder: { string }?, -- or SurfaceAppearances named after the mutations, by path from SeaEgg. A folder for a mutation has one for each part
 	glow: { [string]: Color3 }?, -- colour of its neon parts for each mutation
 	near: number, far: number, -- full effects within, simple ones beyond, in its own sizes
 	hatch: { style: string, reveal: number, main: Color3, second: Color3, bright: Color3, dark: Color3 }, -- `reveal`: seconds until its owner gets it
@@ -63,6 +63,15 @@ local kinds: { [string]: Kind } = {
 		},
 		near = 4.5, far = 10,
 		hatch = { style = "Rift", reveal = 4.8, main = rgb(255, 88, 12), second = rgb(255, 184, 44), bright = rgb(255, 240, 196), dark = rgb(14, 7, 9) },
+	},
+	Veilwing = {
+		renderer = "Veilwing", mesh = 18.27, -- across its wings
+		studs = { Small = 30, Normal = 40, Large = 50, Huge = 60, Titanic = 70 },
+		body = "Solid", ahead = 0, behind = 0, across = 0.58, up = 0.34, down = 0.15,
+		held = 6.5, ghost = 13,
+		skinFolder = { "VeilwingSkins" },
+		near = 5, far = 12,
+		hatch = { style = "Veil", reveal = 5, main = rgb(142, 112, 255), second = rgb(110, 226, 255), bright = rgb(240, 246, 255), dark = rgb(10, 8, 40) },
 	},
 }
 

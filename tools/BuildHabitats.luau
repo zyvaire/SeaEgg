@@ -114,7 +114,7 @@ local function clam(plot: Instance, keep: Instance)
 		end
 	end
 	local at = anchor.WorldCFrame
-	Tool.put("Station", CFrame.new(at.X, FLOOR - 0.2, at.Z) * at.Rotation * CFrame.Angles(0, 0, 0), 5.6, old)
+	Tool.put("Station", CFrame.new(at.X, FLOOR - 0.2, at.Z) * at.Rotation * CFrame.Angles(0, 0, 0), 5.6, old, 470)
 end
 -- The shell gate. Its opening keeps the old width, and the old walls to swim against stay.
 local GATE = 9.1

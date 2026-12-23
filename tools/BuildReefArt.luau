@@ -259,6 +259,56 @@ local function paint(rock: MeshPart)
 	assert(ROCK[tones:sub(tone, tone)], "No rock colour for this bluff")
 	tint(rock, tones:sub(tone, tone), Tool.Cliffs)
 end
+-- A bluff from far away: twelve plain columns with cut front corners where the boxes that already follow its rock stand, in the colours of
+-- its palette, joined into one shape and used for every bluff of that kind. A fraction of the triangles, and through that much
+-- water it looks the same.
+local SHADES: { [string]: { Color3 } } = {
+	S = { rgb(41, 45, 75), rgb(80, 80, 109), rgb(236, 181, 115) },
+	T = { rgb(53, 45, 72), rgb(110, 74, 95), rgb(239, 169, 97) },
+	P = { rgb(50, 38, 77), rgb(97, 70, 126), rgb(238, 191, 136) },
+}
+local BANDS = { 0, 0.4, 0.945, 1 } -- where one colour gives way to the next, as a share of the height of each step
+local MOULD = 8
+local shapes: { [string]: PartOperation } = {}
+local function farShape(n: number, letter: string): PartOperation
+	local key = n .. letter
+	if not shapes[key] then
+		local boxes: { PartOperation } = {}
+		local square = Instance.new("Part")
+		square.Size, square.Material, square.Anchored, square.Parent = V(8, 8, 8), Enum.Material.SmoothPlastic, true, root
+		local turned = square:Clone()
+		-- The front of the model is −Z. Large enough to leave the two corners at the back alone.
+		turned.Size, turned.CFrame, turned.Parent = V(12, 8, 12), CFrame.new(0, 0, 2.2) * CFrame.Angles(0, math.pi / 4, 0), root
+		local column = square:IntersectAsync({ turned }) :: PartOperation
+		square:Destroy()
+		turned:Destroy()
+		for _, b in HabitatShape.Solids["Bluff" .. n] do
+			for i, colour in SHADES[letter] do
+				local low, high = BANDS[i] * b[6], BANDS[i + 1] * b[6]
+				local p = column:Clone()
+				local lip = if i == 3 then 0.14 else 0
+				-- The front row is as deep as it is wide, half of it inside the row behind.
+				local back = if b[5] < 1.5 then 0.4 else 0
+				p.Size = V(b[4] + lip, high - low, b[5] + back * 2 + lip) * MOULD
+				p.CFrame = CFrame.new(V(-b[1], (low + high) / 2, b[2] + back) * MOULD)
+				p.UsePartColor, p.Color, p.Anchored = true, colour, true
+				p.Parent = root
+				table.insert(boxes, p)
+			end
+		end
+		column:Destroy()
+		local first = table.remove(boxes, 1) :: PartOperation
+		local whole = first:UnionAsync(boxes, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Performance) :: PartOperation
+		first:Destroy()
+		for _, p in boxes do
+			p:Destroy()
+		end
+		whole.UsePartColor, whole.Name = false, "RockFar"
+		whole.Anchored, whole.CanCollide, whole.CanTouch, whole.CanQuery, whole.CastShadow = true, false, false, false, false
+		shapes[key] = whole
+	end
+	return shapes[key]:Clone()
+end
 local TREES = { 0.82, 1.05, 0.68, 0.94, 0.75 } -- small trees next to each other are never the same height
 -- A bluff with small pink trees on its flat tops. trees: how many of the three places are used.
 local function bluff(n: number, x: number, z: number, size: number, turn: number, trees: number, solid: boolean?, y: number?)
@@ -272,6 +322,14 @@ local function bluff(n: number, x: number, z: number, size: number, turn: number
 	end
 	local rock = model:FindFirstChild("Rock") :: MeshPart
 	paint(rock)
+	local far = farShape(n, tones:sub(tone, tone))
+	local rest = far.CFrame
+	far.Size *= size / MOULD
+	far.CFrame = at * CFrame.new(rest.Position * size / MOULD) * rest.Rotation
+	far.Transparency = 1 -- ReefDetail shows it when the rock itself is left out
+	far:SetAttribute("Spot", rock.Position)
+	far:AddTag("SeaEggFar")
+	far.Parent = model
 	if solid then
 		for _, b in HabitatShape.Solids[name] do
 			box(at * CFrame.new(-b[1] * size, b[3] * size, b[2] * size), V(b[4], b[6], b[5]) * size)
@@ -634,7 +692,9 @@ end
 
 -- What is far away costs less. The skyline uses Roblox's lighter version of each mesh. What stands deep in the reef is not drawn
 -- from the other end of home, and the other way round: the water hides it there. The big trees and both arches always stay.
-local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true }
+-- Bluffs give way to their far shape 300 studs away. The ones at home only do so while the diver is out in the reef: ReefDetail
+-- brings their distance down from FarAt to Deep, little by little. Soonest: never nearer than this on low graphics.
+local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true, Gilded = true }
 local function thrift(model: Instance)
 	for _, f in model:GetChildren() do
 		for _, d in f:GetDescendants() do
@@ -643,14 +703,66 @@ local function thrift(model: Instance)
 			end
 			local whole = d:FindFirstAncestorWhichIsA("Model")
 			local name = if whole then whole.Name else ""
-			if LIGHT[f.Name] or name == "Blossom" then
+			if LIGHT[f.Name] or name == "Blossom" or name:find("^Caldera") or name:find("^Sand%d") or name:find("^Cliff") then
 				d.RenderFidelity = Enum.RenderFidelity.Performance
+			end
+			if name:find("^Island") or f.Name:find("Cliffs$") and name == "Blossom" or name == "Heartbloom" and d.Name == "Reef" and d.Position.Z < 600 then
+				d.CastShadow = false -- high up or behind the walls: nobody misses these shadows
+			end
+			if f.Name == "GateCliffs" and name == "Blossom" then
+				d:SetAttribute("FarAt", 320)
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name:find("^Bluff") then
+				local home = f.Name ~= "GateCliffs" and f.Name ~= "ReefCliffs"
+				local far = d.Parent:FindFirstChild("RockFar") :: BasePart
+				if f.Name == "FarReef" and d.Position.Z > 600 then
+					far:Destroy() -- behind the deep end: a plain wall of haze looks better there
+					d:SetAttribute("FarAt", 390)
+					d:AddTag("SeaEggNear")
+					continue
+				end
+				for _, shape in { d, far } do
+					shape:SetAttribute("FarAt", if home then 1100 else 300)
+					shape:SetAttribute("Deep", if home then 300 else nil)
+					shape:SetAttribute("Soonest", if home then 700 else 220)
+				end
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name == "Arch3" and d.Name == "Garden" then
+				d:SetAttribute("FarAt", 185)
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name == "Heartbloom" and d.Name == "Reef" and d.Position.Z < 600 then
+				-- The ledge under the big tree is behind the cliffs for anyone out in the reef. The tree itself always stays.
+				d:SetAttribute("FarAt", 700)
+				d:SetAttribute("Soonest", 700)
+				d:AddTag("SeaEggNear")
+				continue
 			end
 			if name == "Arch1" or d:HasTag("SeaEggNear") or d:HasTag("SeaEggFar") or name == "Heartbloom" and d.Position.Z < 600 then
 				continue
 			end
-			d:SetAttribute("FarAt", if name == "Heartbloom" then 480 elseif name:find("^Bluff") and d.Size.Y < 42 then 400 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 else 470)
+			d:SetAttribute("FarAt", if name == "Heartbloom" then 480 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 else 470)
 			d:AddTag("SeaEggNear")
+		end
+	end
+end
+
+-- The same for older scenery that other tools built. May run any number of times.
+local function thriftOld()
+	for _, d in workspace.SeaEggSanctuary.Plots:GetDescendants() do
+		if d:IsA("BasePart") and (d.Name == "PlanterRock" or d.Name == "Body" and (d.Parent :: Instance).Name == "Station") then
+			d:SetAttribute("FarAt", 470)
+			d:AddTag("SeaEggNear")
+		end
+	end
+	-- The coral rim of King Puffer's nest: from outside the nest every second piece is enough.
+	local i = 0
+	for _, d in workspace.SeaEggCoralReef.GuardianNest:GetChildren() do
+		if d.Name == "StaghornFar" then
+			i += 1
+			d:SetAttribute("Gone", if i % 2 == 0 then 112 else nil)
 		end
 	end
 end
@@ -667,7 +779,7 @@ function Tool.build(keep: { any }?): string
 	model.Name = "SeaEggHeartbloom" -- EggService looks for the rock under this name
 	model.Parent = workspace
 	root = model
-	tones, tone, loaded = "", 0, {}
+	tones, tone, loaded, shapes = "", 0, {}, {}
 	-- A picture that cannot be loaded is left out, and that rock keeps the one it came with. Asked for through a Decal: a bare id
 	-- can report a failure for a picture that is fine.
 	for _, kind in ROCK do
@@ -682,7 +794,11 @@ function Tool.build(keep: { any }?): string
 		task.wait()
 	end
 	rocks("")
+	for _, shape in shapes do
+		shape:Destroy()
+	end
 	thrift(model)
+	thriftOld()
 	local n, solids = 0, 0
 	local count: { [string]: number } = {}
 	for _, d in model:GetDescendants() do

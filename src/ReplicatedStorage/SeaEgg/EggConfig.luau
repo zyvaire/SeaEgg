@@ -61,6 +61,12 @@ local ember = table.clone(KingPuffer)
 ember.name = "Ember Lion"
 local moon = table.clone(KingPuffer)
 moon.name = "Moon Manta"
+-- Give first-time divers a longer reaction window only at the starter nest.
+-- Keep the two cloned guardians and server catch validation unchanged.
+KingPuffer.WakeTime = 0.85
+KingPuffer.FirstLunge = 2.8
+KingPuffer.LungeWindup = 0.78
+KingPuffer.ChaseSpeed = 19
 local nests: { [string]: Nest } = {
 	EmberGarden = { guardian = ember, biome = "CoralReef" },
 	MoonBasin = { guardian = moon, biome = "CoralReef" },

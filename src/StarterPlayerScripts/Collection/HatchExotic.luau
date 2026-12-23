@@ -179,7 +179,10 @@ end
 local function tide(stage: Stage): Show
 	local pen, colours, scale, studs = stage.pen, stage.colours, stage.scale, stage.studs
 	local hit = 2.75
-	local mouth = stage.inside(stage.ground, stage.plan.side) -- a big one near the fence comes up a little farther in
+	-- When the spine points up, the underside swings toward the fence.
+	-- Leave room for the full ventral reach plus three studs during the turn.
+	local reachDown = ExoticConfig.Kinds[stage.hatch.species].down * studs
+	local mouth = stage.inside(stage.ground, math.max(stage.plan.side, reachDown) + 3)
 	local shift = mouth - stage.ground
 	-- Where on its round it joins: far enough to straighten out, and ahead of where it is going.
 	local join, best = 0, math.huge

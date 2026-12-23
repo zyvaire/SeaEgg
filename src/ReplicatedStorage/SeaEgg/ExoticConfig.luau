@@ -62,10 +62,10 @@ return table.freeze({
 	-- The water inside a reef, from the middle of the gate: x to each side, z from the gate to the back fence.
 	Water = { side = 54, front = 2.5, back = 141 },
 	-- Two layers of water, studs above the sand: over the tallest coral, and up to the light.
-	Layers = { { low = 13, high = 60 }, { low = 61, high = 108 } },
+	Layers = { { low = 13, high = 67 }, { low = 70, high = 124 } },
 	Phases = 12, -- places to start from, round one lap
 	Gap = 3, -- studs always kept between two bodies
-	Climb = 11, -- the most one rises and sinks in a lap
+	Climb = 5, -- the most one rises and sinks in a lap
 	HoverUnder = 10, -- with less room than this to each side it hovers over the middle instead of swimming round
 
 	-- How many may have which effects at once, nearest first. The rest are bodies only, with nothing else in memory.

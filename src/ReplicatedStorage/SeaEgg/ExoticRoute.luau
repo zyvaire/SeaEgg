@@ -70,10 +70,12 @@ function Route.plan(species: string, size: string): Plan
 	local bends = kind.bends or { side / studs, side / studs }
 	local a, b = Water.side - studs * bends[1], (Water.back - Water.front) / 2 - studs * bends[2]
 	local tall = Layers[1].high - Layers[1].low
+	-- Keep smaller animals close to the seabed rather than at mid-height.
+	local climb = math.clamp((tall - studs * (kind.up + kind.down)) / 2, 0, ExoticConfig.Climb)
 	local plan: Plan = {
 		studs = studs, side = side, swing = 0, round = 0, shape = {}, speed = 1, chain = { 0 },
-		climb = math.clamp((tall - studs * (kind.up + kind.down)) / 2, 0, ExoticConfig.Climb),
-		middle = studs * (kind.down - kind.up) / 2,
+		climb = climb,
+		middle = studs * kind.down + climb - tall / 2,
 	}
 	if a >= ExoticConfig.HoverUnder then
 		local points, wide, deep = shape(b / a)
@@ -155,8 +157,7 @@ local function between(a: Plan, atA: Path, berthA: Berth, b: Plan, atB: Path, be
 	return least - a.side - b.side
 end
 
--- The best free berth among `others`, or nil when there is no open water left for one this big. An empty layer comes
--- first, the lower one before the upper; otherwise wherever it keeps farthest from everyone.
+-- The best free berth among `others`, or nil when there is no open water left for one this big. Try the lower reef first, then overflow only when no safe phase remains.
 function Route.find(species: string, size: string, others: { Swimmer }): Berth?
 	local plan = Route.plan(species, size)
 	local best: Berth?, room = nil, ExoticConfig.Gap
@@ -184,6 +185,9 @@ function Route.find(species: string, size: string, others: { Swimmer }): Berth?
 			if least > room then
 				best, room = berth, least
 			end
+		end
+		if best ~= nil then
+			return best
 		end
 	end
 	return best

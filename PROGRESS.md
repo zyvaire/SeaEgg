@@ -1,8 +1,75 @@
 # Sea Egg | Handoff
 
-Current task: 12B.1, Veilwing, the Celestial Abyss Wyvern, as an owned giant. Awaiting owner and ChatGPT review.
+Current task: 12B.2 to 12E, Veilwing corrections and the starter reef in the official art. Awaiting owner and ChatGPT review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12B.2 to 12E | Official reef art, water, light and Veilwing corrections · 2026-12-23
+
+Branch `task/12b2-12e-visual-overhaul`. Pull request base: `task/12b1-veilwing`. Place saved as **version 219**. **Version 199 is the rollback point.** Not published, not merged. No new creature or place started.
+
+### Files changed
+
+| Path | Change |
+|---|---|
+| `Art/Heartbloom-01`, `Art/Reef-02` | Official art, copied unchanged from c656785 |
+| `tools/BuildReefArt`, `ReefArtShape`, `tools/art/*` (new) | Pack, measure and place the 47 assets |
+| `ReefEvents` (new) | Kelp, vines and canopy sway; five small reef events |
+| `ReefLifeConfig`, `ReefLife`, `ReefAmbience`, `ReefDetail` | Brighter water, golden sand light, a middle quality level, fish loops moved clear of rock |
+| `EggService` | Guardians swim round the new rock. The only server change |
+| `HatchVeil`, `VeilFlight`, `VeilAura`, `Veilwing`, `VeilwingConfig`, `HatchExotic`, `HatchStage`, `PromptView` | Deeper colours, portal depth, tail kept inside the fence, clearer hatch start |
+| `HatchTitle` (new) | Name, size and rarity during a giant's hatch. Raised on small phones, where it overlapped the item name |
+| `Docs/ArtDirection/SeaEgg-Visual-Standard.md`, `Reef-Asset-Manifest.md` (new) | Standard, and every id |
+
+Economy, saving rules, data schema, ownership and prices were not changed.
+
+### Observed results
+
+All in Studio. Storage was Mock unless stated. Some checks ran before the final brightness trim, which changed only light.
+
+| Check | Result |
+|---|---|
+| Import of 47 assets | 65 meshes, 183,314 triangles, no warnings |
+| Steal and return: King Puffer, Ember Lion, Moon Manta | Home in 9.5, 8.4 and 12.6 s; nearest the guardian came: 29, 23 and 23 studs |
+| Staying at the nest | Caught after 2.5, 3.2 and 2.0 s |
+| Lane | 13 to 16 studs clear on every side. Largest nest egg model 7.5 studs |
+| Fish against rock | 1,143 samples over the route, nearest 5.6 studs |
+| Home reefs | Nothing from the new reef inside any of the eight |
+| Two clients | One gets the egg; carrying seen by both; ownership holds; only the owner's camera moves; two hatches at once; leaving mid-hatch cleans up |
+| `TestPlayerData` | 51 of 51 |
+| `TestReefLayouts`, 1,000 reefs, three ways | PASS |
+| `CheckReefRoutes` | PASS, 14,400 samples |
+| `CheckExoticStorage` | **Real development store**, own test key, removed after: PASS |
+| Hatches: Small Abyssal, Titanic Rainbow, Large Golden | Worst frame 21.0 ms |
+| Reef events | Passing fish and falling blossom seen. Current, clam and crystals not seen in 110 s |
+
+Frame cost in Studio on this PC, CPU / GPU ms:
+
+| View | Before, desktop | After, desktop | Medium | iPhone 7 emulator | Galaxy A16 emulator | iPad emulator |
+|---|---|---|---|---|---|---|
+| Spawn | 5.31 / 2.71 | 5.36 / 2.03 | 4.07 / 1.81 | 3.85 / 1.59 | 4.25 / 0.97 | 3.97 / 1.47 |
+| Gate | 5.71 / 5.02 | 5.57 / 5.40 | 3.93 / 2.39 | 4.00 / 1.75 | 4.09 / 1.81 | 3.94 / 2.48 |
+| Reef | 5.89 / 6.06 | 5.84 / 5.21 | 3.96 / 1.90 | 4.07 / 1.29 | 4.12 / 2.23 | 4.12 / 1.46 |
+| Deep | 5.81 / 5.91 | 5.91 / 4.80 | 3.92 / 2.32 | 3.86 / 2.21 | 4.17 / 1.38 | not measured |
+
+Four Veilwings at home: 7.42 / 3.42 ms. Everything held 60 frames a second. Memory rose from 3,620 to 3,926 MB. Triangles at spawn rose from 478,000 to 825,000. **An emulator uses this PC's own processor, so it does not show how a real phone will run.**
+
+### Remaining issues
+
+- **Ember Lion's nest is the furthest from its target picture.** The kit has small basalt pieces, no volcano wall or vents.
+- Moon and King Puffer nests, shell gate, fences and home stations still use older models.
+- The two art notes ask for the heart to face the plots and to be seen through the arch. One tree cannot do both, so there are two. `Tool.RouteTree = false` removes the second.
+- The arch is 83 studs wide, not the suggested 64, so the largest egg and the camera fit. Many cliffs are larger than suggested. `Arch2` is not used.
+- Cliffs are deeper blue and coral stronger pink than in the Blender render.
+- A straight line where far water meets the seabed shows faintly, most on low graphics.
+- The current event needs the older kelp, which is far from the route, so it is rarely seen.
+- Not tested: physical phones, listening to sound, a player leaving and rejoining on this build.
+- During tests Studio itself tried to upload "TexturePack" files for older creatures' surfaces and was refused (429). Some may have gone through. The reef does not use them.
+- One Play was started without Mock, so the owner's real **development** save loaded. Offline earnings of 49.06M were shown and its last-seen time moved. Production was not touched.
+
+Captures: `Captures/12e-visual-overhaul/`: `before`, `after` (37 pictures, four videos) and `compare`.
+
+**Next task:** the owner and ChatGPT review the reef in the development place and either approve it or ask the artist for the Ember volcano wall.
 
 ## 12B.1 | Veilwing, the Celestial Abyss Wyvern · 2026-12-23
 

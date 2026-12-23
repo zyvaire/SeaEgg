@@ -13,9 +13,14 @@ local Tool = {}
 
 local SKINS = { Main = "rbxassetid://79196139066725", Blue = "rbxassetid://108345212750533", Ember = "rbxassetid://85416101297955" }
 -- Pieces of light. Neon has no picture, so each gets one colour. HeartGlow keeps its picture.
-local LIGHTS = { VentGlow = rgb(255, 138, 26), LavaA = rgb(255, 128, 20), Drops = rgb(72, 226, 236) }
+local LIGHTS = { VentGlow = rgb(255, 112, 14), LavaA = rgb(255, 92, 10), Drops = rgb(72, 226, 236) }
+-- The sheet of colours is shared, so a piece that wants a warmer look gets a wash over it.
+-- Never a SurfaceAppearance: Studio uploads a texture pack for each new one.
+local WASH = { Arch = V(1.02, 0.88, 0.72) }
 -- Too small to see from far away: no longer drawn past this many studs.
-local SMALL = { Starfish = 110, ConchA = 110, ConchB = 110, ScallopA = 110, ScallopB = 110, ScallopC = 110, Pearls = 100, Pebbles = 110, TuftA = 150, TuftB = 170, TuftC = 150, BoulderD = 170, AntlerD = 190, Anemone = 170 }
+local SMALL = { Starfish = 110, ConchA = 110, ConchB = 110, ScallopA = 110, ScallopB = 110, ScallopC = 110, Pearls = 100, Pebbles = 110, TuftA = 150, TuftB = 170, TuftC = 150, BoulderD = 170, AntlerD = 190, Anemone = 170,
+	AntlerA = 330, AntlerB = 330, AntlerC = 330, PipesA = 330, PipesB = 260, PipesC = 330, TableA = 340, TableB = 340, TableC = 300, WallTable = 340,
+	BoulderA = 330, BoulderB = 340, BoulderC = 300, Moss = 300, SailA = 330, SailB = 330, Brain = 260, VineA = 300, VineB = 300, CrystalsB = 340 }
 local NO_SHADOW = { FarCliff = true, WeedA = true, WeedB = true, WeedC = true, TuftA = true, TuftB = true, TuftC = true, VineA = true, VineB = true, Drops = true, HeartGlow = true, VentGlow = true, LavaA = true }
 
 -------------------------------------------------------------------- the kit
@@ -33,7 +38,8 @@ function Tool.install(scene: Instance): number
 			local p = d:Clone()
 			-- The origin it was drawn round. The importer turns a file half round, and this turns it back: front is +Z again.
 			p.PivotOffset = p.CFrame:ToObjectSpace(CFrame.Angles(0, math.pi, 0))
-			p.RenderFidelity = Enum.RenderFidelity.Precise -- few triangles, and a thinned out stair looks broken
+			-- Stairs stay whole. The rest may get simpler with distance.
+			p.RenderFidelity = if p.Name:find("Cliff") or p.Name:find("Ledge") then Enum.RenderFidelity.Precise else Enum.RenderFidelity.Automatic
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = true, false, false, false, true
 			p.Material, p.Color = Enum.Material.SmoothPlastic, Color3.new(1, 1, 1)
 			p.CastShadow = true
@@ -71,7 +77,7 @@ local function dress(p: BasePart, name: string, skin: string?)
 	if p:IsA("MeshPart") and p.TextureID ~= "" and skin and skin ~= "Main" then
 		p.TextureID = SKINS[skin]
 	end
-	if NO_SHADOW[name] then
+	if NO_SHADOW[name] or (SMALL[name] and SMALL[name] < 200) then
 		p.CastShadow = false
 	end
 	if SMALL[name] then
@@ -113,6 +119,16 @@ local function make(name: string, at: CFrame, size: number, skin: string?): Inst
 		return nil
 	end
 	local piece = template:Clone()
+	if WASH[name] and piece:IsA("MeshPart") then
+		local plain = Instance.new("Part")
+		plain.Name, plain.Size, plain.CFrame, plain.PivotOffset, plain.Color = name, piece.Size, piece.CFrame, piece.PivotOffset, piece.Color
+		plain.Anchored, plain.CanCollide, plain.CanTouch, plain.CanQuery = true, false, false, false -- its box would fill the opening
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType, shape.MeshId, shape.TextureId = Enum.MeshType.FileMesh, piece.MeshId, piece.TextureID
+		shape.Scale, shape.VertexColor = piece.Size * size / piece.MeshSize, WASH[name]
+		shape.Parent = plain
+		piece = plain
+	end
 	if piece:IsA("Model") then
 		piece:ScaleTo(piece:GetScale() * size)
 		piece:PivotTo(at)
@@ -196,6 +212,48 @@ local function cliff(name: string, x: number, z: number, turn: number, size: num
 		end
 	end
 end
+-- Molten stone that runs down the stairs of a cliff, in the column of ledges at `column`.
+local function lava(name: string, x: number, z: number, turn: number, size: number, column: number, up: number?)
+	local at = CFrame.new(x, 60 + (up or -1), z) * CFrame.Angles(0, math.rad(turn), 0)
+	local low, front, side = 0, nil :: number?, 0
+	local function strip(c: CFrame, s: Vector3)
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Material, p.Color = "Lava", s, at * c, Enum.Material.Neon, LIGHTS.LavaA
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Parent = group
+	end
+	for _, ledge in Shape.Ledges[name] do
+		if ledge[1] == column then
+			local high, face = ledge[2] * size, (ledge[3] + 4) * size
+			local wide = 2.4 + rng:NextNumber(0, 1.2)
+			if front then
+				strip(CFrame.new(column * size + side, low + 0.1, (front + face) / 2), V(wide, 0.5, front - face + 0.6))
+			end
+			side = rng:NextNumber(-1.4, 1.4)
+			strip(CFrame.new(column * size + side, (low + high) / 2, face + 0.45), V(wide, high - low + 0.5, 0.5))
+			low, front = high, face
+		end
+	end
+	if front then
+		strip(CFrame.new(column * size + side, low + 0.1, front - 3), V(3, 0.5, 6.5))
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = rgb(255, 120, 40), 34, 1.4
+		light.Parent = group:FindFirstChild("Lava")
+	end
+end
+-- A giant clam. ReefEvents opens one now and then.
+local function clam(x: number, z: number, turn: number, size: number)
+	local m = Instance.new("Model")
+	m.Name = "Clam"
+	local home = group
+	m.Parent = home
+	group = m :: any
+	put("ClamBase", x, z, turn, size, nil, 0.4)
+	put("ClamLid", x, z, turn, size, nil, 0.4)
+	group = home
+	m.WorldPivot = CFrame.new(x, 62, z)
+	m:AddTag("SeaEggClam")
+end
 -- A garden on the sand: one big thing, what leans against it, and small things round the edge. Each list is a recipe.
 local RECIPES: { [string]: { { any } } } = {
 	table = { { "TableBig", 0, 0, 1 }, { "BoulderB", 7, 5, 1 }, { "PipesA", -8, 5, 1.2 }, { "AntlerA", 11, 0, 1.1 }, { "TuftB", 5, 10, 1.2 }, { "AntlerD", -4, 9, 1.1 }, { "WeedC", -10, -3, 1.4 }, { "Starfish", 9, 11, 1 }, { "Pebbles", -7, 11, 1 } },
@@ -252,8 +310,8 @@ function Tool.home()
 	-- Far shapes in the haze.
 	folder("FarCliffs")
 	for i = 0, 5 do
-		make("FarCliff", CFrame.new(300, 56, 20 + i * 116) * CFrame.Angles(0, -math.pi / 2, 0), 1.05 + 0.15 * (i % 3), "Blue")
-		make("FarCliff", CFrame.new(-300, 56, 70 + i * 116) * CFrame.Angles(0, math.pi / 2, 0), 1.05 + 0.15 * ((i + 1) % 3), "Blue")
+		make("FarCliff", CFrame.new(300, 56, 20 + i * 116) * CFrame.Angles(0, -math.pi / 2, 0), 0.8 + 0.12 * (i % 3), "Blue")
+		make("FarCliff", CFrame.new(-300, 56, 70 + i * 116) * CFrame.Angles(0, math.pi / 2, 0), 0.8 + 0.12 * ((i + 1) % 3), "Blue")
 	end
 	for i = -2, 2 do
 		make("FarCliff", CFrame.new(i * 118, 54, -112) * CFrame.identity, 1 + 0.12 * (i % 2), "Blue")
@@ -272,11 +330,11 @@ function Tool.heartbloom()
 		local p = make(t[1], at, t[5] * size)
 		if t[1] == "HeartGlow" and p then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Shadows = rgb(255, 214, 120), 46, 1.6, false
+			light.Color, light.Range, light.Brightness, light.Shadows = rgb(255, 214, 120), 40, 1.1, false
 			light.Parent = p
 		end
 		if t[1]:find("^Puff") and p then
-			p:SetAttribute("Sway", true)
+			p:AddTag("SeaEggSway") -- ReefEvents moves it
 		end
 	end
 	f:SetAttribute("Base", base.Position)
@@ -331,17 +389,31 @@ end
 function Tool.reef()
 	folder("ReefCliffs")
 	-- Left of the way out is +X: the fire garden. Right is −X: the golden reef, then deep water.
-	cliff("CliffB", 160, 640, -90, 1, "Blue", 0.45)
-	cliff("CliffA", 158, 700, -90, 0.95, "Ember", 0.4)
-	cliff("CliffC", 128, 722, -140, 0.8, "Ember", 0.35)
-	cliff("CliffB", 164, 768, -90, 1, "Blue", 0.45)
-	cliff("CliffD", 138, 826, -120, 0.9, "Blue", 0.5)
-	cliff("CliffA", -156, 656, 90, 0.95, nil, 0.45)
-	cliff("CliffB", -148, 726, 90, 1, nil, 0.45)
+	cliff("CliffB", 148, 634, -90, 1, "Blue", 0.45)
+	-- The fire garden: black stairs close behind the nest, with molten stone running down them.
+	cliff("CliffA", 126, 690, -90, 0.95, "Ember", 0.32)
+	cliff("CliffD", 122, 734, -120, 0.75, "Ember", 0.3)
+	cliff("LedgeA", 74, 730, 186, 0.95, "Ember", 0.35)
+	cliff("LedgeB", 100, 658, -70, 1, "Ember", 0.4)
+	-- Low black steps right round the back of the nest, in place of smooth spikes.
+	for _, c in { { 97, 694, -78, 0.55 }, { 92, 712, -110, 0.6 }, { 62, 722, 170, 0.5 }, { 103, 664, -60, 0.6 } } do
+		cliff("LedgeB", c[1], c[2], c[3], c[4], "Ember", 0.2)
+	end
+	for _, c in { { 104, 702, -90, 0.42 }, { 86, 722, -140, 0.36 }, { 106, 680, -80, 0.34 } } do
+		cliff("CliffD", c[1], c[2], c[3], c[4], "Ember", 0.12)
+		lava("CliffD", c[1], c[2], c[3], c[4], 0)
+	end
+	for _, l in { { "CliffA", 126, 690, -90, 0.95, -32 }, { "CliffA", 126, 690, -90, 0.95, -8 }, { "CliffA", 126, 690, -90, 0.95, 16 }, { "CliffD", 122, 734, -120, 0.75, 0 }, { "LedgeA", 74, 730, 186, 0.95, 6 } } do
+		lava(l[1], l[2], l[3], l[4], l[5], l[6])
+	end
+	cliff("CliffB", 158, 786, -90, 1, "Blue", 0.45)
+	cliff("CliffD", 128, 832, -130, 0.9, "Blue", 0.5)
+	cliff("CliffA", -140, 652, 90, 0.95, nil, 0.45)
+	cliff("CliffB", -134, 722, 90, 1, nil, 0.45)
 	cliff("CliffC", -144, 790, 90, 1, "Blue", 0.45)
 	cliff("CliffD", -122, 834, 130, 1, "Blue", 0.5)
 	task.wait()
-	for _, b in { { 160, 640, 72, 26 }, { 158, 700, 68, 26 }, { 164, 768, 72, 26 }, { -156, 656, 68, 26 }, { -148, 726, 72, 34 }, { -144, 790, 56, 30 } } do
+	for _, b in { { 148, 634, 72, 28 }, { 128, 690, 68, 32 }, { 124, 734, 32, 26 }, { 74, 730, 34, 14 }, { 158, 786, 72, 26 }, { -140, 652, 68, 30 }, { -134, 722, 72, 34 }, { -144, 790, 56, 30 } } do
 		solid(CFrame.new(b[1], 72, b[2]), V(b[4], 30, b[3]))
 	end
 	-- Beyond the end of the reef: stairs of blue rock on both sides, open water between them.
@@ -351,7 +423,7 @@ function Tool.reef()
 		cliff("LedgeA", s * 46, 868, 180, 1.2, "Blue", 0.5)
 	end
 	folder("HangingReef")
-	for i, h in { { "IslandA", 62, 116, 700, 0.9 }, { "IslandB", 34, 132, 742, 1 }, { "IslandB", -46, 128, 664, 1.1 }, { "IslandA", -30, 134, 812, 1 }, { "IslandB", 96, 128, 610, 1.1 } } do
+	for i, h in { { "IslandA", 104, 134, 716, 0.9 }, { "IslandB", 60, 134, 744, 1 }, { "IslandB", -46, 128, 664, 1.1 }, { "IslandA", -30, 134, 812, 1 }, { "IslandB", 96, 128, 610, 1.1 } } do
 		local at = CFrame.new(h[2], h[3], h[4]) * CFrame.Angles(0, i, 0)
 		local size, big = h[5], h[1] == "IslandA"
 		make(h[1], at, size)
@@ -376,20 +448,21 @@ function Tool.gardens()
 	-- The lane winds. Gardens stand on the outside of each bend, so there is always one ahead and never one in the way.
 	for _, g in {
 		{ "table", -58, 560, 20, 1.1 }, { "antler", 62, 566, -30, 1.1 }, { "low", -36, 552, 0, 1 }, { "low", 38, 548, 40, 1 },
-		{ "pipes", 74, 604, -60, 1.2 }, { "table", -72, 612, 60, 1 }, { "low", 44, 590, 0, 1.1 }, { "antler", -50, 588, 30, 0.8 },
-		{ "table", 56, 634, -50, 0.9 }, { "pipes", -60, 644, 60, 1.1 }, { "weed", -96, 640, 60, 1.2 }, { "weed", 104, 624, -60, 1.2 },
+		{ "pipes", 74, 604, -60, 1.2 }, { "table", -78, 616, 60, 1 }, { "low", 44, 590, 0, 1.1 }, { "antler", -50, 588, 30, 0.8 },
+		{ "table", 56, 634, -50, 0.9 }, { "pipes", -60, 644, 60, 1.1 }, { "weed", -96, 640, 60, 1.2 }, { "weed", 100, 616, -60, 1.2 },
 		{ "low", 24, 668, 20, 1 }, { "low", -24, 690, 0, 1 }, { "antler", 24, 712, -30, 0.8 }, { "table", 28, 748, -70, 0.9 },
 		{ "pipes", -34, 764, 60, 0.9 }, { "weed", -72, 780, 70, 1.3 }, { "table", -84, 800, 60, 1.1, "Blue" }, { "crystal", -52, 812, 40, 1.2, "Blue" },
 		{ "crystal", 28, 806, -30, 1.1, "Blue" }, { "antler", 116, 760, -90, 1, "Blue" }, { "crystal", 118, 800, -90, 1.3, "Blue" }, { "crystal", -8, 832, 180, 1.3, "Blue" },
+		{ "table", -98, 690, 80, 1 }, { "pipes", -100, 748, 100, 1 }, { "antler", -92, 664, 60, 0.9 }, { "pipes", -30, 652, 80, 0.7 }, { "antler", -32, 734, 90, 0.7 }, { "table", -28, 792, 60, 0.7, "Blue" },
 		{ "weed", 60, 838, 180, 1.4 }, { "weed", -88, 836, 160, 1.4 }, { "low", 0, 786, 90, 1, "Blue" },
 	} do
 		garden(g[1], g[2], g[3], g[4], g[5], g[6])
 	end
 	folder("FireGarden")
-	for _, g in { { "ember", 104, 650, -70, 1.1 }, { "ember", 108, 700, -90, 1.2 }, { "ember", 48, 716, 160, 0.8 }, { "ember", 38, 646, 30, 0.8 }, { "table", 98, 726, -120, 0.9 } } do
+	for _, g in { { "table", 97, 668, -80, 0.9 }, { "ember", 36, 716, 120, 0.8 }, { "ember", 38, 650, 20, 0.8 }, { "ember", 72, 652, 0, 0.9 }, { "table", 28, 688, 80, 0.7 } } do
 		garden(g[1], g[2], g[3], g[4], g[5], "Ember")
 	end
-	for _, v in { { 112, 676, 1.2 }, { 34, 696, 0.7 }, { 92, 742, 0.9 } } do
+	for _, v in { { 100, 706, 1 }, { 33, 700, 0.6 }, { 52, 652, 0.7 }, { 101, 677, 0.8 }, { 50, 722, 0.7 } } do
 		if open(v[1], v[2], 6 * v[3]) then
 			put("Vent", v[1], v[2], 0, v[3], "Ember")
 			local glow = put("VentGlow", v[1], v[2], 0, v[3])
@@ -399,8 +472,13 @@ function Tool.gardens()
 			solid(CFrame.new(v[1], 64, v[2]), V(11, 12, 11) * v[3])
 		end
 	end
-	for _, l in { { 139, 690, -90, 1 }, { 138, 712, -90, 0.8 } } do
-		put("LavaA", l[1], l[2], l[3], l[4])
+	for _, c in { { -30, 574, 60, 1 }, { 30, 604, -70, 0.9 }, { -28, 676, 100, 1.1 }, { 30, 776, -60, 1 }, { -36, 800, 40, 0.9 }, { 24, 640, -110, 0.9 } } do
+		clam(c[1], c[2], c[3], c[4])
+	end
+	for _, p in workspace.SeaEggHeartbloom:GetDescendants() do
+		if p.Name:find("^Crystals") then
+			p:AddTag("SeaEggCrystal")
+		end
 	end
 	-- Small finds on the open sand.
 	folder("SmallFinds")

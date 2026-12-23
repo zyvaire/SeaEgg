@@ -6,7 +6,7 @@ Available: 16 concept sheets, art direction, four static GLB prototypes, editabl
 
 ## 12H | Reef cliffs in slate, terracotta and purple · 2026-12-23
 
-Branch `task/12h-reef-cliffs`. Pull request base: `task/12g-ocean-overhaul`. Started from **version 241**, which is also the **rollback point**. Place saved as **version 243**. Not published, not merged. The art awaits the owner's approval.
+Branch `task/12h-reef-cliffs`. Pull request base: `task/12g-ocean-overhaul`. Started from **version 241**, which is also the **rollback point**. Place saved as **version 243**, and as **version 245** with the skin packs. Not published, not merged. The art awaits the owner's approval.
 
 ### What changed
 
@@ -49,8 +49,8 @@ Triangles are the same. All views ran at 60 frames a second; the slowest 1% of f
 
 ### Task 12G's open questions
 
-- **Two-player errors: read, and not from our scripts.** All of them say `Failed to upload TexturePack ... 429 Rate limit exceeded`. Studio tries to pack creature skins (SurfaceAppearances; 35 in the place, 21 different sets) when a test starts. The server and both clients each try, and Roblox refuses. A normal one-player session logged no errors. The game rules all held in the repeat test: one player gets the egg, others' eggs and creatures stay theirs, both hatch at once (worst frames 23 and 25 ms), a player who leaves leaves nothing behind.
-- **Still open:** the packs that are missing are not saved in the place, so the message will come back in tests. The likely repair is to let Studio make them once in Edit mode and save. That uploads files to the owner's account, so it was not done. Whether a published game shows those skins correctly without the packs has not been tested.
+- **Two-player errors: read, and not from our scripts.** All of them say `Failed to upload TexturePack ... 429 Rate limit exceeded`. Studio tries to pack creature skins (SurfaceAppearances) when a test starts. The server and both clients each try, and Roblox refuses. A normal one-player session logged no errors. The game rules all held in the repeat test: one player gets the egg, others' eggs and creatures stay theirs, both hatch at once (worst frames 23 and 25 ms), a player who leaves leaves nothing behind.
+- **Repaired, with the owner's approval.** Only four of the 35 skins had no saved pack: the `Veil` of the Diamond, Silver, Rainbow and Abyssal Veilwing. Studio made one for each in Edit mode, uploaded to the owner's account: `122110408925008`, `75781220998510`, `118534184422200`, `108040775033467`. All 35 now have one. Two more two-player runs with these four colours shown and two hatches each: **no errors on either client or the server**. The four skins were looked at in Play and show correctly (`Captures/12h-reef-cliffs/veilwing-packed-skins.jpg`). A published game has not been tested.
 - **"ContentId ... failed" warnings:** false alarms for the pictures checked. The same pictures loaded when shown.
 - **Memory:** fresh sessions measured 3,427 MB with the old rock and 3,351, 3,383 and 3,411 MB with the new. The 3,759 MB reported for version 241 came late in a long Studio session. The same reef in a fresh one is **below** the 3,480 MB noted for version 231, so 12G's rise was mostly or wholly Studio. Version 231 itself was not measured again.
 - **GPU time** differs a lot between sessions for the same picture (swim home 2.5 ms in 12G, 5.2 to 5.8 now). Only numbers swapped within one session can be compared.

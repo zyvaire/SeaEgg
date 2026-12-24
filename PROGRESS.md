@@ -1,8 +1,92 @@
 # Sea Egg | Handoff
 
-Current task: 11F — Tidecrown and Lunara as owned giant creatures. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store.
+Current task: 11F.1 — polish and quality control of the giant creatures. Built and tested in Studio with mock storage. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store, blocked until Studio API access is allowed.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11F.1 | Polish and quality control · 2026-12-23
+
+Branch `task/11f1-polish-studio`, from ChatGPT's `task/11f-reef-polish`. Pull request base: `task/11f-exotic-creatures`. Place saved as **version 141**. **Version 134 is the rollback point.** Not published, not merged. No new creatures or biomes. The eggs are still in no spawn table.
+
+Everything in `Docs/11F-Polish.md` was installed and the three supplied Blender models imported as they are. **The real saving test is blocked, see below.**
+
+### Changed on top of the supplied version
+
+| Path | Change | Why |
+|---|---|---|
+| `ExoticConfig` | Upper layer 66 to 120, was 70 to 124 | A Titanic Lunara measured 4 studs above the water surface |
+| `Collection.HatchExotic` | New `clear`: Tidecrown's whirlpool moves in front of the clam and trainer | Hatched in a back corner, the body went through them |
+| `ExoticRoute.assign` | When someone does not fit, tries again with that one first | A full reef could lose a giant to the bag on rejoin. Older than this task |
+| `tools/PlaceExotics` | Two back clumps moved; light ring width capped | Clumps cut into the clam's stone and the trainer; Lunara's ring sank into the sand |
+
+`EggConfig`, `CheckReefRoutes`, `TestPlayerData` and `CheckExoticStorage` are as supplied. The first three tools are now stored in `ServerStorage.SeaEggTools`; `CheckExoticStorage` is not in the place.
+
+### Tested in Studio (mock storage)
+
+| Check | Result |
+|---|---|
+| `TestPlayerData`, whole file in one run | **44 of 44**, repeated on the final code |
+| `CheckReefRoutes` | Pass, 7200 height samples, repeated on the final code |
+| `PlaceExotics` twice | 8 plots, 6 clumps each, 1 shell per egg. No clump touches anything; all stand on the sand |
+| Swimming, all sizes, one lap each | Inside the fence, 9 to 15 studs above the sand, nothing touched. Highest point about level with the surface (123.6 against 123.5; the measuring box is a little larger than the wing) |
+| Hatching, Tidecrown at 5 sizes and Lunara Normal and Titanic, 8 spots each | Nothing crosses at fence height. Worst: a Titanic tail tip 2.6 studs over the side, 80 studs up |
+| Same with Reduced Motion: Tidecrown Normal, Huge, Titanic and Lunara Titanic, 4 spots | Nothing crosses |
+| Back corners after the fix, 5 sizes | Clear of clam and trainer |
+| New shells | Seen in nest, hands, hotbar, bag and breaking open. The index shows creatures, not eggs |
+| Six giants in one reef | Pass, each in its own lane |
+| 160 random reefs, filled then rejoined | 21 lost a giant to the bag before the fix, 1 after. The 11F rules lost 22. The giant is never deleted |
+| A reef that used to lose one | All 5 came back |
+| Two real clients | The other player could not pick up, place or hatch. Their camera was left alone. Both saw the same giants |
+| Leaving and coming back | 6 of 6 items, ids and index kept, no duplicates. Studio gives new player ids, so the new client was handed the saved record |
+
+The two-client run was made **before** the `ExoticRoute.assign` fix and not repeated. The fix changes only which lane a giant gets.
+
+### King Puffer chase
+
+Scripted diver, same speed and route. "Wait" is how long it stays after taking the egg. Numbers are the closest the guardian came, in studs.
+
+| Wait | Old: Small / Normal / Large | New: Small / Normal / Large |
+|---|---|---|
+| 0 s | 59 / 43 / 30 | 66 / 58 / 46 |
+| 1.5 s | 31 / 18 / 17 | 35 / 33 / 20 |
+| 2.2 s | - / **caught** / - | 27 / 22 / 20 |
+| 3 s | not run | **caught / caught / caught** |
+
+- Warning time: 1.50 s before, 1.85 s now. Catches came about 3.3 s after the steal began.
+- Dodging adds 3 to 5 studs. Dashing with a Large egg doubled the gap at 1.5 s, from 20 to 42.
+- With real keys (camera turned by script): Large home with 20 studs to spare, Normal with dashes 30, Small after a 2.7 s wait caught.
+- Not tuned again: quick divers get home, slow ones are caught. **Whether it feels right needs a person.**
+- Ember Lion unchanged. A Large egg after 1.5 s: caught swimming straight, home when dodging.
+
+**Correction to 11F below:** the failed runs it calls King Puffer were at Ember Garden, so the guardian was the **Ember Lion**. That nest is nearer home than the Puffer's, so the first nest a diver meets keeps the harder chase.
+
+### Speed
+
+Frames are capped at 60 a second, 10 s each.
+
+| | Frame | 95% within | CPU | GPU | Draw calls |
+|---|---|---|---|---|---|
+| 1080p, no giants | 16.61 ms | 18.00 | 6.81 ms | 3.43 ms | 587 |
+| 1080p, six giants, phone budget | 16.69 ms | 17.94 | 7.69 ms | 3.96 ms | 745 |
+| 1080p, six giants, full | 16.64 ms | 17.99 | 8.09 ms | 4.02 ms | 834 |
+| Simulated Galaxy A16, five giants, from the gate | 16.67 ms | 17.94 | 5.93 ms | - | 419 |
+| Same, Titanic hatch | 16.67 ms | 18.08 | - | - | - |
+
+The simulated phone runs on this computer. It checks the layout and the phone budget, not a phone's speed.
+
+### Blocked and not tested
+
+- **Real saving: blocked.** The data store answers "Studio access to APIs is not allowed" (502, code 7). `CheckExoticStorage` and the real rejoin test need the owner to allow Studio API access. It was not switched on.
+- Not tested: a real phone, more than two players, a gamepad, the sounds.
+
+### Remaining issues
+
+- After rejoining, a giant may swim in another lane.
+- Rarely (1 in 160 random reefs) a giant still goes to the bag on rejoin.
+
+Captures: `Captures/11f1-polish/`, all from Studio. `before-` and `after-` pictures share a viewpoint for gate, inside, side, eggs and corner. Videos are of the new version only.
+
+**Next task:** the owner allows Studio API access on the development place, then `CheckExoticStorage` and a real rejoin are run.
 
 ## 11F | Tidecrown and Lunara, owned giant creatures · 2026-12-23
 
@@ -50,7 +134,7 @@ Rarity and income equal the best reef creature. That is a placeholder, not balan
 | `tools/TestPlayerData.luau` | 43 of 44. The other was a wrong expectation in the test; corrected and passed alone. The corrected file was not run again in one piece |
 | All 99 scripts in the saved place against `src/` | Equal |
 
-**The King Puffer beat the scripted diver in every attempt to film the steal again**: several with a Large egg and three with a Small one, each swimming one straight line. The Large run on video ends 15 studs before safety. One earlier run got home, so it is possible. The guardian was not changed.
+**The King Puffer (corrected in 11F.1: the Ember Lion) beat the scripted diver in every attempt to film the steal again**: several with a Large egg and three with a Small one, each swimming one straight line. The Large run on video ends 15 studs before safety. One earlier run got home, so it is possible. The guardian was not changed.
 
 ### Speed
 

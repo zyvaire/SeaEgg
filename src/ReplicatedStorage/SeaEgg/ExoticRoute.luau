@@ -70,10 +70,12 @@ function Route.plan(species: string, size: string): Plan
 	local bends = kind.bends or { side / studs, side / studs }
 	local a, b = Water.side - studs * bends[1], (Water.back - Water.front) / 2 - studs * bends[2]
 	local tall = Layers[1].high - Layers[1].low
+	-- Keep smaller animals close to the seabed rather than at mid-height.
+	local climb = math.clamp((tall - studs * (kind.up + kind.down)) / 2, 0, ExoticConfig.Climb)
 	local plan: Plan = {
 		studs = studs, side = side, swing = 0, round = 0, shape = {}, speed = 1, chain = { 0 },
-		climb = math.clamp((tall - studs * (kind.up + kind.down)) / 2, 0, ExoticConfig.Climb),
-		middle = studs * (kind.down - kind.up) / 2,
+		climb = climb,
+		middle = studs * kind.down + climb - tall / 2,
 	}
 	if a >= ExoticConfig.HoverUnder then
 		local points, wide, deep = shape(b / a)
@@ -155,8 +157,7 @@ local function between(a: Plan, atA: Path, berthA: Berth, b: Plan, atB: Path, be
 	return least - a.side - b.side
 end
 
--- The best free berth among `others`, or nil when there is no open water left for one this big. An empty layer comes
--- first, the lower one before the upper; otherwise wherever it keeps farthest from everyone.
+-- The best free berth among `others`, or nil when there is no open water left for one this big. Try the lower reef first, then overflow only when no safe phase remains.
 function Route.find(species: string, size: string, others: { Swimmer }): Berth?
 	local plan = Route.plan(species, size)
 	local best: Berth?, room = nil, ExoticConfig.Gap
@@ -185,26 +186,43 @@ function Route.find(species: string, size: string, others: { Swimmer }): Berth?
 				best, room = berth, least
 			end
 		end
+		if best ~= nil then
+			return best
+		end
 	end
 	return best
 end
 
--- Berths for everyone in a reef at once, the biggest first. An entry stays nil when there is no room for it.
+-- Berths for everyone in a reef at once, the biggest first. A reef filled one by one can hold a set that this order does
+-- not, so whoever is left out goes first in another try. When no try holds everyone the first answer
+-- stands, with nil for those left out: asking again without them gives the same berths, as PlacementService needs.
+local TRIES = 12
 function Route.assign(list: { { id: string, species: string, size: string } }): { [string]: Berth }
 	local order = table.clone(list)
 	table.sort(order, function(a, b)
 		local x, y = Route.plan(a.species, a.size).studs, Route.plan(b.species, b.size).studs
 		return if x == y then a.id < b.id else x > y
 	end)
-	local given, taken = {}, {}
-	for _, one in order do
-		local berth = Route.find(one.species, one.size, taken)
-		if berth then
-			given[one.id] = berth
-			table.insert(taken, { species = one.species, size = one.size, berth = berth })
+	local first: { [string]: Berth }? = nil
+	for _ = 1, TRIES do
+		local given: { [string]: Berth }, taken: { Swimmer }, left, fitted = {}, {}, {}, {}
+		for _, one in order do
+			local berth = Route.find(one.species, one.size, taken)
+			if berth then
+				given[one.id] = berth
+				table.insert(taken, { species = one.species, size = one.size, berth = berth })
+				table.insert(fitted, one)
+			else
+				table.insert(left, one)
+			end
 		end
+		if #left == 0 then
+			return given
+		end
+		first = first or given
+		order = table.move(fitted, 1, #fitted, #left + 1, left)
 	end
-	return given
+	return first or {}
 end
 
 return Route

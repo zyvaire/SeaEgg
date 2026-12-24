@@ -1,15 +1,15 @@
 -- Studio command, Edit mode only. Run a required clone; safe to run again. It
 --   1. takes away the two showcase stages of Tasks 11B and 11E,
 --   2. makes the still models of the exotics that hands, hotbar, preview and index use, in SeaEgg.Models.Creatures,
---   3. makes their eggs in SeaEgg.Models.Eggs, from supplied reef eggs with palettes of their own and light round them.
+--   3. makes their eggs in SeaEgg.Models.Eggs, from the original Crown and Lunar Blender shells and light round them.
 -- The supplied meshes, imports and the models that swim are only read, never changed.
 local CollectionService = game:GetService("CollectionService")
 local shared = game.ReplicatedStorage.SeaEgg
 local rgb = Color3.fromRGB
 
 local EGGS = {
-	TidecrownEgg = { from = "StingEgg", picture = "rbxassetid://99152750101492", main = rgb(0, 190, 255), second = rgb(255, 186, 30), rings = 2 },
-	LunaraEgg = { from = "PrismEgg", picture = "rbxassetid://119960163598598", main = rgb(168, 116, 255), second = rgb(255, 236, 190), rings = 2 },
+	TidecrownEgg = { main = rgb(0, 190, 255), second = rgb(255, 186, 30), rings = 2 },
+	LunaraEgg = { main = rgb(168, 116, 255), second = rgb(255, 236, 190), rings = 2 },
 }
 
 local function replace(folder: Instance, model: Model)
@@ -68,15 +68,30 @@ local function lunara()
 end
 
 -- Two thin rings of light and slow glints. They ride on the shell, so they follow it into anyone's hands.
+local function source(name: string): MeshPart
+	local bank = game.ServerStorage:FindFirstChild("ReefPolish")
+	assert(bank, "Import the three supplied MeshParts into ServerStorage.ReefPolish first")
+	local mesh = bank:FindFirstChild(name)
+	assert(mesh and mesh:IsA("MeshPart") and mesh.TextureID ~= "", name .. " needs its matching TextureID")
+	return mesh
+end
+
 local function egg(name: string)
 	local look = EGGS[name]
-	local model = shared.Models.Eggs[look.from]:Clone()
+	local model = Instance.new("Model")
 	model.Name = name
-	local shell = model.PrimaryPart
-	shell.TextureID = look.picture
+	local shell = source(name):Clone()
+	shell.Name = "Shell"
+	shell:ClearAllChildren()
+	still(shell)
+	shell.Size *= 2.5 / shell.Size.Y
+	shell.CFrame = CFrame.identity
+	shell.PivotOffset = CFrame.identity
+	shell.Parent = model
+	model.PrimaryPart = shell
 	for r = 1, look.rings do
 		local tilt = CFrame.Angles(if r == 1 then 0.42 else -0.5, r * 1.1, if r == 1 then 0.2 else -0.3)
-		local radius, points, count = shell.Size.X * (if r == 1 then 0.74 else 0.82), {}, 4
+		local radius, points, count = math.min(shell.Size.X, 2.5) * (if r == 1 then 0.74 else 0.82), {}, 4
 		for i = 1, count do
 			local a = i / count * 2 * math.pi
 			local point = Instance.new("Attachment")
@@ -120,7 +135,41 @@ local function egg(name: string)
 	replace(shared.Models.Eggs, model)
 end
 
+local function decorate()
+	local garden = source("ReefGarden")
+	local sanctuary = workspace:FindFirstChild("SeaEggSanctuary")
+	assert(sanctuary, "Sanctuary missing")
+	local count = 0
+	for _, origin in sanctuary:GetDescendants() do
+		if origin.Name ~= "Origin" or not origin:IsA("BasePart") then continue end
+		local plot = origin.Parent
+		if not plot or not plot:FindFirstChild("Planting") then continue end
+		local old = plot:FindFirstChild("ReefPolishBorder")
+		if old then old:Destroy() end
+		local folder = Instance.new("Folder")
+		folder.Name = "ReefPolishBorder"
+		-- Shallow relief outside the playable sand or in blocked station corners.
+		for _, spot in { {-55, 42, 4}, {55, 64, 4.8}, {-55, 95, 3.5}, {55, 101, 3.3},
+			{-42.5, 136.5, 7}, {43, 135.5, 6} } do
+			local tuft = garden:Clone()
+			tuft:ClearAllChildren()
+			still(tuft)
+			tuft.CastShadow = false
+			tuft.Size = Vector3.new(spot[3], spot[3] * 0.84, 1.6)
+			local yaw = if math.abs(spot[1]) > 50 then math.sign(spot[1]) * math.pi / 2 else math.pi
+			tuft.CFrame = origin.CFrame * CFrame.new(spot[1], tuft.Size.Y / 2 - 0.1, -spot[2]) * CFrame.Angles(0,yaw,0)
+			tuft.Parent = folder
+		end
+		folder.Parent = plot
+		count += 1
+	end
+	return count
+end
+
 return function(): string
+	assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
+	for _, name in {"TidecrownEgg", "LunaraEgg", "ReefGarden"} do source(name) end
+	local plots = decorate()
 	local gone = 0
 	for _, tag in { "TidecrownStage", "LunaraStage" } do
 		for _, stage in CollectionService:GetTagged(tag) do
@@ -133,5 +182,5 @@ return function(): string
 	for name in EGGS do
 		egg(name)
 	end
-	return `{gone} stages removed, 2 creatures and 2 eggs ready`
+	return `{gone} stages removed, 2 creatures and 2 eggs ready, {plots} reefs decorated`
 end

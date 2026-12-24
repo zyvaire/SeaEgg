@@ -19,7 +19,7 @@ This is the largest gain open to us. Please deliver a second and third shape for
 |---|---:|---:|---:|
 | Riftfang | 11,572 | 4,500 | 1,200 |
 | Tidecrown | 11,516 | 4,500 | 1,200 |
-| Lunara | 11,366 in 9 meshes | 4,500 in 3 | 1,200 in 1 |
+| Lunara | 11,366 in 9 meshes | 4,500 in the same 9 | 1,200 in 1 |
 | Veilwing | 8,712 in 3 meshes | 3,500 in 2 | 1,000 in 1 |
 | SunnyPuff | 4,456 | 1,500 | 400 |
 | SeaTurtle | 3,888 | 1,500 | 400 |

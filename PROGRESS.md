@@ -1,8 +1,77 @@
 # Sea Egg | Handoff
 
-Current task: 09B — Underwater environment polish. Built and tested in Studio. Awaiting owner review.
+Current task: 09C — Tidegarden, custom wildlife and reef scenery. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 09C | Tidegarden: custom wildlife and reef scenery · 2026-12-22
+
+Branch `task/09c-tidegarden-studio`, on top of `task/09c-tidegarden`. Place saved as **version 99**. **Version 84 is the rollback point**, version 78 is untouched. Not published, not merged.
+
+### What the player sees
+
+- **Whale and shark:** a whale about 90 studs long crosses the deep end with slow tail strokes and passes over the reef. The shark cruises, turns and glides between beats. Both bank into turns.
+- **Fish:** striped angelfish, blue tangs and slim darts in schools and pairs. Every fish has its own place, pace and tail beat. All 122 old block fish are replaced.
+- **Golden Reef (King Puffer):** golden coral crowns behind him, warm fans and stone.
+- **Ember Garden (Ember Lion):** basalt spires, black shelves with orange edges, rust kelp, deep red coral. The purple shelves are gone.
+- **Moon Basin (Moon Manta):** a 25-stud pale crystal cluster between two dark coral fans, blue kelp, calm blue sand.
+- **Everywhere:** uneven table corals replace the stacked discs. The 44-stud middle lane stays open.
+
+Paths: new `tools/InstallTidegarden`, `ValidateTidegarden`, `TuneReef09C`, `PlaceTidegarden`, `ProfileReef`; changed `ReefLife`, `ReefLifeConfig`, `ReefAmbience`, `ReefDetail`, `ReefGarden`, `WildEggView` (all on the client). Asset numbers and install order are in `src/INSTALL.md`. No server script, remote, guardian, swim, economy or hatch script changed. Everything new is anchored and does not collide.
+
+All ten supplied models are in the game: BlueWhale, ReefShark, ReefTang, SunAngel, FlashDart, EmberShelf, EmberKelp, MoonCrystal, GoldenCrown, TableCoral. Upload copies were turned to face -Z, had thin texture strips widened, and EmberKelp was inside out and is repaired. Shapes are unchanged.
+
+### Passed (observed in Studio)
+
+| Check | Result |
+|---|---|
+| Steal and escape at each nest | King Puffer, Ember Lion, Moon Manta: woke, chased, gave up at the safe line, egg in the bag |
+| Place and hatch | One egg from each of the three nests hatched. The full Abyssal hatch also played, with a test egg |
+| Phone emulation, lowest graphics | Egg taken by touch, guardian woke, one catch. Separate escape with the touch stick alone |
+| Quality switching | Automatic, lowest, highest and back: nothing doubled, water colour kept |
+| Two clients | 11 eggs and 3 guardians for both, separate water colours, two nests robbed at once, the watcher saw the carried egg and the chase. Still fine after one left |
+| Reduce Motion | The code path holds all 187 animals still and lets them go again. Switched by a temporary test hook |
+| Respawn | One copy of the wildlife, still moving |
+| 24 trips between nests and home | Object count, script memory and total memory level out |
+| Place tool | Remove and apply twice gives the same result |
+| Clean Play before saving | 11 eggs, 3 guardians, Output empty |
+
+### Performance, same ten cameras, same PC, same day
+
+| | Desktop, automatic | Desktop, lowest | Phone size, lowest |
+|---|---:|---:|---:|
+| Triangles, average: 09B → 09C | 424k → 350k (−17%) | 350k → 236k (−33%) | 372k → 248k (−33%) |
+| Triangles, busiest | 639k → 548k | 489k → 342k | 496k → 350k |
+| Draw calls | 663 → 639 | 330 → 248 | 337 → 262 |
+| GPU time | 3.6 → 2.1 to 3.5 ms | 1.4 → 0.7 ms | 1.0 → 0.7 ms |
+| Worst frame | 18.9 → 19.3 ms | 19.9 → 19.4 ms | not noted → 19.7 ms |
+| Memory (Studio) | 3,151 → 3,272 MB | not noted → 3,255 MB | 3,243 → 3,173 MB |
+
+The target of 15% fewer triangles on low graphics is met. Average frame time is 16.67 ms, Studio's cap, and no frame passed 20 ms. Studio memory varies by about 100 MB between runs. GPU time varied between two automatic runs. Terrain alone is about 91k triangles on lowest. Client scripts, standing in the reef: wildlife about 0.26 ms a frame, water and plants about 0.85 ms.
+
+### Not tested, or needs a person
+
+- A real phone, a gamepad, sound by ear, and the device's own Reduce Motion switch.
+- With two clients, both thieves were caught, so an egg brought home by two players at once is not proven.
+- Dropping an egg on purpose and joining late were not replayed. Their scripts are untouched.
+- Studio's own Script Analysis window was not read. A separate syntax check of the 09C scripts was clean.
+
+### Remaining visual issues
+
+- The new models are 136 to 2,458 triangles. The shark and shelves look plain from very close.
+- The supplied EmberShelf texture is slightly purple. It is tinted charcoal in the game; a corrected texture would be cleaner.
+- A faint line is still visible where the water surface ends in the distance, a little stronger on low graphics.
+- The old ribbon kelp in the background has visible steps up close.
+- Whale and shark positions follow each player's own clock, so two players do not see them in the same place.
+- The sanctuary keeps its old block corals.
+
+An independent reviewer scored each round: 09B 4.1, then 7.0, then 7.7 out of 10. It approved the last round on condition of the final Moon and phone fixes, which are in. It did not see them itself.
+
+### Captures, `Captures/09c-tidegarden`
+
+`before-after-1.jpg` and `before-after-2.jpg` (twelve matching cameras, full size in `before/` and `after/`), `models/` (all ten), `wildlife-whale`, `wildlife-shark`, `wildlife-fish`, `play-1-swim-out-steal-escape` and `play-2-home-place-hatch` (the same egg; Studio's recorder stops at 30 seconds, so there are two clips and the diver was moved back to the safe line between them), `play-ember-steal`, `play-moon-steal`, `phone-steal-escape`. In the play clips a test script steered; keys and touches were sent to the game. The play-1, play-2 and wildlife clips were filmed just before the last small colour fixes.
+
+**Next task:** owner review of 09C.
 
 ## 09B | Underwater environment polish · 2026-12-22
 

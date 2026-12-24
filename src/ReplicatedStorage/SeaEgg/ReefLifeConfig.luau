@@ -1,6 +1,6 @@
 --!strict
 -- Tuning for the look and sound of the water. Cosmetic only: ReefLife and ReefSound read it on each client.
-local rgb, V = Color3.fromRGB, Vector3.new
+local rgb, V, V2 = Color3.fromRGB, Vector3.new, Vector2.new
 
 export type Mood = { air: Color3, decay: Color3, density: number, ambient: Color3, outdoor: Color3, tint: Color3, bright: number, water: Color3 }
 local home: Mood = { air = rgb(104, 212, 220), decay = rgb(34, 128, 172), density = 0.27, ambient = rgb(84, 118, 132), outdoor = rgb(108, 138, 148), tint = rgb(248, 255, 254), bright = 2.6, water = rgb(52, 178, 196) }
@@ -18,23 +18,72 @@ return {
 	} :: { { at: Vector3, inner: number, outer: number, mood: Mood } },
 	MoodSeconds = 1.1, -- how long the water takes to turn
 
-	-- Fish that thread through the coral. Loops of points about two studs above the ground at each place.
-	Loops = {
-		{ colour = rgb(255, 196, 60), count = 5, size = 0.34, speed = 5.5, points = { V(-40, 67, 712), V(-34, 69, 727), V(-42, 68, 741), V(-57, 74, 750), V(-78, 80, 748), V(-86, 76, 728), V(-78, 71, 712), V(-60, 68, 704) } },
-		{ colour = rgb(60, 214, 214), count = 4, size = 0.28, speed = 4.2, points = { V(-33, 65, 738), V(-39, 68, 750), V(-52, 72, 766), V(-68, 84, 772), V(-60, 82, 758), V(-45, 70, 744) } },
-		{ colour = rgb(255, 108, 48), count = 5, size = 0.32, speed = 7.5, points = { V(44, 65, 682), V(47, 67, 698), V(60, 75, 707), V(78, 82, 703), V(90, 84, 692), V(86, 80, 676), V(80, 84, 700), V(56, 71, 700) } },
-		{ colour = rgb(150, 164, 255), count = 6, size = 0.3, speed = 3.4, points = { V(54, 67, 776), V(52, 69, 794), V(60, 72, 810), V(76, 78, 822), V(94, 82, 816), V(102, 78, 798), V(96, 76, 780), V(76, 75, 774) } },
-		{ colour = rgb(250, 140, 110), count = 5, size = 0.3, speed = 5, points = { V(-34, 65, 632), V(-52, 70, 628), V(-68, 78, 640), V(-88, 80, 652), V(-84, 76, 672), V(-62, 69, 674), V(-42, 66, 654) } },
-		{ colour = rgb(240, 214, 110), count = 4, size = 0.28, speed = 4.6, points = { V(34, 66, 558), V(52, 71, 556), V(68, 76, 566), V(72, 78, 584), V(52, 70, 590), V(36, 66, 576) } },
+	-- Wildlife. The animals are models in ReplicatedStorage.SeaEgg.Tidegarden, ReefLife moves them.
+	Settle = 2.5, -- seconds to come to rest when Reduce Motion goes on, and to wake up again
+	StillAt = 64, -- starting with Reduce Motion on shows the animals as they are after this many seconds
+	Sight = { full = 160, few = 105, fade = 30 }, -- studs at which small fish are gone, and the last stretch in which they fade
+
+	-- How each kind of small fish swims. Angles are in radians.
+	-- pace: usual studs a second. every, hold: seconds from push to push, and how much it slows in between: 0 not at all, 0.7
+	-- nearly stops. stride, beat: studs to a tail beat, and beats a second it makes even standing still. sway: how far the body
+	-- swings, always and on top at full pace. lean, tight: how far it leans into a turn of `tight` studs. crew, gap: how many keep
+	-- together and the studs between them, 0 for one cloud. wide: room to the side, up and along. roam: studs it drifts about
+	-- its place. gaze: how far it turns to look round while it hovers. graze: how steeply it noses down to feed.
+	Fish = {
+		-- Hovers, looks about and drifts on. Stays upright.
+		SunAngel = { size = 1.15, pace = 1.7, every = 11, hold = 0.55, stride = 1.7, beat = 1.2, sway = V2(0.04, 0.07), lean = 0.12, tight = 8, crew = 1, gap = 6, wide = V(1.7, 1.2, 0), roam = 0.5, gaze = 0.5, graze = 0 },
+		-- Pairs that stop to pick at the coral, then hurry on.
+		ReefTang = { size = 1.15, pace = 2.8, every = 8, hold = 0.6, stride = 2, beat = 0.9, sway = V2(0.03, 0.09), lean = 0.35, tight = 8, crew = 2, gap = 9, wide = V(1.2, 0.9, 0), roam = 0.35, gaze = 0.12, graze = 0.75 },
+		-- One quick cloud. A push starts at the front and runs back through it.
+		FlashDart = { size = 1.5, pace = 6.5, every = 4.8, hold = 0.48, stride = 5, beat = 1.5, sway = V2(0.05, 0.05), lean = 0.6, tight = 12, crew = 0, gap = 0, wide = V(2.5, 1.7, 7), roam = 0.3, gaze = 0, graze = 0 },
 	},
-	-- Large animals that only ever show as shapes in the haze, outside the walls.
+	-- Their loops. Checked against the reef with Tidegarden in place: the middle line stays 4 studs or more off everything, 22
+	-- off every egg and 17 off the spots from where eggs are picked up. Phones and low graphics keep half of each school.
+	Loops = {
+		-- Over the lane behind the gate
+		{ species = "FlashDart", count = 12, points = { V(-30, 92, 566), V(0, 97, 578), V(32, 92, 584), V(55, 93, 605), V(46, 99, 635), V(9, 100, 641), V(-16, 90, 623), V(-43, 81, 609), V(-55, 82, 590), V(-48, 86, 570) } },
+		-- Table corals on the way to King Puffer
+		{ species = "ReefTang", count = 8, points = { V(-48, 72, 640), V(-64, 76, 634), V(-82, 82, 638), V(-98, 86, 649), V(-94, 85, 666), V(-82, 80, 680), V(-64, 75, 676), V(-52, 71, 660) } },
+		-- Round King Puffer's golden crown
+		{ species = "SunAngel", count = 7, points = { V(-65.6, 79.7, 700.2), V(-77.7, 85.8, 692.1), V(-98, 85.9, 692), V(-103, 86.8, 708.1), V(-97.8, 88.4, 725.2), V(-93.6, 90.5, 746.8), V(-80, 89.7, 748.7), V(-74.8, 89.9, 734.5), V(-72.8, 83.1, 716.7) } },
+		-- Over the lane between King Puffer and Moon Manta
+		{ species = "FlashDart", count = 10, points = { V(-61, 84, 773), V(-40, 87, 783), V(-12, 93, 777), V(16, 95, 764), V(34, 93, 748), V(24, 93, 732), V(0, 93, 728), V(-22, 90, 736), V(-40, 85, 748), V(-59, 83, 757) } },
+		-- Spires behind Ember Lion
+		{ species = "FlashDart", count = 9, points = { V(47.6, 78.9, 688.4), V(39.8, 80.5, 705.3), V(59.7, 86, 715.1), V(77.8, 88.7, 712), V(92, 92.3, 702.6), V(93.2, 89.3, 691.5), V(83, 86.2, 685.8), V(69.8, 85.5, 697.6) } },
+		-- Table corals on the way to Ember Lion
+		{ species = "SunAngel", count = 5, points = { V(53.9, 74, 621.9), V(66.4, 76, 617.9), V(82, 80, 628.1), V(96.5, 84.1, 641.6), V(91.6, 84, 659.4), V(77, 81.1, 655.1), V(63.6, 77.4, 644.3), V(53.9, 72.9, 634.2) } },
+		-- Moon Manta's crystals
+		{ species = "ReefTang", count = 8, points = { V(58, 83, 809), V(59, 83, 824), V(74, 88, 834), V(92, 86, 832), V(109, 82, 816), V(105, 83, 804), V(95, 84, 803), V(88, 90, 812), V(70, 88, 805) } },
+		-- First coral on the left behind the gate
+		{ species = "ReefTang", count = 6, points = { V(34, 72, 555), V(50, 75, 542), V(72, 80, 554), V(86, 87, 566), V(62, 83, 587), V(47, 78, 592), V(36, 75, 578) } },
+	},
+	-- The whale and the shark, each on its own loop. size: times the model. start: studs along it at the beginning. The whale first passes the deep
+	-- end after 55 seconds, about when a new player gets to the reef. rest: tail beat left over while it glides. push: studs
+	-- of surge after a downstroke. upright: the tail beats sideways. body, tail, lag: swing of both and how far the tail
+	-- trails. hang: how much lower the tail is held than in the model, where the whale's points up. pivot: studs before the
+	-- middle where the body turns. heave: studs of slow rise and fall. soft: studs over which a turn is evened out. sight:
+	-- solid up to, gone at.
 	Shapes = {
-		{ size = V(5, 7, 17), count = 1, speed = 9, points = { V(-215, 118, 560), V(-190, 126, 680), V(-205, 116, 800), V(-255, 122, 700) } },
-		{ size = V(2.6, 3.8, 8), count = 6, speed = 13, points = { V(200, 128, 600), V(186, 134, 720), V(205, 126, 850), V(262, 130, 730) } },
-		{ size = V(4.5, 6, 15), count = 2, speed = 8, points = { V(-120, 120, 905), V(0, 126, 925), V(120, 118, 900), V(0, 122, 985) } },
+		-- Comes round out of the haze on the left, passes over the deep end, leaves on the right. Never over the swimming space.
+		{
+			species = "BlueWhale", size = 1.5, start = 565, pace = 9, every = 27, hold = 0.08, rest = 0.45, stride = 54, push = 0.6, upright = false,
+			body = 0.068, tail = 0.38, lag = 1.57, hang = 0.42, pivot = 13, heave = 1.2, lean = 0.28, tight = 85, soft = 30, sight = V2(480, 620),
+			points = { V(-70, 159, 865), V(-150, 158, 870), V(-214, 156, 908), V(-234, 154, 978), V(-202, 152, 1048), V(-112, 150, 1084), V(0, 149, 1090), V(112, 150, 1084), V(202, 152, 1048), V(234, 154, 978), V(214, 156, 908), V(150, 158, 870), V(70, 159, 865), V(0, 159, 865) },
+		},
+		-- In over the cliff on the right, once across the lane high up, and out again. 58 studs or more from every egg.
+		{
+			species = "ReefShark", size = 1.4, start = 78, pace = 12, every = 21, hold = 0.25, rest = 0.3, stride = 21, push = 0, upright = true,
+			body = 0.06, tail = 0.34, lag = 1.25, hang = 0, pivot = 5, heave = 1, lean = 0.45, tight = 32, soft = 9, sight = V2(300, 390),
+			points = { V(-214, 138, 768), V(-170, 134, 786), V(-132, 130, 793), V(-96, 124, 782), V(-58, 118, 764), V(-20, 115, 749), V(14, 115, 747), V(38, 117, 764), V(42, 118, 795), V(24, 120, 825), V(-10, 121, 841), V(-52, 122, 844), V(-96, 126, 841), V(-138, 131, 839), V(-182, 134, 848), V(-226, 138, 862), V(-268, 141, 850), V(-284, 141, 812), V(-258, 140, 778) },
+		},
+	},
+	-- The plain old fish shape stands in for a model that never arrives.
+	StandIn = {
+		BlueWhale = { long = 60, colour = rgb(30, 96, 136) }, ReefShark = { long = 24, colour = rgb(30, 96, 136) },
+		SunAngel = { long = 2, colour = rgb(255, 196, 60) }, ReefTang = { long = 1.9, colour = rgb(60, 140, 235) }, FlashDart = { long = 2, colour = rgb(60, 214, 214) },
 	},
 	-- Rocks that let go of a few bubbles now and then.
-	BubbleRocks = { V(-31, 62, 543), V(33, 63, 556), V(-47, 65, 590), V(34, 63, 612), V(-46, 65, 676), V(48, 65, 656), V(-41, 64, 747), V(27, 63, 640), V(98, 74, 806), V(-88, 72, 741), V(66, 74, 713), V(-28, 62, 828) },
+	BubbleRocks = { V(-31, 62, 543), V(33, 63, 556), V(-47, 65, 590), V(34, 63, 612), V(-46, 65, 676), V(61, 68, 647), V(-41, 64, 747), V(27, 63, 640), V(100, 73, 813), V(-88, 72, 741), V(66, 77, 714), V(-28, 62, 828) },
 
 	-- Sounds are from Roblox's own licensed library (ProSoundEffects). Everything stays far below the guardians and eggs.
 	Sound = {

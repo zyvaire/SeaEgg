@@ -1,0 +1,220 @@
+{
+  "BlueWhale": {
+    "triangles": 718,
+    "cap": 1500,
+    "xyz": [
+      39.96,
+      16.56,
+      60.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Body",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "mesh": 1,
+        "name": "Tail",
+        "translation": [
+          0.0,
+          1.0799999999999998,
+          24.119999999999997
+        ]
+      }
+    ]
+  },
+  "ReefShark": {
+    "triangles": 404,
+    "cap": 800,
+    "xyz": [
+      12.144,
+      8.928,
+      24.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Body",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "mesh": 1,
+        "name": "Tail",
+        "translation": [
+          0.0,
+          0.0,
+          9.360000000000001
+        ]
+      }
+    ]
+  },
+  "ReefTang": {
+    "triangles": 148,
+    "cap": 150,
+    "xyz": [
+      0.561,
+      1.013,
+      1.66
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "ReefTang",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "SunAngel": {
+    "triangles": 148,
+    "cap": 150,
+    "xyz": [
+      0.608,
+      2.16,
+      1.8
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "SunAngel",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "FlashDart": {
+    "triangles": 136,
+    "cap": 150,
+    "xyz": [
+      0.45,
+      0.458,
+      1.33
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "FlashDart",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "EmberShelf": {
+    "triangles": 1168,
+    "cap": 1200,
+    "xyz": [
+      9.0,
+      7.0,
+      6.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "EmberShelf",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "EmberKelp": {
+    "triangles": 540,
+    "cap": 600,
+    "xyz": [
+      3.0,
+      12.0,
+      3.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "EmberKelp",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "MoonCrystal": {
+    "triangles": 900,
+    "cap": 900,
+    "xyz": [
+      8.0,
+      12.0,
+      8.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "MoonCrystal",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "GoldenCrown": {
+    "triangles": 2458,
+    "cap": 2500,
+    "xyz": [
+      22.0,
+      18.0,
+      14.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "GoldenCrown",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TableCoral": {
+    "triangles": 1492,
+    "cap": 1500,
+    "xyz": [
+      18.0,
+      9.0,
+      18.0
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "TableCoral",
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

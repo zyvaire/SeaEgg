@@ -1,37 +1,53 @@
 --!strict
 --!native
 -- Cosmetic only: moving caustic light, kelp sway and ambient fish, all on this client.
--- It never touches the diver, the camera or input. Low graphics levels do less work, and
--- Reduce Motion holds everything still.
+-- It never touches the diver, the camera or input. Low graphics does less work, and Reduce Motion holds everything still.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local UserSettings = UserSettings():GetService("UserGameSettings")
 
-local NEAR_KELP = 170
-local NEAR_FISH = 420
+-- rate: steps a second. kelp: studs within which blades sway. fish: the share of its FarAt within which a fish swims. It has
+-- to match `near` in ReefDetail, or fish in view would hang still. net: share of the caustic nets' reach. fine: every strand
+-- of light has a wide glow and a narrow core, otherwise one line between the two. bends: straight pieces in a strand.
+-- rest: only fish close by move on every step, the rest on every other.
+type Tier = { rate: number, kelp: number, fish: number, net: number, fine: boolean, bends: number, rest: boolean }
+local FULL: Tier = { rate = 40, kelp = 170, fish = 1, net = 1, fine = true, bends = 7, rest = false }
+local LOW: Tier = { rate = 30, kelp = 90, fish = 0.45, net = 0.6, fine = false, bends = 4, rest = true }
 
-local function lowGraphics(): boolean
+-- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
+local function lite(): boolean
 	local level = UserSettings.SavedQualityLevel.Value
-	return level > 0 and level <= 3
+	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
+end
+
+-- What moves this step. The two lists are reused, so a step makes no new tables.
+local parts: { BasePart }, frames: { CFrame } = {}, {}
+local count = 0
+local function move(part: BasePart, frame: CFrame)
+	count += 1
+	parts[count] = part
+	frames[count] = frame
 end
 
 ------------------------------------------------------------------ kelp
-type Blade = { parts: { BasePart }, rest: { CFrame }, joints: { CFrame }, phase: number, at: Vector3 }
+type Blade = { parts: { BasePart }, rest: { CFrame }, joints: { CFrame }, back: { CFrame }, phase: number, at: Vector3 }
 local blades: { [Instance]: Blade } = {}
 
 local function addBlade(model: Instance)
-	local parts, rest, joints = {}, {}, {}
+	local sections, rest, joints, back = {}, {}, {}, {}
 	for i = 1, 3 do
 		local p = model:WaitForChild("Section" .. i, 5) :: BasePart?
 		if not p then
 			return
 		end
-		parts[i] = p
+		sections[i] = p
 		rest[i] = p.CFrame
 		joints[i] = CFrame.new(p.CFrame:PointToWorldSpace(p:GetAttribute("Joint") :: Vector3))
+		back[i] = joints[i]:Inverse()
 	end
-	blades[model] = { parts = parts, rest = rest, joints = joints, phase = model:GetAttribute("Phase") :: number, at = rest[1].Position }
+	blades[model] = { parts = sections, rest = rest, joints = joints, back = back, phase = model:GetAttribute("Phase") :: number, at = rest[1].Position }
 end
 CollectionService:GetInstanceAddedSignal("SeaEggKelp"):Connect(addBlade)
 CollectionService:GetInstanceRemovedSignal("SeaEggKelp"):Connect(function(model)
@@ -41,48 +57,101 @@ for _, model in CollectionService:GetTagged("SeaEggKelp") do
 	task.spawn(addBlade, model)
 end
 
-local function swayKelp(now: number, eye: Vector3, parts: { BasePart }, frames: { CFrame })
+local EASE = 30 -- studs over which the sway dies away at the edge, so a blade never stops or starts with a jump
+local function swayKelp(now: number, eye: Vector3, look: Vector3, reach: number)
 	for _, blade in blades do
-		if (blade.at - eye).Magnitude < NEAR_KELP then
-			local moved = CFrame.identity
-			for i = 1, 3 do
-				local t = now * 0.75 + blade.phase - i * 0.7
-				local bend = CFrame.Angles(math.sin(t) * 0.045 * i, 0, math.sin(t * 0.7 + 1) * 0.03 * i)
-				local joint = blade.joints[i]
-				moved = moved * joint * bend * joint:Inverse()
-				table.insert(parts, blade.parts[i])
-				table.insert(frames, moved * blade.rest[i])
-			end
+		local to = blade.at - eye
+		local away = to.Magnitude
+		-- Blades behind the camera, and those ReefDetail leaves out, can wait.
+		if away >= reach or to:Dot(look) < -12 or blade.parts[1].Transparency >= 1 then
+			continue
+		end
+		local much = math.min(1, (reach - away) / EASE)
+		local moved = CFrame.identity
+		for i = 1, 3 do
+			local t = now * 0.75 + blade.phase - i * 0.7
+			local bend = CFrame.Angles(math.sin(t) * 0.045 * i * much, 0, math.sin(t * 0.7 + 1) * 0.03 * i * much)
+			moved = moved * blade.joints[i] * bend * blade.back[i]
+			move(blade.parts[i], moved * blade.rest[i])
 		end
 	end
 end
 
 ------------------------------------------------------------------ fish
-local function moveFish(now: number, eye: Vector3, parts: { BasePart }, frames: { CFrame })
-	for _, school in CollectionService:GetTagged("SeaEggSchool") do
-		local centre = school:GetAttribute("Centre") :: Vector3
-		if (centre - eye).Magnitude > NEAR_FISH then
+type Fish = { part: BasePart, n: number, lag: number, side: number, up: number }
+type School = { fish: { Fish }, centre: Vector3, reach: Vector2, wide: number, pace: number, far: number, always: boolean }
+local schools: { [Instance]: School } = {}
+
+local function readSchool(model: Instance)
+	local reach = model:GetAttribute("Reach") :: Vector2
+	local wide = math.max(reach.X, reach.Y)
+	local fish: { Fish } = {}
+	local far, always = 0, false
+	for i, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			table.insert(fish, {
+				part = part, n = i,
+				lag = i * 1.6 / reach.X * (1 + i % 3 * 0.25),
+				side = (i * 7 % 5 - 2) * 0.9,
+				up = (i * 5 % 4 - 1.5) * 1.3,
+			})
+			far = math.max(far, (part:GetAttribute("FarAt") or 115) :: number)
+			always = always or not part:HasTag("SeaEggNear") -- ReefDetail never hides these, so they must keep swimming
+		end
+	end
+	schools[model] = {
+		fish = fish, centre = model:GetAttribute("Centre") :: Vector3, reach = reach, wide = wide,
+		pace = (model:GetAttribute("Speed") :: number) / wide, far = far, always = always,
+	}
+end
+local listeners: { [Instance]: { RBXScriptConnection } } = {}
+local function addSchool(model: Instance)
+	readSchool(model)
+	local function again()
+		readSchool(model)
+	end
+	-- Fish can stream in after their school.
+	listeners[model] = { model.ChildAdded:Connect(again), model.ChildRemoved:Connect(again) }
+end
+CollectionService:GetInstanceAddedSignal("SeaEggSchool"):Connect(addSchool)
+CollectionService:GetInstanceRemovedSignal("SeaEggSchool"):Connect(function(model)
+	for _, listener in listeners[model] or {} do
+		listener:Disconnect()
+	end
+	listeners[model] = nil
+	schools[model] = nil
+end)
+for _, model in CollectionService:GetTagged("SeaEggSchool") do
+	addSchool(model)
+end
+
+-- One uneven loop for the school.
+local function along(school: School, t: number): Vector3
+	local centre = school.centre
+	local wide = 1 + 0.12 * math.sin(2 * t + centre.X) - 0.08
+	return centre + Vector3.new(math.cos(t) * school.reach.X * wide, math.sin(t * 2 + centre.Z) * 1.6, math.sin(t) * school.reach.Y * wide)
+end
+
+local function moveFish(now: number, eye: Vector3, look: Vector3, tier: Tier, every: boolean)
+	for _, school in schools do
+		local to = school.centre - eye
+		local away = to.Magnitude - school.wide
+		local seen = if school.always then 420 else school.far * tier.fish + 10 -- fish stray a few studs from the loop
+		if away > seen or to:Dot(look) < -school.wide - 8 then
+			continue -- too far to see, or all of it behind the camera
+		elseif not every and away > 45 then
 			continue
 		end
-		local reach = school:GetAttribute("Reach") :: Vector2
-		local pace = (school:GetAttribute("Speed") :: number) / math.max(reach.X, reach.Y)
-		for i, fish in school:GetChildren() do
-			if not fish:IsA("BasePart") then
-				continue
-			end
-			-- One uneven loop for the school. Each fish keeps its own place in it, a little early or late, and leans into the turns.
-			local a = now * pace - i * 1.6 / reach.X * (1 + i % 3 * 0.25) + math.sin(now * 0.23 + i * 1.9) * 0.05
-			local side, up = (i * 7 % 5 - 2) * 0.9 + math.sin(now * 0.41 + i) * 0.5, (i * 5 % 4 - 1.5) * 1.3 + math.sin(now * 0.4 + i) * 0.7
-			local function point(t: number): Vector3
-				local wide = 1 + 0.12 * math.sin(2 * t + centre.X) - 0.08
-				return centre + Vector3.new(math.cos(t) * reach.X * wide, math.sin(t * 2 + centre.Z) * 1.6, math.sin(t) * reach.Y * wide)
-			end
-			local back, here, next = point(a - 0.09), point(a), point(a + 0.09)
+		for _, fish in school.fish do
+			-- Each fish keeps its own place in the loop, a little early or late, and leans into the turns.
+			local n = fish.n
+			local a = now * school.pace - fish.lag + math.sin(now * 0.23 + n * 1.9) * 0.05
+			local side, up = fish.side + math.sin(now * 0.41 + n) * 0.5, fish.up + math.sin(now * 0.4 + n) * 0.7
+			local back, here, next = along(school, a - 0.09), along(school, a), along(school, a + 0.09)
 			local ahead = (next - back).Unit
 			local right = ahead:Cross(Vector3.yAxis).Unit
 			local turn = ((next - here).Unit - (here - back).Unit):Dot(right)
-			table.insert(parts, fish)
-			table.insert(frames, CFrame.lookAlong(here + right * side + Vector3.new(0, up, 0), ahead) * CFrame.Angles(0, math.sin(now * 5 + i * 1.7) * 0.13, -math.clamp(turn * 4, -0.6, 0.6)))
+			move(fish.part, CFrame.lookAlong(here + right * side + Vector3.new(0, up, 0), ahead) * CFrame.Angles(0, math.sin(now * 5 + n * 1.7) * 0.13, -math.clamp(turn * 4, -0.6, 0.6)))
 		end
 	end
 end
@@ -90,11 +159,14 @@ end
 ------------------------------------------------------------------ caustics
 -- A drifting net of curved light strands, kept around the camera and fixed to the world.
 -- Nodes sit on a loose honeycomb, wander slowly, and pull the strands between them.
-type Strand = { a: Attachment, b: Attachment, beams: { Beam }, home: Vector3 }
-type Node = { home: Vector2, seed: number, at: Vector3, points: { Attachment } }
+-- Strands that drop out of reach are kept for the next ones that come in, so swimming makes no new instances.
+type Look = { width: number, alpha: number }
+type Node = { home: Vector2, spot: Vector3, step: number }
+type Strand = { a: Attachment, b: Attachment, beams: { Beam }, alpha: { number }, curve: number, step: number }
 type Net = {
-	y: number, pitch: number, reach: number, wander: number, speed: number, layers: { { width: number, alpha: number } },
-	color: Color3, anchor: BasePart, cells: { [string]: { nodes: { Node }, strands: { Strand } } }, down: boolean,
+	y: number, pitch: number, reach: number, wander: number, speed: number, fine: { Look }, plain: { Look },
+	color: Color3, anchor: BasePart, down: boolean, looks: { Look }, tier: Tier?,
+	nodes: { [number]: Node }, strands: { [number]: Strand }, spare: { Strand },
 }
 local LANE_X, HOME_Z, FAR_Z = 0, 0, 0 -- read from CausticSheet
 
@@ -142,25 +214,37 @@ local function riseAt(x: number, z: number): number
 	local u, v = c - c0, r - r0
 	local a = heightAt(c0, r0) * (1 - u) + heightAt(c0 + 1, r0) * u
 	local b = heightAt(c0, r0 + 1) * (1 - u) + heightAt(c0 + 1, r0 + 1) * u
-	return a * (1 - v) + b * v + 0.12
+	return a * (1 - v) + b * v + 0.35
 end
 
-local function place(net: Net, p: Vector2, now: number): Vector3
-	local w = net.wander
-	local x = p.X + math.sin(now * net.speed + p.Y * 0.21) * w + math.sin(now * net.speed * 0.63 + p.X * 0.33) * w * 0.7
-	local z = p.Y + math.cos(now * net.speed * 0.87 + p.X * 0.19) * w + math.cos(now * net.speed * 0.55 + p.Y * 0.29) * w * 0.7
-	return Vector3.new(x, if net.down then net.y else net.y + riseAt(x, z), z)
+local function nodeAt(net: Net, column: number, row: number): Node
+	local id = column * 4096 + row
+	local node = net.nodes[id]
+	if not node then
+		node = { home = corner(net, column, row), spot = Vector3.zero, step = -1 }
+		net.nodes[id] = node
+	end
+	return node
 end
 
-local function addStrand(net: Net, from: Vector2, to: Vector2, seed: number): Strand
-	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-	a.Parent, b.Parent = net.anchor, net.anchor
-	local strand = { a = a, b = b, beams = {}, home = Vector3.new(from.X, to.X, seed), from = from, to = to }
-	for _, look in net.layers do
+-- Where a node has drifted to. Up to three strands meet in it, so it is worked out once a step.
+local function spotOf(net: Net, node: Node, now: number, step: number): Vector3
+	if node.step ~= step then
+		local p, w = node.home, net.wander
+		local x = p.X + math.sin(now * net.speed + p.Y * 0.21) * w + math.sin(now * net.speed * 0.63 + p.X * 0.33) * w * 0.7
+		local z = p.Y + math.cos(now * net.speed * 0.87 + p.X * 0.19) * w + math.cos(now * net.speed * 0.55 + p.Y * 0.29) * w * 0.7
+		node.spot = Vector3.new(x, if net.down then net.y else net.y + riseAt(x, z), z)
+		node.step = step
+	end
+	return node.spot
+end
+
+local function newStrand(net: Net, bends: number): Strand
+	local strand: Strand = { a = Instance.new("Attachment"), b = Instance.new("Attachment"), beams = {}, alpha = {}, curve = 0, step = 0 }
+	for l in net.looks do
 		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = a, b
-		beam.Width0, beam.Width1 = look.width * (0.5 + seed * 1.1), look.width * (1.6 - seed)
-		beam.Segments = 7
+		beam.Attachment0, beam.Attachment1 = strand.a, strand.b
+		beam.Segments = bends
 		beam.LightInfluence = 0
 		-- Additive light through the middle of a soft mask: bright centre, no hard edge.
 		beam.LightEmission = 1
@@ -171,68 +255,112 @@ local function addStrand(net: Net, from: Vector2, to: Vector2, seed: number): St
 		beam:SetTextureOffset(0.5)
 		beam.Color = ColorSequence.new(net.color)
 		beam.Parent = net.anchor
-		table.insert(strand.beams, beam)
+		strand.beams[l] = beam
 	end
-	return (strand :: any) :: Strand
+	return strand
 end
 
-local function updateNet(net: Net, eye: Vector3, now: number, reach: number)
+-- Hides a strand without touching its beams' own settings: a beam whose ends are nowhere is not drawn.
+local function putAway(strand: Strand)
+	strand.a.Parent, strand.b.Parent = nil, nil
+end
+
+local function clear(net: Net)
+	for _, list: { [any]: Strand } in { net.strands :: any, net.spare :: any } do
+		for key, strand in list do
+			strand.a:Destroy()
+			strand.b:Destroy()
+			for _, beam in strand.beams do
+				beam:Destroy()
+			end
+			list[key] = nil
+		end
+	end
+end
+
+local function updateStrand(net: Net, tier: Tier, column: number, row: number, k: number, from: Node, to: Node, away: number, reach: number, now: number, step: number, look: Vector3, eye: Vector3)
+	local id = (column * 4096 + row) * 2 + k
+	local seed = hash(column + k * 3, row)
+	local strand = net.strands[id]
+	local fresh = strand == nil
+	if fresh then
+		strand = table.remove(net.spare) or newStrand(net, tier.bends)
+		for l, beam in strand.beams do
+			local wide = net.looks[l].width
+			beam.Width0, beam.Width1 = wide * (0.5 + seed * 1.1), wide * (1.6 - seed)
+			strand.alpha[l] = -1
+		end
+		strand.a.Parent, strand.b.Parent = net.anchor, net.anchor
+		net.strands[id] = strand
+	end
+	strand.step = step
+	-- What is behind the camera keeps its last shape. It has drifted a little by the time the camera turns round.
+	if not fresh and (from.home.X - eye.X) * look.X + (from.home.Y - eye.Z) * look.Z < -2 * net.pitch then
+		return
+	end
+	local p, q = spotOf(net, from, now, step), spotOf(net, to, now, step)
+	local along = q - p
+	local length = along.Magnitude
+	local bow = (seed - 0.5) * 1.1 + math.sin(now * net.speed + seed * 9) * 0.22
+	local dir = along.Unit
+	local side = dir:Cross(Vector3.yAxis)
+	local out, back = (dir + side * bow).Unit, (dir - side * bow).Unit
+	-- Beams leave along local X and spread along local Y, so Y must lie level.
+	strand.a.WorldCFrame = CFrame.fromMatrix(p, out, out:Cross(Vector3.yAxis))
+	strand.b.WorldCFrame = CFrame.fromMatrix(q, back, back:Cross(Vector3.yAxis))
+	local curve = length * 0.4
+	local bent = math.abs(curve - strand.curve) > 0.01
+	if bent then
+		strand.curve = curve
+	end
+	local fade = math.clamp((away / reach - 0.45) / 0.55, 0, 1)
+	local pulse = 0.12 * math.sin(now * net.speed * 1.7 + seed * 40)
+	for l, beam in strand.beams do
+		if bent or fresh then
+			beam.CurveSize0, beam.CurveSize1 = curve, curve
+		end
+		-- A new sequence only when the light has changed enough to see: this used to be most of the script's garbage.
+		local alpha = net.looks[l].alpha * (1 - fade) * (0.85 + pulse)
+		if math.abs(alpha - strand.alpha[l]) > 0.008 then
+			strand.alpha[l] = alpha
+			beam.Transparency = NumberSequence.new({
+				-- Quiet where strands meet, so the corners do not add up to stars.
+				NumberSequenceKeypoint.new(0, 1 - alpha * 0.4),
+				NumberSequenceKeypoint.new(0.3, 1 - alpha * (0.7 + seed * 0.4)),
+				NumberSequenceKeypoint.new(0.7, 1 - alpha * (1.1 - seed * 0.4)),
+				NumberSequenceKeypoint.new(1, 1 - alpha * 0.4),
+			})
+		end
+	end
+end
+
+local function updateNet(net: Net, tier: Tier, eye: Vector3, look: Vector3, now: number, step: number)
+	if net.tier ~= tier then
+		clear(net)
+		net.tier = tier
+		net.looks = if tier.fine then net.fine else net.plain
+	end
+	local reach = net.reach * tier.net
 	local cw, rh = net.pitch * 0.87, net.pitch * 1.5
-	local c0, c1 = math.floor((eye.X - reach) / cw), math.ceil((eye.X + reach) / cw)
-	local r0, r1 = math.floor((eye.Z - reach) / rh), math.ceil((eye.Z + reach) / rh)
-	local seen = {}
-	for column = c0, c1 do
-		for row = r0, r1 do
-			local from = corner(net, column, row)
-			local away = (from - Vector2.new(eye.X, eye.Z)).Magnitude
-			if away > reach or not inside(net, from) then
+	local flat = Vector2.new(eye.X, eye.Z)
+	for column = math.floor((eye.X - reach) / cw), math.ceil((eye.X + reach) / cw) do
+		for row = math.floor((eye.Z - reach) / rh), math.ceil((eye.Z + reach) / rh) do
+			local from = nodeAt(net, column, row)
+			local away = (from.home - flat).Magnitude
+			if away > reach or not inside(net, from.home) then
 				continue
 			end
-			local links = if (column + row) % 2 == 0 then { { 1, 0 }, { 0, 1 } } else { { 1, 0 } }
-			for k, link in links do
-				local id = column .. ":" .. row .. ":" .. k
-				local seed = hash(column + k * 3, row)
-				local cell = net.cells[id] :: any
-				if not cell then
-					cell = addStrand(net, from, corner(net, column + link[1], row + link[2]), seed)
-					net.cells[id] = cell
-				end
-				seen[id] = true
-				local p, q = place(net, cell.from, now), place(net, cell.to, now)
-				local along = q - p
-				local length = along.Magnitude
-				local bow = (seed - 0.5) * 1.1 + math.sin(now * net.speed + seed * 9) * 0.22
-				local dir = along.Unit
-				local side = dir:Cross(Vector3.yAxis)
-				local a: Attachment, b: Attachment = cell.a, cell.b
-				local out, back = (dir + side * bow).Unit, (dir - side * bow).Unit
-				-- Beams leave along local X and spread along local Y, so Y must lie level.
-				a.WorldCFrame = CFrame.fromMatrix(p, out, out:Cross(Vector3.yAxis))
-				b.WorldCFrame = CFrame.fromMatrix(q, back, back:Cross(Vector3.yAxis))
-				local fade = math.clamp((away / reach - 0.45) / 0.55, 0, 1)
-				local pulse = 0.12 * math.sin(now * net.speed * 1.7 + seed * 40)
-				for l, beam in cell.beams do
-					beam.CurveSize0, beam.CurveSize1 = length * 0.4, length * 0.4
-					local alpha = net.layers[l].alpha * (1 - fade) * (0.85 + pulse)
-					beam.Transparency = NumberSequence.new({
-						-- Quiet where strands meet, so the corners do not add up to stars.
-						NumberSequenceKeypoint.new(0, 1 - alpha * 0.4),
-						NumberSequenceKeypoint.new(0.3, 1 - alpha * (0.7 + seed * 0.4)),
-						NumberSequenceKeypoint.new(0.7, 1 - alpha * (1.1 - seed * 0.4)),
-						NumberSequenceKeypoint.new(1, 1 - alpha * 0.4),
-					})
-				end
+			updateStrand(net, tier, column, row, 1, from, nodeAt(net, column + 1, row), away, reach, now, step, look, eye)
+			if (column + row) % 2 == 0 then
+				updateStrand(net, tier, column, row, 2, from, nodeAt(net, column, row + 1), away, reach, now, step, look, eye)
 			end
 		end
 	end
-	for id, cell in net.cells :: any do
-		if not seen[id] then
-			cell.a:Destroy()
-			cell.b:Destroy()
-			for _, beam in cell.beams do
-				beam:Destroy()
-			end
-			net.cells[id] = nil
+	for id, strand in net.strands do
+		if strand.step ~= step then
+			putAway(strand)
+			table.insert(net.spare, strand)
+			net.strands[id] = nil
 		end
 	end
 end
@@ -247,37 +375,47 @@ task.spawn(function()
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
 		y = sheet.Position.Y + 0.02, pitch = 6.6, reach = 74, wander = 1.1, speed = 0.8, down = false,
-		layers = { { width = 2.6, alpha = 0.12 }, { width = 0.7, alpha = 0.24 } },
-		color = Color3.fromRGB(255, 226, 160), anchor = sheet, cells = {},
+		fine = { { width = 2, alpha = 0.1 }, { width = 0.55, alpha = 0.2 } }, plain = { { width = 1.4, alpha = 0.25 } },
+		color = Color3.fromRGB(255, 226, 160), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
 		y = surface.Position.Y - 1.2, pitch = 44, reach = 400, wander = 6, speed = 0.6, down = true,
-		layers = { { width = 24, alpha = 0.22 }, { width = 6, alpha = 0.3 } },
-		color = Color3.fromRGB(150, 238, 255), anchor = surface, cells = {},
+		fine = { { width = 15, alpha = 0.11 }, { width = 4, alpha = 0.13 } }, plain = { { width = 9, alpha = 0.26 } },
+		color = Color3.fromRGB(150, 238, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 end)
 
 ------------------------------------------------------------------ loop
-local elapsed, clock, turn = 0, 0, 0
+local elapsed, clock, step = 0, 0, 0
 RunService.PreRender:Connect(function(dt)
 	elapsed += dt
-	local low = lowGraphics()
-	if elapsed < (if low then 1 / 15 else 1 / 40) then
+	local tier = if lite() then LOW else FULL
+	if elapsed < 1 / tier.rate - 0.002 then
 		return
 	end
 	if not GuiService.ReducedMotionEnabled then
 		clock += math.min(elapsed, 0.25)
 	end
 	elapsed = 0
-	turn += 1
-	local eye = workspace.CurrentCamera.CFrame.Position
-	local parts, frames = {}, {}
-	swayKelp(clock, eye, parts, frames)
-	moveFish(clock, eye, parts, frames)
-	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	step += 1
+	local view = workspace.CurrentCamera.CFrame
+	local eye, look = view.Position, view.LookVector
+	table.clear(parts)
+	table.clear(frames)
+	count = 0
+	-- With `rest`, even steps move everything and odd steps move the light, so no step does it all.
+	local every = not tier.rest or step % 2 == 0
+	if every then
+		swayKelp(clock, eye, look, tier.kelp)
+	end
+	moveFish(clock, eye, look, tier, every)
+	if count > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 	-- The two nets take turns, so each one moves at half the rate.
-	local net = nets[turn % 2 + 1]
+	local turn = if not tier.rest then step elseif every then -1 else step // 2
+	local net = if turn >= 0 then nets[turn % 2 + 1] else nil
 	if net then
-		updateNet(net, eye, clock, if low then net.reach * 0.6 else net.reach)
+		updateNet(net, tier, eye, look, clock, step)
 	end
 end)

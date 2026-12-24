@@ -87,6 +87,11 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/DressReef09.luau` | `ServerStorage.SeaEggTools.DressReef09` | ModuleScript |
 | `tools/ReefTerrain09B.luau` | `ServerStorage.SeaEggTools.ReefTerrain09B`, run first | ModuleScript |
 | `tools/ReefPolish09B.luau` | `ServerStorage.SeaEggTools.ReefPolish09B`, run second | ModuleScript |
+| `tools/InstallTidegarden.luau` | Command bar, in Edit | not installed |
+| `tools/ValidateTidegarden.luau` | Command bar, in Edit | not installed |
+| `tools/TuneReef09C.luau` | `ServerStorage.SeaEggTools.TuneReef09C` | ModuleScript |
+| `tools/PlaceTidegarden.luau` | `ServerStorage.SeaEggTools.PlaceTidegarden`, run last | ModuleScript |
+| `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
@@ -138,6 +143,29 @@ Uploaded to the place owner's account from `Models/CoralReef`. Originals stay in
 | MoonManta, texture 80469622219441 | Body 89339923121581, WingL 138111658268400, WingR 132884257996030, Tail 85848529043719, Eyes 110112719996902, Lids 93338937296711, Bite 102651126413017 | |
 
 `ReplicatedStorage.SeaEgg` attribute `CoralReef09Ready` turns the new nests and species on. `SeaEggCoralReef` attribute `Reef09Moved` keeps `DressReef09` from moving old coral twice.
+
+## Tidegarden 09C assets
+
+Uploaded to the place owner's account from `Models/Tidegarden/upload` (`prepare.py` made these from the supplied files: noses turned to -Z, the inside-out EmberKelp repaired, shapes unchanged). Installed as `ReplicatedStorage.SeaEgg.Tidegarden.<Name>`.
+
+| Template | Mesh | Texture |
+|---|---:|---:|
+| BlueWhale | Body 118791848233687, Tail 85412335525833 | 120999238610054 |
+| ReefShark | Body 104127687089370, Tail 126681035095528 | 140528283839032 |
+| ReefTang | 89375768485893 | 140571148121722 |
+| SunAngel | 114966786773731 | 74928292623975 |
+| FlashDart | 98543469229715 | 114943375876419 |
+| EmberShelf | 75420283761185 | 88320076123017 |
+| EmberKelp | 96515912839760 | 109251310626852 |
+| MoonCrystal | 71179210680113 | 77430421750259 |
+| GoldenCrown | 97807357086489 | 71725182060186 |
+| TableCoral | 72544505544224 | 114611371202059 |
+
+Order in Edit mode (`InstallTidegarden` and `ValidateTidegarden` as commands, the others as required clones): import the ten GLBs into `ServerStorage.TidegardenImports`, `InstallTidegarden`, `ValidateTidegarden`, `TuneReef09C`, `PlaceTidegarden`. The last two can run again, and `require(clone)("remove")` brings back the 09B look. Run `PlaceTidegarden` with `"remove"` before any 09B tool and with nothing after it.
+
+Changed only in Studio by these tools: `SeaEggCoralReef.Tidegarden09C` (new scenery and fish), old coral and fish made invisible with their old values in `Was09C…` attributes, the colours of Terrain slots 27, 32 and 33, and bubble settings in `Tune09C…` attributes. No solid part is hidden or moved.
+
+`tools/ProfileReef.luau` is a measuring script for the client during Play. It is not installed.
 
 ## Studio hierarchy
 

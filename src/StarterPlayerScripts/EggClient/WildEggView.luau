@@ -35,9 +35,19 @@ local function glow(model: Model, rarity: string, base: Vector3)
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = low, high
 		beam.FaceCamera = true
-		beam.Width0, beam.Width1 = 3 + power * 0.8, 1.5
+		beam.Width0, beam.Width1 = 5 + power * 1.3, 2.5
 		beam.Color = ColorSequence.new(info.colour)
-		beam.Transparency = NumberSequence.new(0.55 - power * 0.05, 1)
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 0.45 - power * 0.05),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		-- The middle of a soft mask, so the light has no hard edges.
+		beam.Texture = "rbxasset://textures/shadowblurmask.png"
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 0.02
+		beam.TextureSpeed = 0
+		beam:SetTextureOffset(0.5)
 		beam.LightEmission = 0.7
 		beam.LightInfluence = 0
 		beam.Segments = 1

@@ -140,7 +140,8 @@ local LOST = {
 }
 events.OnClientEvent:Connect(function(kind: string, detail: any)
 	if kind == "Burst" then
-		EggEffects.burst(detail.at, detail.size, detail.sound)
+		-- A theft has its own sand and bubbles at the nest, so it only needs a small burst.
+		EggEffects.burst(detail.at, if detail.sound == "Pickup" then 0.6 else detail.size, detail.sound)
 	elseif kind == "Stolen" then
 		EggHud.shout("SWIM HOME!", EggHud.Coral)
 		if detail then

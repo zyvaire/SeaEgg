@@ -6,7 +6,7 @@ local Debris = game:GetService("Debris")
 
 local EggEffects = {}
 
-type Note = { file: string, speed: number, volume: number, after: number, stop: number? }
+type Note = { file: string, speed: number, volume: number, after: number, stop: number?, soft: number? } -- soft: muffled above this many hertz
 local SOUNDS: { [string]: { Note } } = {
 	Pickup = {
 		{ file = "action_jump_land.mp3", speed = 1.7, volume = 0.9, after = 0 },
@@ -19,6 +19,11 @@ local SOUNDS: { [string]: { Note } } = {
 		{ file = "impact_water.mp3", speed = 0.8, volume = 0.9, after = 0 },
 	},
 	Place = { { file = "action_jump_land.mp3", speed = 1.4, volume = 0.6, after = 0 } },
+	-- An egg meeting the sand: a dull, muffled bump.
+	Settle = {
+		{ file = "action_jump_land.mp3", speed = 0.75, volume = 1, after = 0, soft = 520 },
+		{ file = "impact_water.mp3", speed = 0.7, volume = 0.3, after = 0.02, stop = 0.9, soft = 900 },
+	},
 	Crack = {
 		{ file = "action_jump_land.mp3", speed = 2.4, volume = 0.6, after = 0 },
 		{ file = "action_jump_land.mp3", speed = 2.8, volume = 0.7, after = 0.17 },
@@ -69,6 +74,16 @@ function EggEffects.play(name: string, from: Instance?)
 		player.Volume = note.volume
 		local wire = Instance.new("Wire")
 		wire.SourceInstance = player
+		if note.soft then
+			local muffle = Instance.new("AudioFilter")
+			muffle.FilterType = Enum.AudioFilterType.Lowpass24dB
+			muffle.Frequency = note.soft
+			muffle.Parent = player
+			local first = Instance.new("Wire")
+			first.SourceInstance, first.TargetInstance = player, muffle
+			first.Parent = player
+			wire.SourceInstance = muffle
+		end
 		if from then
 			local emitter = Instance.new("AudioEmitter")
 			emitter:SetDistanceAttenuation({ [0] = 1, [30] = 0.8, [140] = 0.15, [240] = 0 })

@@ -15,17 +15,21 @@ local ItemModels = require(shared:WaitForChild("ItemModels"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local ArmSolve = require(script.Parent:WaitForChild("ArmSolve"))
 local EggMotion = require(script.Parent:WaitForChild("EggMotion"))
+local EggWater = require(script.Parent:WaitForChild("EggWater"))
 
 local LEAN = math.rad(65) -- how far the chest tips over an egg on the ground
 local CARRY = CFrame.Angles(-0.15, 0, 0)
 local MAX_DIP = 10.5 -- studs the drawn body may leave the character
 local NEAR = 9 -- farther than this the egg is let go and drifts to its place
-local LIFT = 0.5
+local LIFT = 0.6
+local BRACE = 0.24 -- share of a lift spent settling onto the egg before it comes free
+local TOUCH = 0.8 -- share of a landing after which the egg is on the sand; it rocks to rest in what is left
+local SWAY = 0.24 -- studs an egg may lag behind the hands' resting place
 local TURN = 0.35 -- share of a far landing spent turning toward it, egg in hand
 local SEEN_WITHIN = 155
 
 type Joints = { [string]: any }
-type Landing = { start: number, duration: number, goal: CFrame, near: boolean, from: CFrame?, height: number }
+type Landing = { start: number, duration: number, goal: CFrame, near: boolean, from: CFrame?, height: number, touched: boolean }
 type Carry = {
 	character: Model,
 	model: Instance?, -- the server's egg
@@ -47,8 +51,14 @@ type Carry = {
 	world: CFrame?, -- instead of `at` once it has left the hands
 	height: number,
 	amount: number,
-	lean: number,
-	climb: number,
+	lean: number, -- into a turn, -1 to 1
+	speed: Vector3?, -- the diver's, last step
+	push: Vector3, -- acceleration felt, root space, smoothed
+	sway: Vector3, -- how far the egg lags, root space
+	drift: Vector3, -- and how fast that changes
+	quick: boolean, -- already in hand when first seen: no growing out of the bag
+	loosened: boolean,
+	leak: EggWater.Leak,
 	lostAt: number?,
 	landing: Landing?,
 }
@@ -62,8 +72,11 @@ type Reach = {
 local EggHandling = {}
 local carries: { [Model]: Carry } = {}
 local afters: { [Model]: After } = {}
+local loose: { [Carry]: { from: CFrame, height: number, at: number } } = {} -- landings going on without their diver
 local spent: { [string]: boolean } = {}
 local masked: { [Instance]: { [BasePart]: number } } = {}
+local posed: { [Model]: number } = {} -- when each diver was last posed
+local taken: { [Instance]: number } = {} -- when an egg came into the hands of a diver already on show
 local reach: Reach? = nil
 local ease = EggMotion.ease
 
@@ -102,6 +115,10 @@ end
 function EggHandling.arrived(instance: Instance)
 	local model = instance.Parent
 	if instance:IsA("BasePart") and model and model:GetAttribute("EggKey") and not quiet() and seen(instance.Position) then
+		local since = if model.Parent then posed[model.Parent :: Model] else nil
+		if since and os.clock() - since < 0.25 then
+			taken[model] = os.clock()
+		end
 		mask(model)
 	end
 end
@@ -176,15 +193,40 @@ local function face(root: BasePart, joints: Joints, target: Vector3, weight: num
 	end
 end
 
-local function hands(joints: Joints, kind: string, egg: CFrame, height: number, palm: Vector3, amount: number, open: number)
+local function hands(joints: Joints, kind: string, egg: CFrame, height: number, palm: Vector3, amount: number, open: number, up: Vector3?)
 	for side, sign in { Left = -1, Right = 1 } do
 		local arm = ArmSolve.read(joints, side)
 		if arm and amount > 0.001 then
 			local point, normal = EggMotion.surface(kind, egg, height, palm * Vector3.new(sign, 1, 1))
-			-- A touch into the shell, because a flat palm meets a round one.
-			ArmSolve.apply(arm, ArmSolve.solve(arm, point + normal * (open * 0.55 - 0.03), normal), amount)
+			-- A touch into the shell, because a flat palm meets a round one. Letting go, the wrists roll palms-down.
+			local facing = if up and open > 0 then (normal + up * open * 0.8).Unit else normal
+			ArmSolve.apply(arm, ArmSolve.solve(arm, point + normal * (open * 0.55 - 0.03), facing), amount)
 		end
 	end
+end
+
+-- Brings an egg a little closer to the shoulders where an arm would otherwise fall short of it.
+local function within(joints: Joints, kind: string, egg: CFrame, height: number, palm: Vector3): CFrame
+	for _ = 1, 3 do
+		local pull, most = Vector3.zero, 0
+		for side, sign in { Left = -1, Right = 1 } do
+			local arm = ArmSolve.read(joints, side)
+			if arm then
+				local point, normal = EggMotion.surface(kind, egg, height, palm * Vector3.new(sign, 1, 1))
+				local wrist = if arm.flat then point + normal * (arm.palm.Magnitude - 0.03) else point
+				local line = arm.a.Position - wrist
+				local over = line.Magnitude - arm.reach * 0.96
+				if arm.flat and over > most then
+					pull, most = line.Unit * over, over
+				end
+			end
+		end
+		if most <= 0 then
+			break
+		end
+		egg += pull * 1.15
+	end
+	return egg
 end
 
 local function bodyOf(character: Model, joints: Joints): EggMotion.Body?
@@ -231,13 +273,18 @@ local function start(character: Model, model: Instance, key: string, joints: Joi
 	if nest and lifted and workspace:GetServerTimeNow() - lifted < 0.8 then
 		source = nest * CFrame.new(0, full / 2, 0)
 	end
+	local fresh = taken[model]
+	taken[model] = nil
+	local quick = source == nil and not (fresh and os.clock() - fresh < 0.5)
 	local carry: Carry = {
 		character = character, model = model, key = key, kind = kind, copy = copy,
 		full = full, small = small, fullScale = copy:GetScale(),
 		hold = hold, ground = groundGrip(body, kind, full),
 		age = 0, source = source, grab = nil, from = nil, weight = 0, fromWeight = 0,
-		at = CFrame.new(hold.centre) * CARRY, world = nil, height = if source then full else small * 0.3,
-		amount = 0, lean = 0, climb = 0, lostAt = nil, landing = nil,
+		at = CFrame.new(hold.centre) * CARRY, world = nil, height = if source then full elseif quick then small else small * 0.3,
+		amount = if quick then 1 else 0, lean = 0, lostAt = nil, landing = nil,
+		speed = nil, push = Vector3.zero, sway = Vector3.zero, drift = Vector3.zero, quick = quick,
+		loosened = false, leak = EggWater.leak(),
 	}
 	local mine = character == Players.LocalPlayer.Character
 	if mine and reach and source then
@@ -246,16 +293,20 @@ local function start(character: Model, model: Instance, key: string, joints: Joi
 	if mine then
 		reach = nil
 	end
-	afters[character] = nil
+	if source then
+		afters[character] = nil
+	end
 	carries[character] = carry
 	mask(model)
 	return carry
 end
 
 local function finish(carry: Carry)
+	loose[carry] = nil
 	if carries[carry.character] == carry then
 		carries[carry.character] = nil
 	end
+	carry.leak.stop()
 	carry.copy:Destroy()
 end
 
@@ -268,6 +319,13 @@ function EggHandling.clear(character: Model)
 		end
 	end
 	afters[character] = nil
+	posed[character] = nil
+end
+
+-- How heavy a load this diver has in hand, 0 none or Small to 1 Titanic, for the legs and the tilt of the body.
+function EggHandling.burden(character: Model): number
+	local carry = carries[character]
+	return if carry then math.clamp((carry.small - 2.1) / 1.9, 0, 1) * carry.amount else 0
 end
 
 -- True for an egg that is already on its way to the sand, though the server's copy may still be in hand.
@@ -283,7 +341,9 @@ local function lift(carry: Carry, root: BasePart, joints: Joints, dt: number): C
 	if not carry.grab then
 		-- Down to the egg. This player's diver is already there; others are seen to dip first.
 		carry.weight = math.min(1, carry.weight + dt / 0.18)
-		carry.amount = math.min(1, carry.amount + dt / 0.14)
+		if carry.weight > 0.7 then -- the arms wait for the body to turn, or one would swing through the shell
+			carry.amount = math.min(1, carry.amount + dt / 0.1)
+		end
 		local torso = dip(root, joints, source.Position, carry.ground, ease(carry.weight))
 		if torso then
 			carry.at = torso:ToObjectSpace(source)
@@ -294,9 +354,34 @@ local function lift(carry: Carry, root: BasePart, joints: Joints, dt: number): C
 		hands(joints, carry.kind, carry.at, carry.full, carry.ground.palm, carry.amount, 1 - carry.amount)
 		return torso
 	end
-	local t = (now - (carry.grab :: number)) / (LIFT + (carry.small - 2.1) * 0.08)
-	local k = ease(t)
-	carry.weight = 1 - k
+	local t = (now - (carry.grab :: number)) / (LIFT + (carry.small - 2.1) * 0.1)
+	local floor = (source * CFrame.new(0, -carry.full / 2, 0)).Position
+	if t < BRACE then
+		-- The chest sinks toward the egg, elbows bending, and the egg rocks loose before it moves.
+		local press = math.sin(t / BRACE * math.pi)
+		if not carry.loosened then
+			carry.loosened = true
+			EggWater.loosen(floor, carry.full)
+		end
+		local grip = table.clone(carry.ground)
+		grip.centre *= 1 - 0.07 * press
+		local torso = dip(root, joints, source.Position, grip, 1)
+		if torso then
+			local rock = CFrame.fromAxisAngle(torso.RightVector, 0.075 * press)
+			local foot = source * CFrame.new(0, -carry.full / 2, 0)
+			carry.at = torso:ToObjectSpace(CFrame.new(foot.Position) * rock * foot.Rotation * CFrame.new(0, carry.full / 2, 0))
+			carry.from = carry.at
+		end
+		hands(joints, carry.kind, carry.at, carry.full, carry.ground.palm, 1, 0)
+		return torso
+	end
+	if carry.weight >= 1 then
+		EggWater.lift(floor, carry.full)
+	end
+	-- Slow to come free, then the water helps it up.
+	local u = math.clamp((t - BRACE) / (1 - BRACE), 0, 1)
+	local k = ease(u ^ (1.12 + 0.2 * (carry.small - 2.1) / 1.9))
+	carry.weight = math.min(0.9999, 1 - k)
 	local torso = dip(root, joints, source.Position, carry.ground, carry.weight)
 	carry.height = carry.full + (carry.small - carry.full) * k
 	carry.at = (carry.from :: CFrame):Lerp(CFrame.new(carry.hold.centre) * CARRY, k)
@@ -306,14 +391,46 @@ local function lift(carry: Carry, root: BasePart, joints: Joints, dt: number): C
 	hands(joints, carry.kind, carry.at, carry.height, carry.ground.palm:Lerp(carry.hold.palm, k), 1, 0)
 	if t >= 1 then
 		carry.source, carry.age, carry.weight = nil, 1, 0
+		carry.drift = Vector3.yAxis * 0.9 -- it is still floating up when the arms have stopped
 	end
 	return torso
 end
 
+-- The diver has taken out something else before the last egg was down. It finishes its own way to the sand while
+-- the body comes back.
+local function release(carry: Carry, root: BasePart, joints: Joints)
+	local landing, torso = carry.landing :: Landing, chest(root, joints)
+	local drawn = if carry.copy.PrimaryPart then (carry.copy.PrimaryPart :: BasePart).CFrame else nil
+	local from = carry.world or drawn or (if torso then torso * carry.at else landing.goal)
+	loose[carry] = { from = from, height = carry.height, at = math.clamp((os.clock() - landing.start) / landing.duration, 0, 1) }
+	carry.world = from
+	carries[carry.character] = nil
+	afters[carry.character] = {
+		start = os.clock(), goal = landing.goal, height = carry.full, kind = carry.kind, ground = carry.ground,
+		near = landing.near, weight = carry.weight, amount = 0,
+	}
+end
+
+-- A small rock on its base that dies away, flat again exactly when the hatch takes over.
+local function settle(carry: Carry, landing: Landing, whole: number): CFrame
+	if not landing.touched then
+		landing.touched = true
+		EggWater.contact(landing.goal.Position - Vector3.yAxis * carry.full / 2, carry.full)
+	end
+	local s = (whole - TOUCH) / (1 - TOUCH)
+	local rock = math.sin(s * math.pi * 2) * (1 - s) * 0.07
+	local base = CFrame.new(0, -carry.full / 2, 0)
+	return landing.goal * base * CFrame.Angles(rock * 0.5, 0, rock) * base:Inverse()
+end
+
 local function land(carry: Carry, landing: Landing, root: BasePart, joints: Joints)
-	local u = math.clamp((os.clock() - landing.start) / landing.duration, 0, 1)
-	local k = ease(u)
+	local whole = math.clamp((os.clock() - landing.start) / landing.duration, 0, 1)
+	local u = math.min(1, whole / TOUCH)
+	local k = ease(u ^ 0.9)
 	local goal = landing.goal
+	if u >= 1 then
+		goal = settle(carry, landing, whole)
+	end
 	carry.height = landing.height + (carry.full - landing.height) * k
 	local floor = goal.Position.Y - carry.full / 2
 	if landing.near then
@@ -324,8 +441,16 @@ local function land(carry: Carry, landing: Landing, root: BasePart, joints: Join
 		end
 		carry.from = carry.from or carry.at
 		local held = torso * (carry.from :: CFrame):Lerp(CFrame.new(carry.ground.centre) * torso.Rotation:Inverse() * goal.Rotation, k)
-		carry.at = torso:ToObjectSpace(above(held:Lerp(goal, k ^ 6), carry.height, floor))
-		hands(joints, carry.kind, carry.at, carry.height, carry.hold.palm:Lerp(carry.ground.palm, k), 1, 0)
+		local palm = carry.hold.palm:Lerp(carry.ground.palm, k)
+		local path = above(held:Lerp(goal, k ^ 6), carry.height, floor)
+		carry.at = torso:ToObjectSpace(path)
+		if u < 1 then
+			carry.at = within(joints, carry.kind, carry.at, carry.height, palm)
+		end
+		if joints.Neck then
+			joints.Neck.Transform = joints.Neck.Transform:Lerp(CFrame.Angles(0.15, 0, 0), k) -- eyes on the egg
+		end
+		hands(joints, carry.kind, carry.at, carry.height, palm, 1, 0)
 		return
 	end
 	-- Too far to reach: the hands push it off and a current carries it. No arm stretches after it.
@@ -353,24 +478,55 @@ end
 
 local function carryOn(carry: Carry, root: BasePart, joints: Joints, dt: number, phase: number, effort: number)
 	carry.age += dt
-	carry.amount = math.min(1, carry.amount + dt / 0.18)
-	local weight = (carry.small - 2.1) / 1.9 -- 0 Small to 1 Titanic
-	local turn = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
-	local f = 1 - math.exp(-dt * (8 - 3.5 * weight)) -- a heavy egg answers late
-	carry.lean += (math.clamp(-turn.X / 22 - root.AssemblyAngularVelocity.Y * 0.12, -1, 1) - carry.lean) * f
-	carry.climb += (math.clamp(root.AssemblyLinearVelocity.Y / 15, -1, 1) - carry.climb) * f
-	local breath = math.sin(phase * 0.5) * (0.03 + effort * 0.03)
-	local drag = 0.13 + 0.07 * weight
-	local centre = carry.hold.centre + Vector3.new(carry.lean * drag, breath - effort * 0.05, carry.climb * 0.07)
-	carry.at = CFrame.new(centre) * CARRY * CFrame.Angles(breath * 0.6, carry.lean * 0.1, -carry.lean * (0.12 + 0.05 * weight))
+	carry.amount = math.min(1, carry.amount + dt / 0.13)
+	local weight = math.clamp((carry.small - 2.1) / 1.9, 0, 1) -- 0 Small to 1 Titanic
+	local speed = root.AssemblyLinearVelocity
+	-- What the diver's own speeding up, stopping and turning does to the egg: it lags, then swings back once.
+	if dt > 0 then
+		local gain = (speed - (carry.speed or speed)) / dt
+		if gain.Magnitude > 160 then
+			gain = gain.Unit * 160
+		end
+		carry.push = carry.push:Lerp(root.CFrame:VectorToObjectSpace(gain), 1 - math.exp(-14 * dt))
+	end
+	carry.speed = speed
+	local along = root.CFrame:VectorToObjectSpace(speed)
+	local drag = Vector3.new(along.X, along.Y * 1.3, along.Z) / 22
+	local want = -carry.push * (0.0022 + 0.0014 * weight) - drag * (0.045 + 0.03 * weight)
+	-- Held up by the water: a slow float, slower and deeper for a big one, which also hangs lower.
+	want += Vector3.yAxis * (math.sin(os.clock() * (2.5 - 1.1 * weight)) * (0.035 + 0.025 * weight) - 0.09 * weight)
+	local rate = 15 - 7 * weight
+	local left = math.min(dt, 0.1)
+	while left > 0 do
+		local step = math.min(left, 1 / 90)
+		left -= step
+		carry.drift += ((want - carry.sway) * rate * rate - carry.drift * rate * 1.05) * step
+		carry.sway += carry.drift * step
+	end
+	if carry.sway.Magnitude > SWAY then
+		carry.sway = carry.sway.Unit * SWAY
+		carry.drift *= 0.5
+	end
+	carry.lean += (math.clamp(-along.X / 22 - root.AssemblyAngularVelocity.Y * 0.12, -1, 1) - carry.lean) * (1 - math.exp(-dt * (8 - 4 * weight)))
+	if joints.Waist then
+		joints.Waist.Transform *= CFrame.Angles(-0.07 * weight - carry.sway.Z * 0.2, 0, carry.lean * 0.07)
+	end
+	local torso = chest(root, joints)
+	local shift = if torso then torso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(carry.sway)) else Vector3.zero
+	local breath = math.sin(phase * 0.5) * (0.015 + effort * 0.02) -- each kick is felt a little
 	-- Out of the bag it grows between the closing hands.
-	carry.height = carry.small * (0.3 + 0.7 * ease(carry.age / 0.24))
+	carry.height = if carry.quick then carry.small else carry.small * (0.3 + 0.7 * ease(carry.age / 0.24))
 	if carry.lostAt then -- taken away: it shrinks out of hands that stay on it
 		carry.height *= 1 - ease((os.clock() - carry.lostAt - 0.08) / 0.14) * 0.95
 	end
-	if joints.Waist then
-		joints.Waist.Transform *= CFrame.Angles(-0.05 * weight, 0, carry.lean * 0.07)
+	-- While it is smaller than it should be it is held closer in, where both palms can still meet round it.
+	local near = 1 - 0.3 * (1 - carry.height / carry.small)
+	carry.at = CFrame.new(carry.hold.centre * near + shift + Vector3.yAxis * breath) * CARRY
+		* CFrame.Angles(-carry.sway.Z * 0.45 + breath * 0.6, carry.lean * 0.1, -carry.lean * (0.1 + 0.05 * weight) - carry.sway.X * 0.5)
+	if torso and not carry.lostAt then
+		carry.leak.step((torso * carry.at).Position, carry.height, math.clamp(speed.Magnitude / 22 - 0.6, 0, 1))
 	end
+	carry.at = within(joints, carry.kind, carry.at, carry.height, carry.hold.palm)
 	hands(joints, carry.kind, carry.at, carry.height, carry.hold.palm, ease(carry.amount), 0)
 end
 
@@ -414,6 +570,7 @@ function EggHandling.pose(character: Model, held: Instance?, joints: Joints, dt:
 		unmask(held)
 		return
 	end
+	posed[character] = os.clock()
 	if held and key and not spent[key] then
 		if carry and carry.key == key then
 			if carry.model ~= held then
@@ -423,12 +580,17 @@ function EggHandling.pose(character: Model, held: Instance?, joints: Joints, dt:
 			carry.lostAt = nil
 		else
 			local grip = if carry then carry.amount else 0
-			if carry then
+			if carry and carry.landing then
+				release(carry, root, joints)
+			elseif carry then
 				finish(carry)
 			end
 			carry = start(character, held, key, joints) :: any
 			if carry then
 				carry.amount = math.max(carry.amount, grip) -- from one egg to the next the hands stay up
+				if grip > 0.3 then
+					carry.age = math.max(carry.age, 0.12) -- and it comes out already part grown
+				end
 			end
 			if not carry then
 				unmask(held)
@@ -449,7 +611,21 @@ function EggHandling.pose(character: Model, held: Instance?, joints: Joints, dt:
 			carry = nil :: any
 		end
 	end
+	local after = afters[character]
 	if carry then
+		if after and not carry.source and not carry.landing then
+			local t = os.clock() - after.start
+			if t > 0.5 then
+				afters[character] = nil
+			else -- another egg in hand already: the body still comes back smoothly
+				local left = 1 - ease((t - 0.04) / 0.44)
+				if after.near then
+					dip(root, joints, after.goal.Position, after.ground, after.weight * left)
+				else
+					face(root, joints, after.goal.Position, left)
+				end
+			end
+		end
 		if carry.landing then
 			land(carry, carry.landing, root, joints)
 		elseif carry.source then
@@ -459,10 +635,9 @@ function EggHandling.pose(character: Model, held: Instance?, joints: Joints, dt:
 		end
 		return
 	end
-	local after = afters[character]
 	if after then
 		local t = os.clock() - after.start
-		if t > 0.5 or held then
+		if t > 0.5 then
 			afters[character] = nil
 			return
 		end
@@ -470,8 +645,9 @@ function EggHandling.pose(character: Model, held: Instance?, joints: Joints, dt:
 		local torso = dip(root, joints, after.goal.Position, after.ground, if after.near then after.weight * left else 0)
 		if not after.near then
 			face(root, joints, after.goal.Position, left)
-		elseif torso then
-			hands(joints, after.kind, torso:ToObjectSpace(after.goal), after.height, after.ground.palm, after.amount * (1 - ease((t - 0.1) / 0.3)), ease(t / 0.2))
+		elseif torso and not held then
+			hands(joints, after.kind, torso:ToObjectSpace(after.goal), after.height, after.ground.palm,
+				after.amount * (1 - ease((t - 0.1) / 0.34)), ease(t / 0.24), torso:VectorToObjectSpace(Vector3.yAxis))
 		end
 	elseif reach and character == Players.LocalPlayer.Character and not held then
 		reachFor(reach, root, joints, character)
@@ -482,12 +658,31 @@ end
 RunService:BindToRenderStep("SeaEggCarryVisual", Enum.RenderPriority.Character.Value + 2, function()
 	for model, parts in masked do
 		if model.Parent then
+			local carry = carries[model.Parent :: Model]
+			local key = model:GetAttribute("EggKey") :: string?
+			if not (carry and carry.model == model) and not (key and spent[key]) then
+				unmask(model) -- nothing is drawn in its place, such as while a diver is still streaming in
+				continue
+			end
 			for part in parts do
 				part.LocalTransparencyModifier = 1
 			end
 		else
 			masked[model] = nil
 		end
+	end
+	for carry, flight in loose do
+		local landing = carry.landing :: Landing
+		local whole = math.clamp((os.clock() - landing.start) / landing.duration, 0, 1)
+		if whole >= TOUCH then
+			carry.world, carry.height = settle(carry, landing, whole), carry.full
+		else
+			local k = ease((whole - flight.at) / math.max(0.01, TOUCH - flight.at))
+			carry.height = flight.height + (carry.full - flight.height) * k
+			carry.world = above(flight.from:Lerp(landing.goal, k), carry.height, landing.goal.Position.Y - carry.full / 2)
+		end
+		carry.copy:ScaleTo(carry.fullScale * carry.height / carry.full)
+		carry.copy:PivotTo((carry.world :: CFrame) * CFrame.new(0, -carry.height / 2, 0))
 	end
 	for character, carry in carries do
 		local torso = character:FindFirstChild("UpperTorso")
@@ -552,12 +747,14 @@ function EggHandling.land(hatch: any)
 	end
 	local goal = hatch.at * CFrame.new(0, carry.full / 2, 0)
 	local distance = (goal.Position - root.Position).Magnitude
+	local near = distance - carry.ground.centre.Magnitude < NEAR
 	local landing: Landing = {
 		start = os.clock(),
-		duration = EggMotion.duration(distance, carry.small),
+		duration = EggMotion.duration(distance, carry.small, near),
 		goal = goal,
-		near = distance - carry.ground.centre.Magnitude < NEAR,
+		near = near,
 		height = carry.height,
+		touched = false,
 	}
 	carry.from, carry.source, carry.lostAt = nil, nil, nil
 	carry.landing = landing
@@ -565,7 +762,7 @@ function EggHandling.land(hatch: any)
 	if distance > 10 and not landing.near then
 		wake(carry.copy)
 	end
-	while os.clock() - landing.start < landing.duration and carries[character] == carry and carry.copy.PrimaryPart do
+	while os.clock() - landing.start < landing.duration and (carries[character] == carry or loose[carry]) and carry.copy.PrimaryPart do
 		RunService.PreRender:Wait()
 	end
 	if carries[character] == carry then

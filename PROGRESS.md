@@ -1,8 +1,105 @@
 # Sea Egg | Handoff
 
-Current task: 08 — Realistic egg handling, on top of 07D. Built and tested in Studio. Awaiting owner review.
+Current task: 08B — Premium egg handling polish, on top of 08. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 08B | Premium egg handling polish · 2026-12-22
+
+Branch `task/08b-animation-polish`, on top of `task/08-egg-handling-studio`. Brief: `Tasks/08B-PREMIUM-EGG-HANDLING.md`. Place saved as version 69. Not published, not merged.
+
+### What the player sees
+
+- **Pickup:** the chest settles onto the egg and the egg rocks loose before it rises. It comes free slowly, then the water helps it up. Sand puffs out beneath it and bubbles rise from the nest.
+- **Carry:** the egg lags a little when the diver speeds up, stops, turns or climbs, then swings back. Bigger eggs swing slower, hang lower, slow the body's tilt and lengthen the kicks. The body banks in turns and flattens in a dash. A few bubbles slip out now and then. Speed and controls are the same.
+- **Placement:** the egg touches down, rocks once and is flat when the hatch starts. A ring of sand, small bubbles and a muffled bump mark the contact. Palms roll downward as the hands open, then the body returns to swimming.
+- **Rapid use:** an egg still on its way down finishes its landing when the next item comes out. Before, it was cut short.
+- `Reduced`, `Off` and the device's reduced-motion setting use the plain handling, without sand, bubbles or sway.
+
+Paths: new `src/StarterPlayerScripts/SwimClient/EggWater`; changed `SwimClient/EggHandling`, `EggMotion`, `SwimPose`, `EggClient/init`, `EggClient/EggEffects`. No server script, remote, hatch script, probability or uploaded asset changed. Sounds and textures ship with Roblox.
+
+### The 31 frames without an egg
+
+- Repeating the run with a better meter showed an egg in every frame. The Task 08 meter counted only the drawn copy.
+- The watcher was 617 studs from the diver for part of that run. Beyond 155 studs the game shows the server's own egg instead of the copy, so the old meter wrote "no egg".
+- Reading the code turned up a real risk: the server's egg could stay hidden if a diver was still loading in. It is now shown whenever no copy is drawn in its place.
+
+### Bugs found and fixed while testing
+
+- On small and wide bodies an arm fell up to 0.11 studs short of the shell during a landing. The egg now comes slightly closer.
+- Palms were off the shell for a moment while an egg grew out of the bag.
+- Rapid placement cut landings short.
+- Other players could see a forearm pass through the shell when the thief faced away from the egg. The arms now wait for the body to turn.
+- Sand and bubbles could not be seen on the bright floor, so both were given darker colours.
+
+### Passed (observed in Studio, Output empty)
+
+"No egg" means a frame where a held egg was not drawn at all. It was 0 in every run below.
+
+| Test | Observed |
+|---|---|
+| All five sizes carried, 948 frames | Palms 0.03 studs into the shell once the hands had closed |
+| Titanic: turns, dive, climb, two dashes, 621 frames | Palms constant |
+| Pickup from front, rear and side | Reach, settle, lift and swim run together |
+| Steal, escape and safe line in one take, 1,413 frames | Palms constant, one egg throughout, no second pickup |
+| Same egg placed by mouse click | Lands, hatches |
+| Close placement: own, tiny, wide and blocky body, three sizes, ahead and to the side | Palms on the shell to the sand, egg rests at 0.00 |
+| Tall and Rthro bodies | Palms constant |
+| Placement from 73.9 studs (limit is 70 plus 6 allowed for delay) | Accepted and lands. 78 studs is refused and the egg stays in hand |
+| Four eggs placed one after another, 0.1 s apart | Four landings, four creatures |
+| 12 hotbar swaps, 0.1 s apart | Never two eggs or none. Palms off the shell in 4 of 144 frames |
+| Forced 15 frames a second, Small and Titanic | Palms constant |
+| Titanic Abyssal hatch after a landing | Full cinematic, camera back at 6.4 s, one reward |
+| `Reduced`, `Off` | Hatch works, no sand or bubbles |
+| Phone emulation, 705 × 338: touch steal, swim, dash, PLACE | Pass |
+| Frame time, phone emulation on this PC | 16.7 ms empty-handed, carrying and landing; at most 4 water emitters |
+
+Two clients, watched from the second player:
+
+| Test | Observed |
+|---|---|
+| Both reach for one egg, 0.15 s apart | One gets it, the other eases back |
+| Delayed network: 3G preset, about 0.37 s ping, 0.5 % loss | Used for the next four rows |
+| Steal, dashes and safe line | One egg throughout, 725 frames |
+| Egg dropped 0.05, 0.3 and 0.55 s into the lift | Egg leaves, body eases back |
+| Switching items, 13 times | One egg or none, as held |
+| Close, far and three rapid placements | Five landings seen |
+| A client joins while another holds an egg | Egg in hand at once |
+| Watcher leaves to 1,400 studs and returns | Egg in hand at once |
+| Death and respawn with an egg | Egg back in hand, still in the bag |
+
+### Limits and remaining issues
+
+- A close landing now takes 0.37 to 0.42 s, to leave room for the settle. At 8 studs with a Small egg it was 0.35 s. The reward still arrives at 0.9 s and the server timing is the same.
+- The forced 15 frames a second, the 73.9 and 78 stud placements and the Rthro body were measured before the last landing edit. They were not repeated after it. All other sizes and bodies were.
+- R15 hands have no finger joints. Wrists, palms and elbows are posed; fingers cannot be.
+- Reconnect was tested by one client leaving and a new one joining. Studio gives it a new player, so the same account returning was not tested. Bags are not saved yet.
+- On a slow network another player's hands need about 0.1 s to reach an egg that has already been taken. The news arrives late.
+- After the arm fix, the spectator steal was repeated without added delay. The slow-network runs and the two-player race came before it.
+- An egg caught by the guardian during the lift itself was not staged. Dropping during the lift was, and being caught while carrying was.
+- The contact sound plays without errors, but I cannot hear it. Please judge it by ear.
+- Motor6D bodies: arithmetic only, as in 08.
+- Pending by hand: a real phone, a gamepad, more than two players.
+
+### Captures, `Captures/08b-animation-polish`
+
+| File | Shows |
+|---|---|
+| `01-steal-to-home.mp4` | One take: steal, escape, safe line |
+| `02-home-place-hatch.mp4` | The same egg: into the reef, mouse placement, hatch. A second clip because the recorder stops at 30 s |
+| `03-pickup-front.mp4`, `04-pickup-rear.mp4`, `05-pickup-side.mp4` | Pickup from three sides. 03 and 04 end with the guardian catching the diver |
+| `06-sand-and-bubbles.mp4` | Nest close-up |
+| `07-all-sizes.mp4` | Small to Titanic |
+| `08-turn-dive-dash.mp4` | Titanic: turns, dive, climb, dashes |
+| `09-place-close-and-far.mp4` | Huge close by, then Large far away |
+| `10-abyssal.mp4` | Titanic placement into the Abyssal hatch |
+| `11-phone-place.mp4`, `12-phone-steal.mp4` | Phone emulation, by touch |
+| `13-spectator-steal.mp4`, `14-spectator-place.mp4` | What another player sees |
+| `15-two-players-one-egg.mp4`, `16-spectator-slow-network.mp4` | The race, and the 3G run. Both before the last arm fix |
+
+Twelve `frames-*.jpg` sheets show key moments. Forced sizes and mutations, fixed camera angles and starting positions used temporary test helpers, since removed.
+
+**Next task:** owner review of 08B.
 
 ## 08 | Realistic egg handling · 2026-12-22
 
@@ -83,7 +180,7 @@ Paths: `src/StarterPlayerScripts/SwimClient/` new `ArmSolve`, `EggMotion`, `EggH
 
 Six `frames-*.jpg` sheets show key moments. Clips that start at home, and the forced sizes and mutations, used temporary test helpers, since removed.
 
-**Next task:** owner review of 08.
+Followed by 08B.
 
 ## 07D | Complete hatching system · 2026-12-22
 

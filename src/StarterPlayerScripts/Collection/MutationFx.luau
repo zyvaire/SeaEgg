@@ -91,9 +91,17 @@ function MutationFx.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
+	-- One turn of the rainbow takes eleven seconds, so fifteen small steps a second look the same as sixty.
+	local last = 0
 	RunService.PreRender:Connect(function()
+		if os.clock() - last < 1 / 15 then
+			return
+		end
+		last = os.clock()
 		for part, phase in cycling do
-			part.Color = hue(phase)
+			if part.LocalTransparencyModifier < 1 then
+				part.Color = hue(phase)
+			end
 		end
 	end)
 end

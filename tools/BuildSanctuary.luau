@@ -630,12 +630,9 @@ return function()
 		for name, spot in layout.Stations do
 			anchor(name .. "Anchor", spot)
 		end
-		-- Smoothed sand marks where creatures will rest.
-		local spots = group(model, "CreatureSpots", "Model")
+		-- Used by BasePreview only. Creatures are placed freely.
 		for i, spot in layout.Creatures do
 			anchor("CreatureAnchor" .. i, spot)
-			disc(spots, "Spot" .. i, 0.12, layout.CreatureRadius * 2 - 4, at(spot.at.X, -0.02, spot.at.Z) * UPRIGHT,
-				C.sand:Lerp(rgb(150, 120, 100), 0.22), { Material = Enum.Material.Sand, CastShadow = false })
 		end
 		-- The server enables this while the base has an owner.
 		local spawnSpot = layout.Stations.Spawn

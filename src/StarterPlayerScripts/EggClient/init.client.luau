@@ -1,6 +1,6 @@
 --!strict
--- Shows this player's theft: escape display, effects, and the busy sign over a guarded nest. It only reads
--- what the server decided (Player attributes, guardian Body attributes, EggEvent) and can ask to drop.
+-- Shows this player's theft: escape display, effects, wild egg labels, and the busy sign over a guarded nest. It
+-- only reads what the server decided (Player attributes, guardian Body attributes, EggEvent) and can ask to drop.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,9 +9,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local Config = require(shared:WaitForChild("EggConfig"))
-local Layout = require(shared:WaitForChild("BaseLayout"))
+local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local EggEffects = require(script.EggEffects)
 local EggHud = require(script.EggHud)
+local WildEggView = require(script.WildEggView)
 
 local player = Players.LocalPlayer
 local remotes = shared:WaitForChild("Remotes")
@@ -130,26 +131,6 @@ for _, body in CollectionService:GetTagged("SeaEggGuardianBody") do
 	watch(body)
 end
 
------------------------------------------------------------------- clams
--- The server opens a clam's prompt for its owner. Everyone else hides it on their own screen.
-local function ownClamOnly(prompt: Instance)
-	if not prompt:IsA("ProximityPrompt") then
-		return
-	end
-	local function check()
-		local plot = prompt:FindFirstAncestorWhichIsA("Model")
-		if prompt.Enabled and plot and plot:GetAttribute("OwnerUserId") ~= player.UserId then
-			prompt.Enabled = false
-		end
-	end
-	prompt:GetPropertyChangedSignal("Enabled"):Connect(check)
-	check()
-end
-CollectionService:GetInstanceAddedSignal("SeaEggClamPrompt"):Connect(ownClamOnly)
-for _, prompt in CollectionService:GetTagged("SeaEggClamPrompt") do
-	ownClamOnly(prompt)
-end
-
 ------------------------------------------------------------------ messages
 local LOST = {
 	Dropped = "You let the egg go. It floated back to its nest",
@@ -165,11 +146,12 @@ events.OnClientEvent:Connect(function(kind: string, detail: any)
 		if detail then
 			EggHud.note(detail)
 		end
-	elseif kind == "Safe" then
-		EggHud.shout("SAFE!")
+	elseif kind == "Secured" then
+		EggHud.shout("EGG SECURED!")
+		EggHud.note(`{detail.name} is in your bag. Place it in your reef to hatch it`)
 		EggEffects.play("Safe")
-	elseif kind == "Delivered" then
-		EggHud.note("Your egg is safe in the clam")
+	elseif kind == "Announce" then
+		EggHud.announce(detail.who, detail.what, MutationConfig.ById[detail.mutation].colour)
 	elseif kind == "Refused" then
 		EggHud.note(detail)
 	elseif LOST[kind] then
@@ -181,30 +163,22 @@ events.OnClientEvent:Connect(function(kind: string, detail: any)
 end)
 
 ------------------------------------------------------------------ every frame
-local function clamAt(): Vector3?
-	local marker = player:GetAttribute("BaseMarkerAt")
-	if typeof(marker) ~= "Vector3" then
-		return nil
-	end
-	-- Bases left of the lane face the other way. This works out the clam from the marker alone, so it is
-	-- right even when the base is not streamed in.
-	local side = if marker.X > 0 then 1 else -1
-	local step = Layout.Stations.Incubator.at - Layout.Marker
-	return marker + Vector3.new(side * step.Z, step.Y + 8, side * step.X)
-end
-
 RunService:BindToRenderStep("SeaEggEscape", Enum.RenderPriority.Camera.Value + 2, function()
 	local egg = player:GetAttribute("CarriedEgg") :: string?
-	local safe = player:GetAttribute("CarrySafe") == true
+	local size = player:GetAttribute("CarriedSize") :: string?
 	context.Enabled = egg ~= nil
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 
+	local anyBusy = false
 	for _, w in watched do
 		local state = w.body:GetAttribute("State")
 		local busy = state ~= "Sleeping" and w.body:GetAttribute("TargetUserId") ~= player.UserId
 		local spot = workspace.CurrentCamera:WorldToViewportPoint(w.at)
 		w.sign.Visible = busy and spot.Z > 0 and spot.Z < SIGN_WITHIN
+		if busy then
+			anyBusy = true
+		end
 		if w.sign.Visible then
 			w.sign.Position = UDim2.fromOffset(spot.X, spot.Y)
 			local name = w.body:GetAttribute("GuardianName") or "The guardian"
@@ -212,22 +186,16 @@ RunService:BindToRenderStep("SeaEggEscape", Enum.RenderPriority.Camera.Value + 2
 		end
 	end
 
+	WildEggView.update(root, egg == nil and not anyBusy)
 	if not egg or not root then
-		EggHud.show(nil, "", false)
+		EggHud.show(nil, "")
 		EggHud.point(nil, nil)
 		EggHud.setDanger(0, false)
 		return
 	end
 	local at = root.Position
-	if safe then
-		local clam = clamAt()
-		EggHud.setDanger(0, false)
-		EggHud.show(egg, if clam then `{math.round((clam - at).Magnitude)} studs to your clam` else "Take it to your clam", true)
-		EggHud.point("YOUR CLAM", clam)
-		return
-	end
 	local gate = Vector3.new(math.clamp(at.X, -GATE_HALF, GATE_HALF), at.Y, Config.SafeZ)
-	EggHud.show(egg, `{math.max(0, math.round((gate - at).Magnitude))} studs to safety`, false)
+	EggHud.show(if size == "Normal" then egg else `{size} {egg}`, `{math.max(0, math.round((gate - at).Magnitude))} studs to safety`)
 	EggHud.point("SANCTUARY", GATE_AT)
 	local danger, lunging = 0, false
 	for _, w in watched do

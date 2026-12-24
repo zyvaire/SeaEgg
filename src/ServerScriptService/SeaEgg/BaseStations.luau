@@ -1,5 +1,5 @@
 --!strict
--- Rules for using a base. Every future station action (hatch, collect, train, upgrade, deliver)
+-- Rules for using a base. Every future station action (collect, train, upgrade)
 -- should pass canUse on the server before it changes anything.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -27,36 +27,6 @@ function BaseStations.canUse(player: Player, base: BaseService.Base, station: st
 		return false, "TooFar"
 	end
 	return true, nil
-end
-
-function BaseStations.getCreature(base: BaseService.Base, slot: number): Model?
-	for _, model in base.contents:GetChildren() do
-		if model:IsA("Model") and model:GetAttribute("CreatureSlot") == slot then
-			return model
-		end
-	end
-	return nil
-end
-
-function BaseStations.getFreeSlot(base: BaseService.Base): number?
-	for slot in base.creatures do
-		if not BaseStations.getCreature(base, slot) then
-			return slot
-		end
-	end
-	return nil
-end
-
--- Shows a creature at a slot, `height` studs above the sand. False if the slot is missing or taken.
-function BaseStations.placeCreature(base: BaseService.Base, slot: number, model: Model, height: number): boolean
-	local anchor = base.creatures[slot]
-	if not anchor or BaseStations.getCreature(base, slot) then
-		return false
-	end
-	model:SetAttribute("CreatureSlot", slot)
-	model:PivotTo(anchor.WorldCFrame + Vector3.new(0, height, 0))
-	model.Parent = base.contents
-	return true
 end
 
 return BaseStations

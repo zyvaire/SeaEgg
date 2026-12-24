@@ -28,12 +28,36 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ServerScriptService/SeaEgg/BaseStations.luau` | `ServerScriptService.SeaEgg.BaseStations` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseSign.luau` | `ServerScriptService.SeaEgg.BaseSign` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BasePreview.luau` | `ServerScriptService.SeaEgg.BasePreview` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/SizeConfig.luau` | `ReplicatedStorage.SeaEgg.SizeConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/MutationConfig.luau` | `ReplicatedStorage.SeaEgg.MutationConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/CreatureConfig.luau` | `ReplicatedStorage.SeaEgg.CreatureConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/BiomeConfig.luau` | `ReplicatedStorage.SeaEgg.BiomeConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/ReefConfig.luau` | `ReplicatedStorage.SeaEgg.ReefConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/Items.luau` | `ReplicatedStorage.SeaEgg.Items` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/ItemModels.luau` | `ReplicatedStorage.SeaEgg.ItemModels` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/PlacementRules.luau` | `ReplicatedStorage.SeaEgg.PlacementRules` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/UiKit.luau` | `ReplicatedStorage.SeaEgg.UiKit` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/Rolls.luau` | `ServerScriptService.SeaEgg.Rolls` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/WildEggs.luau` | `ServerScriptService.SeaEgg.WildEggs` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/HeldItem.luau` | `ServerScriptService.SeaEgg.HeldItem` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/InventoryService.luau` | `ServerScriptService.SeaEgg.InventoryService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/CreatureService.luau` | `ServerScriptService.SeaEgg.CreatureService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/HatchService.luau` | `ServerScriptService.SeaEgg.HatchService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/PlacementService.luau` | `ServerScriptService.SeaEgg.PlacementService` | ModuleScript |
+| `src/StarterPlayerScripts/EggClient/WildEggView.luau` | `...EggClient.WildEggView` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/init.client.luau` | `StarterPlayer.StarterPlayerScripts.Collection` | LocalScript |
+| `src/StarterPlayerScripts/Collection/Hotbar.luau` | `...Collection.Hotbar` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Placement.luau` | `...Collection.Placement` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchView.luau` | `...Collection.HatchView` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/MutationFx.luau` | `...Collection.MutationFx` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Labels.luau` | `...Collection.Labels` | ModuleScript |
 
-`BaseServer` starts `EggService`, which makes two remotes at run time. Do not add them by hand. `BuildSanctuary` also reads `BaseLayout`, so install it before rebuilding.
+`BaseServer` makes the `Remotes` folder at run time and starts every service. Do not add remotes by hand. `BuildSanctuary` also reads `BaseLayout`, so install it before rebuilding.
 
 ## Edit-mode tools
 
-The six builders are ModuleScripts that never run in game. Each returns a function.
+The seven builders are ModuleScripts that never run in game. Each returns a function.
 
 | Local file | Studio path | Type |
 |---|---|---|
@@ -43,6 +67,7 @@ The six builders are ModuleScripts that never run in game. Each returns a functi
 | `tools/BuildCoralReef.luau` | `ServerStorage.SeaEggTools.BuildCoralReef` | ModuleScript |
 | `tools/PrepareAssets.luau` | `ServerStorage.SeaEggTools.PrepareAssets` | ModuleScript |
 | `tools/PrepareKingPuffer.luau` | `ServerStorage.SeaEggTools.PrepareKingPuffer` | ModuleScript |
+| `tools/PrepareCollection.luau` | `ServerStorage.SeaEggTools.PrepareCollection` | ModuleScript |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
 
@@ -51,8 +76,11 @@ local t = game.ServerStorage.SeaEggTools
 require(t.BuildReefKit:Clone())()
 require(t.PrepareAssets:Clone())() -- loads the four uploaded models
 require(t.PrepareKingPuffer:Clone())() -- loads the guardian template
+require(t.PrepareCollection:Clone())() -- egg, creature and mutation templates
 require(t.BuildSanctuary:Clone())()
 ```
+
+`tools/MakeMutationTextures.ps1` makes the three images in `Models/Mutations`. Uploaded as Overlay 94522541062837, Metal 97173759469439, Glow 116129884939919.
 
 Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the original look), `BuildTestLane.luau` and `RemoveTestLane.luau` (Task 01 lane, now removed from the place).
 
@@ -61,6 +89,8 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 - `Workspace.SeaEggSanctuary`: Ground, Bounds, Water, ReefEdges, Distance, Fish, ExitArch, SafeLine, Plots, Home
 - `Workspace.SeaEggCoralReef`: Sand, six cliffs, Stones, Gardens, BrokenArch, GuardianNest, ShellsAndStars, Vents, Fish, SunShafts, Drift, KelpForestHint
 - `ServerStorage.SeaEggCoralKit`: extra reef pieces (sand rise, brain, pillar and tree coral, two seashells) and solid copies of the kit stones
+- `ReplicatedStorage.SeaEgg.Models`: `Eggs`, `Creatures` and `Mutations` templates. A new species needs its model here and `finished = true` in the config
+- `GuardianNest.Origin`: `EggAnchor1` to `5`, one per egg position
 - `ReplicatedStorage.SeaEgg.KingPuffer`: the guardian template, ten separate meshes. Each client clones it and follows the server part tagged `SeaEggGuardianBody`
 - `Plots.Plot01` to `Plot08`: each has an `Origin` part holding one `<Station>Anchor` per station and `CreatureAnchor1` to `6`, a `BaseSpawn`, and at run time a `Contents` folder that is emptied when the owner leaves
 - `ServerStorage.SeaEggKit`: reusable reef pieces (3 boulders, 2 slabs, 2 spires, 2 fan corals, staghorn, plate coral, tube sponge, 3 kelps in three sections, sea grass, fish, starfish), plus simple `...Far` versions for distance
@@ -75,15 +105,18 @@ Command-bar scripts, not installed: `RemoveSanctuary.luau` (restores the origina
 
 ## Created at run time by the server
 
-- `ReplicatedStorage.SeaEgg.Remotes`: `EggEvent` (server to client) and `DropEgg` (client to server).
+- `ReplicatedStorage.SeaEgg.Remotes`: `EggEvent` (server to client), `DropEgg` (client to server), `Inventory` (both ways), `PlaceItem` and `PickUpCreature` (RemoteFunctions).
+- `ReplicatedStorage.SeaEgg` attribute `EggRefreshAt`: when the next eggs come.
+- `GuardianNest.WildEgg` models, tagged `SeaEggWildEgg`, and invisible `SeaEggCreature` parts in each base `Contents`.
 - `Workspace.KingPuffer.Body`: the invisible guardian. Attributes `State`, `StateAt`, `TargetUserId`, `GuardianName`, `NestAt`.
-- Steal prompts on the nest eggs and a `PlaceEgg` prompt at each clam.
-- Player attributes `CarriedEgg`, `CarrySafe`, `SwimSpeedMultiplier`.
+- Steal prompts on the nest eggs.
+- Player attributes `CarriedEgg`, `CarriedSize`, `SwimSpeedMultiplier`.
 
 ## Created at run time on each client
 
 - `ReplicatedStorage.SwimContext` (InputContext) and `PlayerGui.SwimTouchControls`: once per session.
 - `ReplicatedStorage.EggContext` (InputContext for dropping) and `PlayerGui` screens `EggHud`, `EggArrow`, `EggWarning`, `NestSigns`: once per session.
+- `HotbarContext` and `PlacementContext` in ReplicatedStorage, and `PlayerGui` screens `Hotbar`, `PlaceButtons`, `WildEggs`: once per session.
 - `SwimAttachment`, `SwimDrive`, `SwimBuoyancy`, `SwimAlign` under HumanoidRootPart: once per character.
 - Light strands inside `SeaEggSanctuary.Water`: added and removed by `ReefAmbience` as the camera moves.
 - `Workspace.DistantArch`: a local copy of the arch, shown by `ReefDetail` only when the camera is far from it.

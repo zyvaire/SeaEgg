@@ -1,0 +1,243 @@
+--!strict
+-- What every player owns: secured eggs, stored creatures and placed creatures. It belongs to the player, not the
+-- character, so a reset loses nothing. This lasts for the server session; `export` and `import` are ready for
+-- saving under a User_<UserId> key. Clients only ever receive copies, and can only ask to equip.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local Items = require(shared:WaitForChild("Items"))
+local ReefConfig = require(shared:WaitForChild("ReefConfig"))
+local HeldItem = require(script.Parent.HeldItem)
+
+type Profile = {
+	items: { [string]: Items.Item },
+	order: { string }, -- oldest first
+	secret: { [string]: boolean }, -- hatched, but still being revealed
+	equipped: string?,
+	shown: Model?,
+	capacity: number, -- creatures living in the base
+	queued: boolean,
+}
+export type Saved = { version: number, items: { Items.Item } }
+
+local InventoryService = {}
+local profiles: { [Player]: Profile } = {}
+local remote: RemoteEvent
+
+local function push(player: Player)
+	local profile = profiles[player]
+	if not profile or profile.queued then
+		return
+	end
+	profile.queued = true
+	task.defer(function() -- several changes in one step send one update
+		profile.queued = false
+		if profiles[player] ~= profile or player.Parent ~= Players then
+			return
+		end
+		local list = {}
+		for _, id in profile.order do
+			if not profile.secret[id] then
+				table.insert(list, profile.items[id])
+			end
+		end
+		remote:FireClient(player, {
+			items = list,
+			equipped = profile.equipped,
+			slots = ReefConfig.InventorySlots,
+			capacity = profile.capacity,
+		})
+	end)
+end
+
+local function inBag(item: Items.Item): boolean
+	return item.kind == "Egg" or not item.placed
+end
+
+function InventoryService.get(player: Player, id: string): Items.Item?
+	local profile = profiles[player]
+	return if profile and not profile.secret[id] then profile.items[id] else nil
+end
+
+function InventoryService.list(player: Player): { Items.Item }
+	local list = {}
+	local profile = profiles[player]
+	for _, id in if profile then profile.order else {} do
+		table.insert(list, profile.items[id])
+	end
+	return list
+end
+
+function InventoryService.count(player: Player): number
+	local total = 0
+	for _, item in InventoryService.list(player) do
+		total += if inBag(item) then 1 else 0
+	end
+	return total
+end
+
+function InventoryService.hasRoom(player: Player): boolean
+	return InventoryService.count(player) < ReefConfig.InventorySlots
+end
+
+function InventoryService.capacity(player: Player): number
+	local profile = profiles[player]
+	return if profile then profile.capacity else 0
+end
+
+local function refreshHeld(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	if profile.shown then
+		profile.shown:Destroy()
+		profile.shown = nil
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local item = if profile.equipped then profile.items[profile.equipped] else nil
+	if item and character and humanoid and humanoid.Health > 0 and character.Parent then
+		profile.shown = HeldItem.attach(character, item, "HeldItem")
+	end
+end
+
+-- Puts an owned item in the player's hands, or empties them. Refused while they carry a stolen egg.
+function InventoryService.equip(player: Player, id: string?): boolean
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	if id then
+		local item = InventoryService.get(player, id)
+		if not item or not inBag(item) or player:GetAttribute("CarriedEgg") then
+			return false
+		end
+	end
+	if profile.equipped ~= id then
+		profile.equipped = id
+		refreshHeld(player)
+	end
+	push(player)
+	return true
+end
+
+function InventoryService.add(player: Player, item: Items.Item, secret: boolean?): boolean
+	local profile = profiles[player]
+	if not profile or profile.items[item.id] then
+		return false
+	end
+	item.owner = player.UserId
+	profile.items[item.id] = item
+	table.insert(profile.order, item.id)
+	profile.secret[item.id] = secret or nil
+	push(player)
+	return true
+end
+
+-- Ends a hatch reveal: the owner may now see and use the item.
+function InventoryService.reveal(player: Player, id: string)
+	local profile = profiles[player]
+	if profile and profile.secret[id] then
+		profile.secret[id] = nil
+		push(player)
+	end
+end
+
+-- Takes an item away for good and returns it. A second call for the same id returns nil.
+function InventoryService.take(player: Player, id: string): Items.Item?
+	local item = InventoryService.get(player, id)
+	if not item then
+		return nil
+	end
+	local profile = profiles[player]
+	profile.items[id] = nil
+	table.remove(profile.order, table.find(profile.order, id) :: number)
+	if profile.equipped == id then
+		InventoryService.equip(player, nil)
+	end
+	push(player)
+	return item
+end
+
+-- Moves a creature between the bag and the base. nil brings it back to the bag.
+function InventoryService.setPlacement(player: Player, id: string, placement: Items.Placement?): boolean
+	local item = InventoryService.get(player, id)
+	if not item or item.kind ~= "Creature" then
+		return false
+	end
+	item.placed = placement ~= nil
+	item.placement = placement
+	if placement and profiles[player].equipped == id then
+		InventoryService.equip(player, nil)
+	end
+	push(player)
+	return true
+end
+
+------------------------------------------------------------------ saving, for later
+function InventoryService.export(player: Player): Saved
+	local list = {}
+	for _, item in InventoryService.list(player) do
+		local copy = table.clone(item) :: any
+		copy.placement = if copy.placement then table.clone(copy.placement) else nil
+		table.insert(list, copy)
+	end
+	return { version = 1, items = list }
+end
+
+-- For loading a player's own save before they play. Items that no longer exist in the config are skipped.
+function InventoryService.import(player: Player, saved: Saved)
+	for _, item in saved.items do
+		if pcall(Items.name, item) then
+			InventoryService.add(player, item)
+		end
+	end
+end
+
+------------------------------------------------------------------ setup
+function InventoryService.start(remotes: Instance)
+	remote = Instance.new("RemoteEvent")
+	remote.Name = "Inventory"
+	remote.Parent = remotes
+	remote.OnServerEvent:Connect(function(player, id: unknown)
+		if id == "Ready" then
+			push(player)
+		elseif id == nil or type(id) == "string" then
+			InventoryService.equip(player, id :: string?)
+		end
+	end)
+	local function onPlayer(player: Player)
+		if profiles[player] then
+			return
+		end
+		profiles[player] = {
+			items = {},
+			order = {},
+			secret = {},
+			equipped = nil,
+			shown = nil,
+			capacity = ReefConfig.ActiveCreatures,
+			queued = false,
+		}
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("UpperTorso", 10)
+			task.wait() -- after the avatar has been assembled and scaled
+			if player.Character == character then
+				refreshHeld(player)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	Players.PlayerRemoving:Connect(function(player)
+		task.defer(function() -- other services finish with the player first
+			profiles[player] = nil
+		end)
+	end)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+end
+
+return InventoryService

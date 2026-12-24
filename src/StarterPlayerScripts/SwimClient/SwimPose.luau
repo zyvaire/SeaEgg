@@ -14,7 +14,7 @@ type Diver = {
 	pitch: number,
 	effort: number,
 	phase: number,
-	egg: Instance?, -- the egg this diver carries, added and removed by the server
+	egg: Instance?, -- the egg or creature this diver holds, added and removed by the server
 	hold: number, -- 0 to 1, how far the arms have closed round it
 	connection: RBXScriptConnection,
 }
@@ -29,7 +29,7 @@ local function register(diver: Diver, instance: Instance)
 		diver.humanoid = instance
 	elseif instance:IsA("BasePart") and instance.Name == "HumanoidRootPart" then
 		diver.root = instance
-	elseif instance:IsA("Model") and instance.Name == "CarriedEgg" then
+	elseif instance:IsA("Model") and (instance.Name == "CarriedEgg" or instance.Name == "HeldItem") then
 		diver.egg = instance
 	elseif instance:IsA("LocalScript") and instance.Name == "Animate" then
 		instance.Enabled = false -- walk/idle tracks would only be overwritten below
@@ -82,8 +82,10 @@ local function pose(diver: Diver, dt: number)
 	local velocity = root.AssemblyLinearVelocity
 	local forward = math.clamp((velocity * Vector3.new(1, 0, 1)).Magnitude / Config.Speed, 0, 1)
 	local climb = math.clamp(velocity.Y / Config.VerticalSpeed, -1, 1)
+	-- With something in hand the diver stays leaning over it, or it would rise into the middle of the view.
+	local hover = Config.HoverPitch + (Config.CarryHoverPitch - Config.HoverPitch) * diver.hold
 	local targetPitch = math.clamp(
-		Config.HoverPitch + (Config.CruisePitch - Config.HoverPitch) * forward - climb * 28,
+		hover + (Config.CruisePitch - hover) * forward - climb * 28,
 		0,
 		Config.MaxPitch
 	)

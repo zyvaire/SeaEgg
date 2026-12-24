@@ -1,10 +1,9 @@
 --!strict
--- Demonstration only: a creature in every slot and an egg in every clam, to judge space and looks.
+-- Demonstration only: a creature at every BaseLayout position and an egg in every clam, to judge space and looks.
 -- Runs when the Workspace attribute SeaEggPreview is true. Live bases start empty.
 local ServerStorage = game:GetService("ServerStorage")
 
 local BaseService = require(script.Parent.BaseService)
-local BaseStations = require(script.Parent.BaseStations)
 
 local BasePreview = {}
 
@@ -16,8 +15,10 @@ local function fill(base: BaseService.Base)
 		warn("SeaEgg preview needs ServerStorage.SeaEggAssets")
 		return
 	end
-	for slot in base.creatures do
-		BaseStations.placeCreature(base, slot, creature:Clone() :: Model, 5)
+	for _, anchor in base.creatures do
+		local model = creature:Clone() :: Model
+		model:PivotTo(anchor.WorldCFrame + Vector3.new(0, 5, 0))
+		model.Parent = base.contents
 	end
 	local shown = egg:Clone() :: Model
 	shown:PivotTo(base.stations.Incubator.WorldCFrame * CFrame.new(0, 4.6, -0.9))

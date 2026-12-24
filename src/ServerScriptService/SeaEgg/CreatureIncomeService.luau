@@ -12,6 +12,7 @@ local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local BaseService = require(script.Parent.BaseService)
 local CreatureService = require(script.Parent.CreatureService)
 local EconomyService = require(script.Parent.EconomyService)
+local GuideService = require(script.Parent.GuideService)
 local InventoryService = require(script.Parent.InventoryService)
 
 type Earner = {
@@ -164,6 +165,7 @@ local function check(player: Player, ledger: Ledger)
 	end
 	if total > 0 then -- everything in reach at once is one payment and one message
 		EconomyService.add(player, total, { reason = "Swim", at = at, from = from })
+		GuideService.happened(player, "Collected")
 	end
 end
 

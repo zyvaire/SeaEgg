@@ -31,6 +31,15 @@ function CollectionIndex.record(player: Player, species: string, mutation: strin
 	end
 end
 
+-- How many different species a player has ever hatched.
+function CollectionIndex.kinds(player: Player): number
+	local count = 0
+	for _ in books[player] or {} do
+		count += 1
+	end
+	return count
+end
+
 function CollectionIndex.export(player: Player): Saved
 	local copy: Found = {}
 	for species, page in books[player] or {} do

@@ -122,6 +122,15 @@ function InventoryService.capacity(player: Player): number
 	return if profile then profile.capacity else 0
 end
 
+-- For UpgradeService. Creatures already living there stay, also when it is less than before.
+function InventoryService.setCapacity(player: Player, capacity: number)
+	local profile = profiles[player]
+	if profile and profile.capacity ~= capacity then
+		profile.capacity = capacity
+		push(player)
+	end
+end
+
 local function refreshHeld(player: Player)
 	local profile = profiles[player]
 	if not profile then
@@ -268,7 +277,7 @@ function InventoryService.import(player: Player, saved: Saved)
 		equipped = nil,
 		hotbar = {},
 		shown = nil,
-		capacity = ReefCapacity.limit(),
+		capacity = ReefCapacity.of({}), -- UpgradeService raises it
 		queued = false,
 	}
 	for _, item in saved.items do

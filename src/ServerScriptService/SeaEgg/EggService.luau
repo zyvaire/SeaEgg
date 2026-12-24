@@ -15,8 +15,10 @@ local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local SwimConfig = require(shared:WaitForChild("SwimConfig"))
 local BaseService = require(script.Parent.BaseService)
 local GuardianBrain = require(script.Parent.GuardianBrain)
+local GuideService = require(script.Parent.GuideService)
 local HeldItem = require(script.Parent.HeldItem)
 local InventoryService = require(script.Parent.InventoryService)
+local UpgradeService = require(script.Parent.UpgradeService)
 local WildEggs = require(script.Parent.WildEggs)
 
 type Nest = { brain: GuardianBrain.GuardianBrain, eggs: WildEggs.WildEggs, middle: Vector3, thief: Player? }
@@ -122,6 +124,7 @@ local function lose(player: Player, reason: string)
 	refreshNest(carry.nest)
 	burst(at, if reason == "Caught" then 3 else 1.4, if reason == "Caught" then "Caught" else "Drop")
 	say(player, reason)
+	GuideService.happened(player, "Lost")
 end
 
 local function catch(player: Player)
@@ -192,7 +195,7 @@ local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 	table.insert(carry.connections, player.CharacterRemoving:Connect(function()
 		lose(player, "Lost")
 	end))
-	local speed = (if type(before) == "number" then before else SwimConfig.DefaultMultiplier) * (1 - SizeConfig.ById[egg.size].penalty)
+	local speed = UpgradeService.carry(player, if type(before) == "number" then before else SwimConfig.DefaultMultiplier, egg.size, SizeConfig.ById[egg.size].penalty)
 	player:SetAttribute(SwimConfig.MultiplierAttribute, speed)
 	player:SetAttribute("CarriedSize", egg.size)
 	player:SetAttribute("CarriedEgg", Items.eggName(egg.egg))
@@ -200,6 +203,7 @@ local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 	refreshNest(nest)
 	burst(place.at.Position, 1.6, "Pickup")
 	say(player, "Stolen")
+	GuideService.happened(player, "Stolen")
 end
 
 -- Past the safe line the egg belongs to the thief for good.
@@ -211,6 +215,7 @@ local function secure(carry: Carry)
 	InventoryService.add(player, carry.egg)
 	InventoryService.equip(player, carry.egg.id)
 	say(player, "Secured", { name = Items.eggName(carry.egg.egg), size = carry.egg.size })
+	GuideService.happened(player, "Secured")
 end
 
 ------------------------------------------------------------------ every step

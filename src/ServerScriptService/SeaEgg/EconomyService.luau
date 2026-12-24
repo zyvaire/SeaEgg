@@ -65,6 +65,19 @@ function EconomyService.add(player: Player, amount: number, receipt: { [string]:
 	return wallets[player] - before
 end
 
+-- Takes the whole price, or nothing at all. What was waiting for room in a full wallet moves in afterwards.
+function EconomyService.spend(player: Player, price: number, what: string): boolean
+	local cost = whole(price)
+	local before = wallets[player]
+	if not before or not cost or cost ~= price or cost <= 0 or before < cost then
+		return false
+	end
+	wallets[player] = before - cost
+	EconomyService.settle(player)
+	EconomyService.tell(player, "Spend", { amount = cost, what = what })
+	return true
+end
+
 -- Runs when a player's screen is ready, so other services can send what belongs next to the balance.
 function EconomyService.onReady(listener: Listener)
 	table.insert(ready, listener)

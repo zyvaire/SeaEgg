@@ -9,10 +9,12 @@ local CollectionIndex = require(script.Parent.CollectionIndex)
 local CreatureIncomeService = require(script.Parent.CreatureIncomeService)
 local EconomyService = require(script.Parent.EconomyService)
 local EggService = require(script.Parent.EggService)
+local GuideService = require(script.Parent.GuideService)
 local HatchService = require(script.Parent.HatchService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlacementService = require(script.Parent.PlacementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local UpgradeService = require(script.Parent.UpgradeService)
 
 local sanctuary = workspace:FindFirstChild("SeaEggSanctuary")
 if sanctuary then
@@ -29,6 +31,8 @@ if sanctuary then
 	CreatureIncomeService.start()
 	HatchService.start(EggService.start(sanctuary, remotes))
 	PlacementService.start(remotes)
+	UpgradeService.start(remotes)
+	GuideService.start(remotes)
 	remotes.Parent = ReplicatedStorage:WaitForChild("SeaEgg")
 	PlayerDataService.start() -- last: it fills all of the above
 else

@@ -28,7 +28,7 @@ export type Label = {
 	move: (slide: number, lift: number) -> (), -- there at once
 	hide: () -> (), -- at once; it folds open again when it gets a level
 }
-export type Info = { species: string, rarity: string, mutation: string, size: string, income: number, own: boolean }
+export type Info = { species: string, rarity: string, mutation: string, size: string, weight: number, income: number, own: boolean }
 
 local Labels = {}
 
@@ -78,6 +78,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.SizeOffset = Vector2.new(0, 0.5)
 	gui.MaxDistance = distance
+	gui.AlwaysOnTop = true -- nothing cuts through the letters; CreatureView leaves out what is behind a cliff
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -115,7 +116,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	end
 	line(SMALL, UiKit.Green, SMALL_EDGE, 3).Text = `+{amountText(info.income)} Shells/s`
 	line(SMALL, clear(CreatureConfig.Rarities[info.rarity].colour), SMALL_EDGE, 3).Text =
-		`{info.rarity:upper()}{if info.size == "Normal" then "" else " · " .. info.size:upper()}`
+		`{info.rarity:upper()}{if info.size == "Normal" then "" else " · " .. info.size:upper()} · {Items.weightText(info.weight)}`
 	local title = line(BIG, UiKit.Cream, BIG_EDGE, 1)
 	title.Name = "Title"
 	title.Text = Items.creatureName(info.species, info.mutation):upper()

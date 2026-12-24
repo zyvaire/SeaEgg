@@ -1,5 +1,5 @@
 --!strict
--- Putting eggs and creatures down, and picking creatures up. The client only says which item and where; the
+-- Putting eggs and creatures down, moving creatures, and picking them up. The client only says which item and where; the
 -- server checks who, where, how far and how often, using the same PlacementRules as the preview.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
+local ReefCapacity = require(shared:WaitForChild("ReefCapacity"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local BaseService = require(script.Parent.BaseService)
 local CreatureService = require(script.Parent.CreatureService)
@@ -53,15 +54,16 @@ function PlacementService.settle(player: Player, items: { Items.Item })
 	local ground = groundOf(base)
 	local circles: { PlacementRules.Circle } = {}
 	local giants: { Items.Creature } = {}
+	local most = ReefCapacity.limit()
 	for _, item in items do
 		if item.kind == "Creature" and item.placed then
 			local spot = item.placement :: Items.Placement
-			local radius = Items.radius(item)
-			local free = PlacementRules.clearance(ground, spot.x, spot.z, circles)
-			if free < radius - 0.05 or #circles >= ReefConfig.ActiveCreatures then
+			local body = PlacementRules.body("Creature", item.species, item.size, spot.x, spot.z, spot.yaw)
+			local free = PlacementRules.clearance(ground, spot.x, spot.z, circles, body.dx, body.dz)
+			if free < body.r - 0.05 or #circles >= most then
 				item.placed, item.placement = false, nil
 			else
-				table.insert(circles, { x = spot.x, z = spot.z, r = radius })
+				table.insert(circles, body)
 				if ExoticConfig.Kinds[item.species] then
 					table.insert(giants, item)
 				end
@@ -94,6 +96,15 @@ function PlacementService.restore(player: Player)
 end
 
 ------------------------------------------------------------------ requests
+-- Why a diver cannot reach that spot in this reef, or nil.
+local function outOfReach(base: BaseService.Base, root: BasePart, x: number, z: number): string?
+	local rx, rz = PlacementRules.toLocal(CreatureService.origin(base), root.Position)
+	if math.abs(rx) > 62 or rz < -6 or rz > 152 then
+		return "Outside"
+	end
+	return if math.sqrt((rx - x) ^ 2 + (rz - z) ^ 2) > ReefConfig.PlaceReach + ReefConfig.ReachSlack then "Far" else nil
+end
+
 -- Returns true, or false and a key of PlacementRules.Reasons (or nil when there is nothing useful to say).
 function PlacementService.place(player: Player, id: unknown, x: unknown, z: unknown, yaw: unknown): (boolean, string?)
 	if type(id) ~= "string" or not (finite(x) and finite(z) and finite(yaw)) or tooSoon(player) then
@@ -109,14 +120,13 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 		return false, nil
 	end
 	local origin = CreatureService.origin(base)
-	local rx, rz = PlacementRules.toLocal(origin, root.Position)
-	if math.abs(rx) > 62 or rz < -6 or rz > 152 then
-		return false, "Outside"
-	elseif math.sqrt((rx - px) ^ 2 + (rz - pz) ^ 2) > ReefConfig.PlaceReach + ReefConfig.ReachSlack then
-		return false, "Far"
+	local far = outOfReach(base, root, px, pz)
+	if far then
+		return false, far
 	end
-	local free, why = PlacementRules.clearance(groundOf(base), px, pz, CreatureService.circles(player))
-	if free < Items.radius(item) then
+	local body = PlacementRules.body(item.kind, item.species, item.size, px, pz, turn)
+	local free, why = PlacementRules.clearance(groundOf(base), px, pz, CreatureService.circles(player), body.dx, body.dz)
+	if free < body.r then
 		return false, why
 	end
 	if item.kind == "Egg" then
@@ -136,8 +146,35 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 	return true, nil
 end
 
--- Returns a creature to the inventory and puts it in the owner's hands, ready to place again.
-function PlacementService.pickUp(player: Player, id: unknown): (boolean, string?)
+-- Another spot or another turn for a creature already living there. Until this succeeds nothing about it changes, so a player
+-- who cancels or leaves halfway finds it where it was. A giant keeps its lane; only its mooring moves.
+function PlacementService.move(player: Player, id: unknown, x: unknown, z: unknown, yaw: unknown): (boolean, string?)
+	if type(id) ~= "string" or not (finite(x) and finite(z) and finite(yaw)) or tooSoon(player) then
+		return false, nil
+	end
+	local px, pz, turn = x :: number, z :: number, (yaw :: number) % 360
+	local base = BaseService.getBase(player)
+	local root = rootOf(player)
+	local item = InventoryService.get(player, id)
+	if not base or not root or not item or item.kind ~= "Creature" or not item.placed or player:GetAttribute("CarriedEgg") then
+		return false, nil
+	end
+	local far = outOfReach(base, root, px, pz)
+	if far then
+		return false, far
+	end
+	local body = PlacementRules.body("Creature", item.species, item.size, px, pz, turn)
+	local free, why = PlacementRules.clearance(groundOf(base), px, pz, CreatureService.circles(player, id), body.dx, body.dz)
+	if free < body.r then
+		return false, why
+	end
+	InventoryService.setPlacement(player, id, { x = px, z = pz, yaw = turn, lane = (item.placement :: Items.Placement).lane })
+	CreatureService.move(base, item)
+	return true, nil
+end
+
+-- Returns a creature to the inventory and puts it in the owner's hands, ready to place again. With `store` it stays in the bag.
+function PlacementService.pickUp(player: Player, id: unknown, store: unknown): (boolean, string?)
 	if type(id) ~= "string" or tooSoon(player) then
 		return false, nil
 	end
@@ -150,14 +187,18 @@ function PlacementService.pickUp(player: Player, id: unknown): (boolean, string?
 	local spot = item.placement :: Items.Placement
 	local rx, rz = PlacementRules.toLocal(CreatureService.origin(base), root.Position)
 	-- The client's creature may have wandered from its spot, so its own reach is added.
-	if math.sqrt((rx - spot.x) ^ 2 + (rz - spot.z) ^ 2) > ReefConfig.PickUpReach + ReefConfig.ReachSlack + 12 then
+	-- One being stored was chosen from near by, but its owner may have swum on while looking for another spot.
+	local reach = if store == true then ReefConfig.PlaceReach else ReefConfig.PickUpReach + 12
+	if math.sqrt((rx - spot.x) ^ 2 + (rz - spot.z) ^ 2) > reach + ReefConfig.ReachSlack then
 		return false, "Far"
 	elseif not InventoryService.hasRoom(player) then
 		return false, "Bag"
 	end
 	InventoryService.setPlacement(player, id, nil)
 	CreatureService.hide(id)
-	InventoryService.equip(player, id)
+	if store ~= true then
+		InventoryService.equip(player, id)
+	end
 	return true, nil
 end
 
@@ -166,6 +207,10 @@ function PlacementService.start(remotes: Instance)
 	place.Name = "PlaceItem"
 	place.OnServerInvoke = PlacementService.place
 	place.Parent = remotes
+	local move = Instance.new("RemoteFunction")
+	move.Name = "MoveCreature"
+	move.OnServerInvoke = PlacementService.move
+	move.Parent = remotes
 	local pick = Instance.new("RemoteFunction")
 	pick.Name = "PickUpCreature"
 	pick.OnServerInvoke = PlacementService.pickUp

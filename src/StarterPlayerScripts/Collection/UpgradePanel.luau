@@ -194,7 +194,8 @@ local painted = ""
 UpgradePanel.near = false -- a station is in reach; creatures nearby then give up their own prompt
 
 local function place()
-	local view = screen.AbsoluteSize
+	-- Not the size of this screen: while it is switched off that can be an old one.
+	local view = workspace.CurrentCamera.ViewportSize - GuiService:GetGuiInset()
 	local compact = UiKit.compact()
 	local tall = if open and #order[open] > 1 then HEIGHT else HEIGHT - 40
 	panel.Size = UDim2.fromOffset(WIDTH, tall)

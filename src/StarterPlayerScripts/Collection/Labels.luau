@@ -73,7 +73,7 @@ end
 local holder: ScreenGui? = nil
 
 function Labels.creature(info: Info, height: number): Label
-	local screen = holder or UiKit.screen("CreatureLabels", Enum.ScreenInsets.None, -2)
+	local screen = holder or UiKit.screen("CreatureLabels", Enum.ScreenInsets.DeviceSafeInsets, -2) -- what the camera counts from
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	holder = screen
 	local gui = Instance.new("Frame")

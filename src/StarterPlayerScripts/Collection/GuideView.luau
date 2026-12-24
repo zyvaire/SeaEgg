@@ -61,8 +61,9 @@ local function arrange()
 		count.Text = `{shown}/{#Config.Steps}`
 		title.Text = step.title
 		hint.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then step.touch or step.hint else step.hint
-		pill.Size = UDim2.fromOffset(math.max(title.TextBounds.X, hint.TextBounds.X) + 74, 58)
-		scale.Scale = if UiKit.compact() then 0.8 else 1
+		local size = if UiKit.compact() then 0.8 else 1
+		pill.Size = UDim2.fromOffset(math.ceil(math.max(title.TextBounds.X, hint.TextBounds.X) / size) + 74, 58) -- TextBounds are scaled
+		scale.Scale = size
 	end
 end
 

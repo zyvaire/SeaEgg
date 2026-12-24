@@ -11,7 +11,7 @@ local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local HeldItem = {}
 
 -- `name` is CarriedEgg for a stolen egg and HeldItem for something the player owns.
-function HeldItem.attach(character: Model, item: Items.Item, name: string): Model?
+function HeldItem.attach(character: Model, item: Items.Item, name: string, source: CFrame?): Model?
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local torso = character:FindFirstChild("UpperTorso")
 	local holder = if torso and torso:IsA("BasePart") then torso else root
@@ -20,6 +20,16 @@ function HeldItem.attach(character: Model, item: Items.Item, name: string): Mode
 	end
 	local model = ItemModels.build(item)
 	model.Name = name
+	-- Replicate only cosmetic context. Keep the real model welded as the fallback.
+	if item.kind == "Egg" then
+		model:SetAttribute("EggKey", item.id)
+		model:SetAttribute("EggKind", item.egg)
+		model:SetAttribute("EggSize", item.size)
+		if source then
+			model:SetAttribute("EggSource", source)
+			model:SetAttribute("LiftTime", workspace:GetServerTimeNow())
+		end
+	end
 	local height = SizeConfig.ById[item.size].carryHeight
 	model:ScaleTo(model:GetScale() * height / model:GetExtentsSize().Y)
 	-- Bigger things sit farther forward and lower, out of the middle of the view.

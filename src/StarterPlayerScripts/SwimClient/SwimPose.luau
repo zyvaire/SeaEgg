@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Handling = require(script.Parent:WaitForChild("EggHandling"))
 local Config = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("SwimConfig"))
 
 type Diver = {
@@ -14,7 +15,6 @@ type Diver = {
 	pitch: number,
 	effort: number,
 	phase: number,
-	egg: Instance?, -- the egg or creature this diver holds, added and removed by the server
 	hold: number, -- 0 to 1, how far the arms have closed round it
 	connection: RBXScriptConnection,
 }
@@ -29,16 +29,16 @@ local function register(diver: Diver, instance: Instance)
 		diver.humanoid = instance
 	elseif instance:IsA("BasePart") and instance.Name == "HumanoidRootPart" then
 		diver.root = instance
-	elseif instance:IsA("Model") and (instance.Name == "CarriedEgg" or instance.Name == "HeldItem") then
-		diver.egg = instance
 	elseif instance:IsA("LocalScript") and instance.Name == "Animate" then
 		instance.Enabled = false -- walk/idle tracks would only be overwritten below
 	end
+	Handling.arrived(instance)
 end
 
 local function untrack(character: Model)
 	local diver = divers[character]
 	if diver then
+		Handling.clear(character)
 		diver.connection:Disconnect()
 		divers[character] = nil
 	end
@@ -54,7 +54,6 @@ local function track(character: Model)
 		pitch = Config.HoverPitch,
 		effort = 0,
 		phase = 0,
-		egg = nil,
 		hold = 0,
 		connection = character.DescendantAdded:Connect(function(instance)
 			register(diver, instance)
@@ -109,7 +108,9 @@ local function pose(diver: Diver, dt: number)
 	end
 
 	-- Carrying: both arms reach out ahead to the egg and the legs do the work.
-	local carrying = diver.egg ~= nil and diver.egg.Parent ~= nil
+	local character = root.Parent :: Model
+	local held = character:FindFirstChild("CarriedEgg") or character:FindFirstChild("HeldItem")
+	local carrying = held ~= nil and not Handling.released(held)
 	diver.hold += ((if carrying then 1 else 0) - diver.hold) * (1 - math.exp(-10 * dt))
 	local hold = diver.hold
 
@@ -127,6 +128,7 @@ local function pose(diver: Diver, dt: number)
 	end
 	set(diver, "Waist", CFrame.Angles(0.12 * effort, 0, 0))
 	set(diver, "Neck", CFrame.Angles(pitch * 0.55, 0, 0))
+	Handling.pose(character, held, diver.joints, dt, diver.phase, effort) -- an egg in reach or in hand
 end
 
 function SwimPose.start()

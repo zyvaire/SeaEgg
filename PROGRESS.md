@@ -1,8 +1,89 @@
 # Sea Egg | Handoff
 
-Current task: 07D — Complete egg hatching system, on top of 07B. Built and tested in Studio. Awaiting owner review.
+Current task: 08 — Realistic egg handling, on top of 07D. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 08 | Realistic egg handling · 2026-12-22
+
+Branch `task/08-egg-handling-studio`, on top of `task/08-egg-handling` and Task 07D. Brief: `Tasks/08-EGG-HANDLING.md`. Place saved as version 63. Not published, not merged.
+
+### What the player sees
+
+- **Pickup:** holding the prompt makes the diver dip and reach for the real egg. Letting go eases back. The lift starts only when the server approves the theft.
+- **Carry:** both palms stay on the shell, elbows bent and pointing out. Bigger eggs sit farther forward and trail a little in turns. Crossing the safe line does not start a second pickup.
+- **Placement, close:** the diver lowers the egg to the sand by hand. **Farther away:** the diver turns to the spot, pushes the egg off, and a short current with a fading wake carries it.
+- Then the hatch from 07D plays. Its scripts, the odds, the reward clock (0.9 s), the chase and the speeds are unchanged.
+- Only the drawn body dips. The character, hitbox and camera do not move.
+
+### Differences from the supplied files
+
+- `EggHandling` and `EggMotion` were rewritten. The supplied poses did not keep the hands on the shell for every size and body.
+- New `ArmSolve` works out shoulder, elbow and wrist from the avatar's own arm lengths, for either joint type. Arms never stretch.
+- The egg's shape is measured from its mesh, so palms meet the real shell.
+
+Paths: `src/StarterPlayerScripts/SwimClient/` new `ArmSolve`, `EggMotion`, `EggHandling`; changed `SwimPose`, `Collection/HatchView`; server `EggService`, `HatchService`, `HeldItem` (cosmetic attributes only). No remote and no asset was added.
+
+### Bugs found and fixed while testing
+
+- When another player won the egg mid-reach, the diver snapped upright. It now eases back.
+- A far placement behind the diver sent the egg through the body. The diver now turns first.
+- Hands opened while a dropped or caught egg was still shrinking, and let go when swapping eggs.
+- Palms drifted off the shell near the end of a close landing.
+
+### Passed (observed in Studio, Output empty)
+
+| Test | Observed |
+|---|---|
+| Hold, Small to Titanic | Palms 0.03 studs into the shell, forearm centre about 0.48 outside it, elbows bent about 100° |
+| Steal, escape with dashes and turns, safe line, home | 957 and 1,627 frames measured, palms constant, never two eggs or none |
+| Titanic hard turns, climb, dive, dash | 583 frames, palms constant |
+| Tiny, wide, tall and Rthro bodies, Small and Titanic | Palms constant, elbows 79 to 105° |
+| Placement at about 3 studs (refused), 10 and 64; ahead, side, behind | Refused egg stays in hand; accepted egg rests on the sand; one creature each |
+| Cancel, drop, caught, death, respawn, quick hotbar changes, place and swap | Hands and egg follow, nothing left behind |
+| 60 and forced 15 frames a second | Pass |
+| Ordinary hatch; full Titanic Abyssal after a landing | Played once, one reward, camera returned |
+| Swim key during the Abyssal hatch | Camera back after 0.23 s, one reward |
+| Creature placed right after its egg | Accepted, no egg left over |
+| Creature in hand | Held as before |
+| `Reduced`, `Off` | Previous handling, hatch works |
+| Phone emulation 705 × 338 | Steal by touch and Huge placement pass |
+| Two clients | Watcher sees dip, lift, carry and landing with palms on the shell; one reward |
+| Two players reach for one egg | One gets it. The loser snapped upright: failed, then fixed |
+
+### Limits of these tests
+
+- The fix for the lost race was checked by removing the egg mid-reach with one player, not by repeating the two-player race. Steals and placements in all sizes were repeated after it.
+- The same edit eases the body back when an egg is lost during the lift. That case was not tested on its own.
+- Clips 01 to 09 were recorded before that last edit.
+- In the two-client run the watcher had 31 frames with no egg drawn. That is probably the switch from the stolen egg to one from the bag, before the landing, but it was not traced. The part of the landing that was logged had no gap.
+- Motor6D: Studio only built AnimationConstraint bodies here, so Motor6D was checked as arithmetic only.
+
+### Not tested
+
+- Reconnect.
+- Added network delay (the two clients had only Studio's own).
+- Far placement at a full 70 studs (64 was the farthest tried).
+- By hand: a real phone, a gamepad, more than two players.
+
+### Captures, `Captures/08-egg-handling`
+
+| File | Shows |
+|---|---|
+| `01-steal-to-home.mp4` | Uncut, normal speed: steal, escape, turns, safe line, home |
+| `02-home-place-hatch.mp4` | The same egg: swim in, turn, dive, close placement, hatch. A second clip because the recorder stops at 30 s |
+| `03-pickup-behind.mp4`, `04-pickup-front.mp4` | Pickup from two sides |
+| `05-turns-side.mp4` | Titanic turns, climb, dive, dash |
+| `06-all-sizes.mp4` | Camera circling all five sizes |
+| `07-place-close.mp4` | Close placement and silver hatch |
+| `08-abyssal.mp4` | Far Titanic placement and the full Abyssal hatch |
+| `09-titanic-caught.mp4` | Titanic steal, then caught; earlier build |
+| `10-phone-place.mp4`, `11-phone-steal.mp4` | Phone emulation. In 10 the first steal does not start because the prompt was off screen |
+| `12-player2-steal.mp4`, `13-player2-place.mp4` | What another player sees |
+
+Six `frames-*.jpg` sheets show key moments. Clips that start at home, and the forced sizes and mutations, used temporary test helpers, since removed.
+
+**Next task:** owner review of 08.
 
 ## 07D | Complete hatching system · 2026-12-22
 

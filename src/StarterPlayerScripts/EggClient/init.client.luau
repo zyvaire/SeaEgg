@@ -13,6 +13,7 @@ local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local EggEffects = require(script.EggEffects)
 local EggHud = require(script.EggHud)
 local WildEggView = require(script.WildEggView)
+local FilmSet = require(script.Parent:WaitForChild("Collection"):WaitForChild("FilmSet"))
 
 local player = Players.LocalPlayer
 local remotes = shared:WaitForChild("Remotes")
@@ -167,6 +168,9 @@ events.OnClientEvent:Connect(function(kind: string, detail: any)
 		EggHud.note(`{detail.name} is in your bag. Place it in your reef to hatch it`)
 		EggEffects.play("Safe")
 	elseif kind == "Announce" then
+		while FilmSet.filming() do -- not over the face of what is hatching
+			task.wait(0.1)
+		end
 		EggHud.announce(detail.who, detail.what, MutationConfig.ById[detail.mutation].colour)
 	elseif kind == "Refused" then
 		EggHud.note(detail)

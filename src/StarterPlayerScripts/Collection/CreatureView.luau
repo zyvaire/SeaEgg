@@ -14,6 +14,7 @@ local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local UiKit = require(shared:WaitForChild("UiKit"))
 local ExoticView = require(script.Parent:WaitForChild("Exotics"):WaitForChild("ExoticView"))
+local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
 local Labels = require(script.Parent.Labels)
 local MutationFx = require(script.Parent.MutationFx)
 local Shells = require(script.Parent.Shells)
@@ -55,6 +56,8 @@ type Living = {
 	phase: number,
 	behind: number, -- time not yet simulated
 	cheered: number, -- when it was last collected from
+	veil: number, -- 1 while it is faded out of the way of a hatch camera
+	giant: boolean,
 	resting: number, -- its label found no room; not before then
 }
 
@@ -183,6 +186,8 @@ local function add(part: Instance)
 		behind = 0,
 		cheered = -10,
 		resting = 0,
+		veil = 0,
+		giant = giant,
 	}
 	shareSpace(part.Parent :: Instance)
 end
@@ -257,6 +262,27 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 			* CFrame.Angles(0, creature.heading + sway, 0)
 			* CFrame.Angles(nose, 0, creature.bank - sway * 0.5)
 	)
+end
+
+-- A small one swimming across a hatch being filmed fades on this screen until the camera is done. ExoticView does the giants.
+local function veil(creature: Living, dt: number, filming: boolean)
+	local size = (creature.model.PrimaryPart :: BasePart).Size.Magnitude / 2
+	local goal = if filming and not creature.giant and FilmSet.hides(creature.model:GetPivot().Position, size) then 1 else 0
+	if creature.veil == goal then
+		return
+	end
+	creature.veil += math.clamp(goal - creature.veil, -dt / 0.6, dt / 0.35)
+	for _, part in creature.model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = creature.veil
+		end
+	end
+	if goal == 1 then
+		creature.bubbles.Enabled = false
+		if creature.sparks then
+			creature.sparks.Enabled = false
+		end
+	end
 end
 
 ------------------------------------------------------------------ labels
@@ -416,7 +442,16 @@ function CreatureView.update(dt: number)
 	for _, control in UiKit.controls() do
 		table.insert(blocked, Rect.new(control.Min - Vector2.one * EDGE, control.Max + Vector2.one * EDGE))
 	end
-	if frame % 8 == 0 then
+	local filming = FilmSet.filming()
+	if filming then -- no names over a hatch
+		table.clear(queue)
+		for _, creature in living do
+			if creature.label.gui.Enabled then
+				creature.label.hide()
+			end
+			creature.label.level = 0
+		end
+	elseif frame % 8 == 0 then
 		rankLabels(camera, scale)
 	end
 	local now = os.clock()
@@ -431,8 +466,11 @@ function CreatureView.update(dt: number)
 			swim(creature, creature.behind, now, calm)
 			creature.behind = 0
 		end
+		if filming or creature.veil > 0 then
+			veil(creature, dt, filming)
+		end
 		creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
-		if (frame + index) % 10 == 0 then
+		if (frame + index) % 10 == 0 and creature.veil == 0 then
 			local near = away < FULL_WITHIN
 			creature.bubbles.Enabled = near
 			if creature.sparks then

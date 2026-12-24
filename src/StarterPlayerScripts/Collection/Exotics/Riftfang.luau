@@ -1,7 +1,8 @@
 --!strict
 -- Collection/Exotics/Riftfang. Use the GLB origin as the template pivot.
 -- This module uses the shared scheduler and lifetime of the owning reef.
--- As supplied by its artist in Models/Riftfang, plus: RiftAura, the voice and the gaping jaw as it hatches.
+-- As supplied by its artist in Models/Riftfang, plus: RiftAura, the voice, the roaring jaw as it hatches
+-- (HatchRift makes the sound of that one) and tail wakes that last a little longer.
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg")
 local ItemModels = require(shared:WaitForChild("ItemModels"))
 local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
@@ -72,7 +73,7 @@ local function new(spec: Exotic.Spec): Exotic.Art
 			wake.Name = "ScytheWake"
 			wake.Attachment0 = socket("Scythe",Vector3.new(0,tip,z))
 			wake.Attachment1 = socket("Scythe",Vector3.new(0,tip*.857,z-.68))
-			wake.Lifetime = .29
+			wake.Lifetime = .42
 			wake.LightEmission = .95
 			wake.LightInfluence = 0
 			wake.Color = ColorSequence.new(hot,fire)
@@ -89,6 +90,12 @@ local function new(spec: Exotic.Spec): Exotic.Art
 	local jaw = model:FindFirstChild("Jaw",true) :: Bone
 	local shut = jaw.CFrame
 	local gape = 0
+	-- How wide it roars, 0 to 1, this long after it burst out.
+	local function roar(since: number): number
+		local R = Config.Roar
+		local up,down = math.clamp((since-R.From)/R.Open,0,1),math.clamp((since-R.Shut)/R.Close,0,1)
+		return up*up*(3-2*up)*(1-down*down*(3-2*down))
+	end
 	local function refresh()
 		for _, beam in lines do beam.Enabled = quality>=1 end
 		for _, lamp in lamps do lamp.Enabled = quality>=3 and not still end
@@ -114,14 +121,15 @@ local function new(spec: Exotic.Spec): Exotic.Art
 			if still ~= calm then still=calm; refresh() end
 			local root,bend = spec.path(along)
 			model:PivotTo(root*CFrame.Angles(0,0,if calm then 0 else math.clamp(bend*speed*.55,-.12,.12)))
-			-- Wide open as it comes out, then it snaps shut.
-			local wide = if reveal and not calm then Config.Gape*math.clamp((1.35-reveal)*7,0,1) else 0
+			-- It opens as it clears the rift, shivers with the roar and shuts before it swims off. Still, in Reduced Motion.
+			local loudest = if not reveal then 0 elseif calm then 0.8 else roar(reveal)
+			local wide = if loudest>0 then Config.Gape*loudest*(1+(if calm then 0 else .045*math.sin(t*41))) else 0
 			if wide ~= gape then gape=wide; jaw.CFrame = shut*CFrame.Angles(wide,0,0) end
-			if aura then Aura.update(aura,t+spec.shift,calm,reveal) end
-			if voice then Voice.update(voice,loud,if calm then 1000 else reveal or (t+spec.shift)%Config.Growl) end
+			if aura then Aura.update(aura,t+spec.shift,calm,reveal,speed/spec.studs) end
+			if voice then Voice.update(voice,loud,if calm or reveal then 1000 else (t+spec.shift)%Config.Growl) end
 			if quality == 0 then return end
 			local flare = if calm then .28 else (.5+.5*math.sin((t+spec.shift)*math.pi))^3
-			if reveal and not calm then flare = math.max(flare,1-math.clamp(reveal,0,1)) end
+			if reveal and not calm then flare = math.max(flare,1-math.clamp(reveal,0,1),loudest) end
 			for i, beam in lines do
 				local w = (.042+.091*flare)*scale
 				beam.Width0 = if i%2==1 then .012*scale else w

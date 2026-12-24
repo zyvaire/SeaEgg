@@ -98,6 +98,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/HatchLines.luau` | `...Collection.HatchLines` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchStage.luau` | `...Collection.HatchStage` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchRift.luau` | `...Collection.HatchRift` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/RiftFlight.luau` | `...Collection.RiftFlight` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/FilmSet.luau` | `...Collection.FilmSet` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchDirector.luau` | `...Collection.HatchDirector` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchCollapse.luau` | `...Collection.HatchCollapse` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |

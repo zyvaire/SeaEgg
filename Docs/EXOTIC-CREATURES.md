@@ -55,6 +55,14 @@ Copy `Collection/Exotics/Tidecrown.luau`. A renderer has one function, `new(spec
 
 Add a function to `STYLES` in `Collection/HatchExotic.luau` and name it in `hatch.style`. `HatchRift.luau` shows one in a module of its own, built on `HatchStage`. It returns the egg's movement, the light, the creature's way out and the camera. Shell, shards, clean-up, Reduced Motion and other players' cameras are already handled.
 
+Three things a show may add, all optional:
+
+- A third value from `camera`: the field of view (62 otherwise).
+- `keep(t, since)`: what the owner's camera must see, as `{ eye, middle, radius }`. `FilmSet` hands it to `ExoticView` and `CreatureView`, which fade anything in the way **on the owner's screen only**. It has to be named every frame and runs out after 0.25 s, so nothing stays faded after an error, a reset or a skip. `Tide` and `Celestial` do not use it yet.
+- `still`: its own Reduced Motion version, where nothing moves and the camera is left alone. Without it, the shared quiet one plays.
+
+For a face-to-face reveal, keep the pose apart from the swimming route as `RiftFlight` does. It picks the direction, fits the camera to the real outline and the shape of the screen, and swims off in one gentle bend.
+
 ## Limits for all of them
 
 `Budget`, `Modest` (phones) and `Quiet` in `ExoticConfig`: nearest giants first, the rest are bodies without effects. A reef holds at most as many as fit without touching; the server refuses more ("Water"). A giant's lane is saved with its spot, so a reef comes back as it was left. After changing sizes, routes or `Phases`, run `tools/TestReefLayouts.luau`: lanes that no longer fit are handed out again.

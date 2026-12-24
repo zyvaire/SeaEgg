@@ -157,6 +157,8 @@ local function newLens(): Lens
 	return { step = step, release = release }
 end
 
+HatchSupernova.newLens = newLens -- HatchExotic films with the same rules and the same `filming`
+
 -- The open side to film from: near the diver's own side, with nothing solid and no creature in the way.
 local function openSide(centre: Vector3, from: Vector3, reach: number): Vector3
 	local params = RaycastParams.new()

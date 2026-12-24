@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local EggConfig = require(shared:WaitForChild("EggConfig"))
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
@@ -20,6 +21,7 @@ local EggEffects = require(script.Parent.Parent:WaitForChild("EggClient"):WaitFo
 local HatchCollapse = require(script.Parent:WaitForChild("HatchCollapse"))
 local Handling = require(script.Parent.Parent:WaitForChild("SwimClient"):WaitForChild("EggHandling"))
 local HatchDirector = require(script.Parent:WaitForChild("HatchDirector"))
+local HatchExotic = require(script.Parent:WaitForChild("HatchExotic"))
 local HatchSpectacle = require(script.Parent.HatchSpectacle)
 local MutationFx = require(script.Parent.MutationFx)
 
@@ -44,6 +46,11 @@ local function cut(eggId: string): { Piece }
 		return pieces
 	end
 	whole.CFrame = CFrame.identity
+	for _, thing in whole:GetChildren() do
+		if not thing:IsA("SurfaceAppearance") then
+			thing:Destroy() -- the light on an exotic egg is not part of its shell
+		end
+	end
 	local inside = whole:Clone()
 	inside.Size *= 0.86
 	local hollow = (GeometryService:SubtractAsync(whole, { inside }) :: any)[1] :: BasePart
@@ -148,6 +155,16 @@ function HatchView.play(hatch: Hatch)
 	local landed, reason = pcall(Handling.land, hatch)
 	if not landed then
 		warn("Egg landing skipped:", reason)
+	end
+	if own then
+		HatchExotic.retire()
+	end
+	if ExoticConfig.Kinds[hatch.species] then
+		HatchExotic.play(hatch, shells[hatch.egg] or {}, own ~= nil)
+		if stage == own then
+			stage = nil
+		end
+		return
 	end
 	if own and HatchDirector.play(hatch, shells[hatch.egg] or {}) then
 		if stage == own then

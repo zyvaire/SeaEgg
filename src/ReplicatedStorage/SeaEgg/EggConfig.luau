@@ -78,6 +78,9 @@ local eggs: { [string]: EggKind } = {
 	StingEgg = { name = "Sting Egg", species = "Stingray", model = "StingEgg", finished = expanded },
 	CrownEgg = { name = "Crown Egg", species = "RoyalPuffer", model = "CrownEgg", finished = expanded },
 	PrismEgg = { name = "Prism Egg", species = "CrystalPuffer", model = "PrismEgg", finished = expanded },
+	-- Exotics (ExoticConfig). In no spawn table yet, so only the Studio test attribute SeaEggForceEgg can lay one.
+	TidecrownEgg = { name = "Tidecrown Egg", species = "Tidecrown", model = "TidecrownEgg", finished = true },
+	LunaraEgg = { name = "Lunara Egg", species = "Lunara", model = "LunaraEgg", finished = true },
 }
 
 return table.freeze({

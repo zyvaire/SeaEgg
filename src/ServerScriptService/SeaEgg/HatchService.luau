@@ -4,8 +4,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local Items = require(shared:WaitForChild("Items"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
+local CollectionIndex = require(script.Parent.CollectionIndex)
 local InventoryService = require(script.Parent.InventoryService)
 local Rolls = require(script.Parent.Rolls)
 
@@ -20,6 +22,7 @@ function HatchService.hatch(player: Player, eggId: string, at: CFrame): boolean
 	local egg = InventoryService.take(player, eggId) :: Items.Egg
 	local creature = Rolls.hatch(egg)
 	InventoryService.add(player, creature, true)
+	CollectionIndex.record(player, creature.species, creature.mutation)
 	events:FireAllClients("Hatch", {
 		at = at,
 		owner = player.UserId,
@@ -33,8 +36,10 @@ function HatchService.hatch(player: Player, eggId: string, at: CFrame): boolean
 		income = creature.income,
 	})
 	local name = player.DisplayName
-	task.delay(ReefConfig.HatchTime, function()
+	local exotic = ExoticConfig.Kinds[creature.species]
+	task.delay(if exotic then exotic.hatch.reveal else ReefConfig.HatchTime, function()
 		InventoryService.reveal(player, creature.id)
+		CollectionIndex.push(player)
 		InventoryService.equip(player, creature.id) -- does nothing if they have picked up a wild egg meanwhile
 		if Rolls.odds(egg.biome, creature) <= ReefConfig.AnnounceChance then
 			events:FireAllClients("Announce", {

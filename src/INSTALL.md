@@ -33,15 +33,23 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ReplicatedStorage/SeaEgg/ReefLifeConfig.luau` | `ReplicatedStorage.SeaEgg.ReefLifeConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/LunaraPose.luau` | `ReplicatedStorage.SeaEgg.LunaraPose` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/LunaraConfig.luau` | `ReplicatedStorage.SeaEgg.LunaraConfig` | ModuleScript |
-| `src/StarterPlayerScripts/LunaraShowcase/init.client.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase` (cosmetic only) | LocalScript |
-| `src/StarterPlayerScripts/LunaraShowcase/LunaraBody.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraBody` | ModuleScript |
-| `src/StarterPlayerScripts/LunaraShowcase/LunaraAura.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraAura` | ModuleScript |
-| `src/StarterPlayerScripts/LunaraShowcase/LunaraArt.luau` | `StarterPlayer.StarterPlayerScripts.LunaraShowcase.LunaraArt` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/TidecrownConfig.luau` | `ReplicatedStorage.SeaEgg.TidecrownConfig` | ModuleScript |
-| `src/StarterPlayerScripts/TidecrownShowcase/init.client.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase` (cosmetic only) | LocalScript |
-| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownBody.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownBody` | ModuleScript |
-| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownAura.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownAura` | ModuleScript |
-| `src/StarterPlayerScripts/TidecrownShowcase/TidecrownSound.luau` | `StarterPlayer.StarterPlayerScripts.TidecrownShowcase.TidecrownSound` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/ExoticConfig.luau` | `ReplicatedStorage.SeaEgg.ExoticConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/ExoticRoute.luau` | `ReplicatedStorage.SeaEgg.ExoticRoute` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/CollectionIndex.luau` | `ServerScriptService.SeaEgg.CollectionIndex` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchExotic.luau` | `...Collection.HatchExotic` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/IndexView.luau` | `...Collection.IndexView` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/ExoticTypes.luau` | `...Collection.Exotics.ExoticTypes` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/ExoticView.luau` | `...Collection.Exotics.ExoticView` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/Tidecrown.luau` | `...Collection.Exotics.Tidecrown` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/TidecrownBody.luau` | `...Collection.Exotics.TidecrownBody` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/TidecrownAura.luau` | `...Collection.Exotics.TidecrownAura` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/TidecrownSound.luau` | `...Collection.Exotics.TidecrownSound` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/Lunara.luau` | `...Collection.Exotics.Lunara` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/LunaraBody.luau` | `...Collection.Exotics.LunaraBody` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/LunaraAura.luau` | `...Collection.Exotics.LunaraAura` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/LunaraArt.luau` | `...Collection.Exotics.LunaraArt` (Exotics is a Folder) | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/Plain.luau` | `...Collection.Exotics.Plain` (Exotics is a Folder) | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/BaseLayout.luau` | `ReplicatedStorage.SeaEgg.BaseLayout` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/BaseServer.server.luau` | `ServerScriptService.SeaEgg.BaseServer` (SeaEgg is a Folder) | Script |
 | `src/ServerScriptService/SeaEgg/BaseService.luau` | `ServerScriptService.SeaEgg.BaseService` | ModuleScript |
@@ -122,6 +130,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PlaceTidegarden.luau` | `ServerStorage.SeaEggTools.PlaceTidegarden`, run last | ModuleScript |
 | `tools/PlaceLunara.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/PlaceTidecrown.luau` | run as a command in Edit, not stored in the place | ModuleScript |
+| `tools/PlaceExotics.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
 To rebuild, run this in the command bar. It replaces `Workspace.SeaEggSanctuary` and `Workspace.SeaEggCoralReef`, so manual edits inside them are lost. To change only the reef, run just the last line.
@@ -256,7 +265,27 @@ Install the eight new scripts at the paths above, then update `BaseServer`, `Inv
 - Repairing a record: `Docs/DATA-RECOVERY.md`.
 - Rollback: place version 105.
 
+## Giant owned creatures (Task 11F)
+
+1. The models of Tasks 11B and 11E must be in the place (`LunaraModels`, `TidecrownModel`).
+2. Install the scripts at the paths above. `LunaraShowcase` and `TidecrownShowcase` must be gone.
+3. In Edit mode, run a required clone of `tools/PlaceExotics.luau`. It removes the two showcase stages and makes the still models and the two eggs. Safe to run again. The two older tools now build only their models.
+
+| Picture | Id | Picture | Id |
+|---|---|---|---|
+| Tidecrown Silver | 127165804470300 | Tidecrown Abyssal | 134230276258800 |
+| Tidecrown Golden | 99900054766858 | Tidecrown egg | 99152750101492 |
+| Tidecrown Diamond | 87984466659385 | Lunara egg | 119960163598598 |
+| Tidecrown Rainbow | 123005614141388 | | |
+
+- Drawn by `tools/MakeExoticTextures.pl`, kept in `Models/Exotics/Textures`.
+- Studio switches, on Workspace: `SeaEggForceEgg` (`TidecrownEgg`, `LunaraEgg`), `SeaEggForceSize`, `SeaEggForceMutation`. Unset in the saved place.
+- New giants: `Docs/EXOTIC-CREATURES.md`.
+- Rollback: place version 127.
+
 ## Lunara showcase (Task 11B)
+
+The stage and showcase scripts below were retired by Task 11F. The import steps and ids still hold.
 
 1. Import `Lunara.glb`, `MoonHalo.glb` and `Satellite.glb` from `Models/Lunara` into the folder `ServerStorage.LunaraImports`, owner kxcxine, one unit = one stud.
 2. Install the six scripts at the paths above.
@@ -287,6 +316,8 @@ The skins must be made in Edit: a client script may not set the maps of a Surfac
 - Rollback: place version 111.
 
 ## Tidecrown showcase (Task 11E)
+
+The stage and showcase scripts below were retired by Task 11F. The import steps and ids still hold.
 
 1. Import `Models/Tidecrown/Tidecrown.glb` with Studio's 3D importer, owner kxcxine, one unit = one stud, "Keep Zero Influence Bones" and "Anchored" ticked. Move the result into the folder `ServerStorage.TidecrownImport` as `Scene`.
 2. The importer leaves the clip facing the wrong way. Run `straighten(clip, scene)` from `tools/PlaceTidecrown.luau`, keep the result beside it as `Tidecrown_Swim`, upload that and put its id in `TidecrownConfig.Swim`. The saved place already has all of this.

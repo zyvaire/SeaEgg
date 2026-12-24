@@ -5,7 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("TidecrownConfig"))
 local Body = require(script.Parent:WaitForChild("TidecrownBody"))
-local Colour, Bolts, Surge = Config.Colour, Config.Bolts, Config.Surge
+local Bolts, Surge = Config.Bolts, Config.Surge
 
 local Aura = {}
 local V = Vector3.new
@@ -14,7 +14,7 @@ type Link = { beam: Beam, haze: boolean, at: number, base: number }
 type Bolt = { a: Attachment, b: Attachment, nodes: { Attachment }, beams: { Beam }, glow: { Beam } }
 type Ring = { part: BasePart, a: Attachment, b: Attachment, beam: Beam, late: number }
 export type Aura = {
-	scale: number, length: number, links: { Link }, bolts: { Bolt }, trails: { Trail }, fine: { Trail },
+	look: Config.Look, scale: number, length: number, links: { Link }, bolts: { Bolt }, trails: { Trail }, fine: { Trail },
 	eyes: { ParticleEmitter }, gleams: { Beam }, glints: { ParticleEmitter }, push: { ParticleEmitter }, bubbles: { ParticleEmitter },
 	rings: { Ring }, lights: { PointLight }, random: Random,
 	detail: number, waved: number, shaped: number, calm: boolean?, striking: boolean?, surging: boolean?, pushing: boolean?,
@@ -80,6 +80,7 @@ local CREST = {
 }
 
 local function buildSpine(self: Aura, rig: Body.Rig)
+	local Colour = self.look
 	local points = {}
 	for i, k in CREST do
 		-- Each point's X runs along the back, so that the beams bend with it.
@@ -105,6 +106,7 @@ local function buildSpine(self: Aura, rig: Body.Rig)
 end
 
 local function buildBolts(self: Aura, rig: Body.Rig)
+	local Colour = self.look
 	for pair = 1, 3 do
 		local bolt: Bolt = { a = Body.mark(rig, "AntlerL" .. pair), b = Body.mark(rig, "AntlerR" .. pair), nodes = {}, beams = {}, glow = {} }
 		local skull = bolt.a.Parent
@@ -153,6 +155,7 @@ local function trail(rig: Body.Rig, bone: string, a: Vector3, b: Vector3, life: 
 end
 
 local function buildTrails(self: Aura, rig: Body.Rig)
+	local Colour = self.look
 	local s = Config.Marks
 	local function spread(name: string, half: number): (Vector3, Vector3)
 		return s[name][2] + V(half, 0, 0), s[name][2] - V(half, 0, 0)
@@ -173,6 +176,7 @@ local function buildTrails(self: Aura, rig: Body.Rig)
 end
 
 local function buildParticles(self: Aura, rig: Body.Rig)
+	local Colour = self.look
 	local s = self.scale
 	for _, side in { "L", "R" } do
 		-- The eyes: a steady gleam that stays with the head, and a streak drawn back from it.
@@ -235,9 +239,10 @@ local function buildParticles(self: Aura, rig: Body.Rig)
 	end
 end
 
-function Aura.new(rig: Body.Rig, folder: Instance): Aura
+function Aura.new(rig: Body.Rig, look: Config.Look, folder: Instance): Aura
+	local Colour = look
 	local self: Aura = {
-		scale = rig.scale, length = rig.length, links = {}, bolts = {}, trails = {}, fine = {}, eyes = {}, gleams = {}, glints = {},
+		look = look, scale = rig.scale, length = rig.length, links = {}, bolts = {}, trails = {}, fine = {}, eyes = {}, gleams = {}, glints = {},
 		push = {}, bubbles = {}, rings = {}, lights = {}, random = Random.new(11), detail = -1, waved = 0, shaped = 0,
 	}
 	buildSpine(self, rig)
@@ -394,7 +399,7 @@ function Aura.update(self: Aura, rig: Body.Rig, along: number, t: number, turn: 
 			local seen = age > 0 and age < 1
 			ring.beam.Enabled = seen
 			if seen then
-				local size = self.length * (0.12 + 0.85 * (1 - (1 - age) ^ 2))
+				local size = self.length * (0.12 + 0.46 * (1 - (1 - age) ^ 2)) -- no wider, or it would open over the neighbours
 				ring.part.CFrame = Body.at(rig, along, self.length * 0.72 * age)
 				ring.a.Position, ring.b.Position = V(-size / 2, 0, 0), V(size / 2, 0, 0)
 				ring.beam.Width0, ring.beam.Width1 = size, size

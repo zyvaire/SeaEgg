@@ -285,6 +285,55 @@ return function()
 	Placement.settle(nil, list)
 	check("overlapping and out-of-reef creatures go to the bag, none are lost", #list == 3 and list[1].placed and not list[2].placed and not list[3].placed)
 
+	Schema.Version, Schema.Migrations = 1, {}
+
+	-- Exotics and the collection index
+	local Route = require(game.ReplicatedStorage.SeaEgg.ExoticRoute)
+	local function giant(id, species, size, mutation, x, z)
+		local item = creature(id, true, x)
+		item.species, item.size, item.mutation, item.rarity = species, size, mutation, "Mythical"
+		item.placement.z = z
+		return item
+	end
+	d = readWith(quiet)
+	check("a profile from before the index loads whole and gets an empty one", #d.inventory.items == 3 and next(d.index.found) == nil and #d.recovery == 0)
+	store, mock, clock = setup()
+	s1 = store.session(1, "A")
+	l1 = store.load(s1, never, quiet)
+	local exoticEgg = egg("x3")
+	exoticEgg.egg, exoticEgg.species, exoticEgg.rarity = "LunaraEgg", "Lunara", "Mythical"
+	l1.data.inventory.items = { giant("x1", "Tidecrown", "Huge", "Abyssal", 0, 60), giant("x2", "Lunara", "Normal", "Rainbow", 30, 100), exoticEgg }
+	l1.data.index.found = { Tidecrown = { Abyssal = true }, Lunara = { Rainbow = true, Normal = true }, SomeLaterFish = { Golden = true } }
+	local kept = Schema.copy(l1.data)
+	check("exotics and the index are saved", store.save(s1, l1.data, true, never))
+	back = store.load(store.session(1, "B"), never, quiet)
+	want = Schema.copy(kept.inventory.items)
+	want[1].income, want[2].income = Items.income("Tidecrown", "Huge", "Abyssal"), Items.income("Lunara", "Normal", "Rainbow")
+	check("exotic ids, sizes, mutations, spots and an unhatched exotic egg come back identical", same(back.data.inventory.items, want), #back.data.recovery .. " set aside")
+	check("the index comes back identical, with one the game does not know yet", same(back.data.index.found, kept.index.found))
+	d = readWith(function(p)
+		p.index = { version = 1, found = { Lunara = "broken", Tidecrown = { Golden = true } } }
+	end)
+	check("a broken page of the index is dropped, the rest and every item stay", d.index.found.Lunara == nil and d.index.found.Tidecrown.Golden and #d.inventory.items == 3)
+	list = {}
+	for i = 1, 12 do
+		list[i] = giant("big" .. i, if i % 2 == 0 then "Lunara" else "Tidecrown", if i > 8 then "Huge" else "Normal", "Normal", (i % 4 - 1.5) * 24, 30 + (i // 4) * 26)
+	end
+	Placement.settle(nil, list)
+	local stay = {}
+	for _, item in list do
+		if item.placed then
+			table.insert(stay, item)
+		end
+	end
+	local berths, used, apart = Route.assign(stay), {}, true
+	for _, item in stay do
+		local berth = berths[item.id]
+		apart = apart and berth ~= nil and not used[berth]
+		used[berth or -1] = true
+	end
+	check("giants that find no open water go to the bag, none are lost, and no two share a berth", #list == 12 and #stay >= 2 and #stay < 12 and apart, #stay .. " of 12 swim")
+
 	copy:Destroy()
 	table.insert(lines, 1, `{#lines - failed} of {#lines} passed`)
 	return table.concat(lines, "\n")

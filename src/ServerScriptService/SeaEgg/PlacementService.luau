@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
+local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
@@ -50,6 +52,7 @@ function PlacementService.settle(player: Player, items: { Items.Item })
 	local base = BaseService.getBase(player) or BaseService.getBases()[1]
 	local ground = groundOf(base)
 	local circles: { PlacementRules.Circle } = {}
+	local giants = {}
 	for _, item in items do
 		if item.kind == "Creature" and item.placed then
 			local spot = item.placement :: Items.Placement
@@ -59,7 +62,16 @@ function PlacementService.settle(player: Player, items: { Items.Item })
 				item.placed, item.placement = false, nil
 			else
 				table.insert(circles, { x = spot.x, z = spot.z, r = radius })
+				if ExoticConfig.Kinds[item.species] then
+					table.insert(giants, item)
+				end
 			end
+		end
+	end
+	local berths = ExoticRoute.assign(giants)
+	for _, item in giants do
+		if not berths[item.id] then
+			item.placed, item.placement = false, nil
 		end
 	end
 end
@@ -68,8 +80,15 @@ end
 function PlacementService.restore(player: Player)
 	local base = BaseService.getBase(player)
 	if base then
-		for _, creature in CreatureService.placed(player) do
-			CreatureService.show(base, creature)
+		local placed, giants = CreatureService.placed(player), {}
+		for _, creature in placed do
+			if ExoticConfig.Kinds[creature.species] then
+				table.insert(giants, creature)
+			end
+		end
+		local berths = ExoticRoute.assign(giants) -- the same answer `settle` got
+		for _, creature in placed do
+			CreatureService.show(base, creature, berths[creature.id])
 		end
 	end
 end
@@ -105,8 +124,15 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 	elseif #CreatureService.placed(player) >= InventoryService.capacity(player) then
 		return false, "Full"
 	end
+	local berth: number? = nil
+	if ExoticConfig.Kinds[item.species] then
+		berth = ExoticRoute.find(item.species, item.size, CreatureService.swimmers(player))
+		if not berth then
+			return false, "Water"
+		end
+	end
 	InventoryService.setPlacement(player, id, { x = px, z = pz, yaw = turn })
-	CreatureService.show(base, item)
+	CreatureService.show(base, item, berth)
 	return true, nil
 end
 

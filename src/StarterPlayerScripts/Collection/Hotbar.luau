@@ -10,6 +10,7 @@ local ItemModels = require(shared:WaitForChild("ItemModels"))
 local Items = require(shared:WaitForChild("Items"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local UiKit = require(shared:WaitForChild("UiKit"))
+local IndexView = require(script.Parent:WaitForChild("IndexView"))
 local Labels = require(script.Parent.Labels)
 
 export type State = { items: { Items.Item }, equipped: string?, slots: number, capacity: number }
@@ -36,8 +37,9 @@ local function draw(view: ViewportFrame, item: Items.Item?)
 		return
 	end
 	local model = ItemModels.build(item)
+	model:PivotTo(CFrame.identity)
 	local box, size = model:GetBoundingBox()
-	model:PivotTo(CFrame.new(-box.Position) * model:GetPivot())
+	model:PivotTo(CFrame.new(-box.Position))
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 25
 	local reach = math.max(size.X, size.Y, size.Z) * 2.45
@@ -139,7 +141,7 @@ panel.Parent = screen
 UiKit.round(panel, UDim.new(0, 22), UiKit.Teal, 3)
 local title = UiKit.text(panel, 20, UiKit.Cream)
 title.Position = UDim2.fromOffset(18, 10)
-title.Size = UDim2.new(1, -80, 0, 24)
+title.Size = UDim2.new(1, -150, 0, 24)
 title.TextXAlignment = Enum.TextXAlignment.Left
 local close = UiKit.button(panel, "Close", "X", UDim2.fromOffset(38, 38))
 close.AnchorPoint = Vector2.new(1, 0)
@@ -170,6 +172,14 @@ empty.Position = UDim2.fromOffset(20, 60)
 empty.Size = UDim2.new(1, -40, 1, -80)
 empty.TextWrapped = true
 empty.Text = "Nothing here yet. Steal an egg from the Coral Reef and bring it past the shell arch."
+
+-- The same panel shows the collection index instead.
+IndexView.attach(panel, title)
+local indexOpen = false
+local indexButton = UiKit.button(panel, "IndexButton", "Index", UDim2.fromOffset(72, 32))
+indexButton.AnchorPoint = Vector2.new(1, 0)
+indexButton.Position = UDim2.new(1, -54, 0, 9)
+UiKit.round(indexButton, UDim.new(0.5, 0), UiKit.Amber, 2)
 
 local bagCells: { [string]: { cell: Cell, name: TextLabel } } = {}
 
@@ -244,12 +254,27 @@ local function refreshBag()
 			bagCells[id] = nil
 		end
 	end
-	empty.Visible = #list == 0
+	empty.Visible = #list == 0 and not indexOpen
+	if indexOpen then
+		return
+	end
 	title.Text = `Bag {#list}/{state.slots}   Reef {#state.items - #list}/{state.capacity}`
 end
 
+local function setIndex(open: boolean)
+	indexOpen = open
+	scroll.Visible = not open
+	indexButton.Text = if open then "Bag" else "Index"
+	IndexView.show(open)
+	refreshBag()
+end
+indexButton.Activated:Connect(function()
+	setIndex(not indexOpen)
+end)
+
 function Hotbar.setBag(open: boolean)
 	panel.Visible = open
+	setIndex(false)
 	caption.Visible, hint.Visible = not open, not open
 	if open then
 		refreshBag()

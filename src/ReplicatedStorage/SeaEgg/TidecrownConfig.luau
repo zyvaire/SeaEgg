@@ -1,28 +1,44 @@
 --!strict
--- Every number and colour of the Tidecrown showcase (Task 11E). Display only: no egg, odds, income or save uses this.
+-- How Tidecrown moves, sounds and glows. Its sizes, egg and value are in ExoticConfig, EggConfig and CreatureConfig.
 -- Sizes marked "x" are in studs for the supplied model, 18.975 long, and grow with it.
 local rgb = Color3.fromRGB
 local V = Vector3.new
 
+-- The colours of the energy, for each mutation. Gold and Hot are the lightning.
+export type Look = { Core: Color3, Energy: Color3, Deep: Color3, Eye: Color3, Gold: Color3, Hot: Color3, Water: Color3, Light: Color3 }
+local Looks: { [string]: Look } = {
+	Normal = {
+		Core = rgb(205, 255, 255), Energy = rgb(0, 225, 255), Deep = rgb(0, 120, 255), Eye = rgb(60, 255, 224),
+		Gold = rgb(255, 176, 16), Hot = rgb(255, 244, 196), Water = rgb(196, 240, 255), Light = rgb(60, 214, 255),
+	},
+	Silver = {
+		Core = rgb(255, 255, 255), Energy = rgb(176, 212, 246), Deep = rgb(104, 142, 190), Eye = rgb(210, 240, 255),
+		Gold = rgb(150, 196, 246), Hot = rgb(255, 255, 255), Water = rgb(220, 236, 250), Light = rgb(206, 226, 250),
+	},
+	Golden = {
+		Core = rgb(255, 250, 214), Energy = rgb(255, 178, 20), Deep = rgb(255, 106, 0), Eye = rgb(255, 236, 120),
+		Gold = rgb(255, 210, 90), Hot = rgb(255, 255, 240), Water = rgb(255, 232, 180), Light = rgb(255, 184, 70),
+	},
+	Diamond = {
+		Core = rgb(255, 255, 255), Energy = rgb(140, 236, 255), Deep = rgb(96, 170, 255), Eye = rgb(220, 255, 255),
+		Gold = rgb(160, 220, 255), Hot = rgb(255, 255, 255), Water = rgb(222, 250, 255), Light = rgb(160, 236, 255),
+	},
+	Rainbow = {
+		Core = rgb(255, 246, 180), Energy = rgb(255, 84, 176), Deep = rgb(90, 96, 255), Eye = rgb(90, 255, 170),
+		Gold = rgb(255, 150, 30), Hot = rgb(255, 250, 200), Water = rgb(190, 240, 255), Light = rgb(255, 150, 220),
+	},
+	Abyssal = {
+		Core = rgb(255, 206, 255), Energy = rgb(206, 50, 255), Deep = rgb(84, 24, 214), Eye = rgb(255, 60, 170),
+		Gold = rgb(196, 70, 255), Hot = rgb(255, 226, 255), Water = rgb(196, 150, 255), Light = rgb(168, 66, 255),
+	},
+}
+
 return table.freeze({
-	Tag = "TidecrownStage",
 	Swim = "rbxassetid://116667190374595", -- the supplied clip, turned to match the imported bones
 	Mesh = 18.975, -- length of the supplied model
 	Middle = V(0.5102, -0.0143, 0.5741), -- middle of its box, in the Blender file's axes
 
-	Stage = V(0, 108, 215), -- above the shared lane, between the plots
-	-- Quality: "Auto" follows the device and the player's own graphics setting; "Full" and "Phone" are for the review.
-	StageAttributes = { Length = 96, Aura = true, Path = "Swim", Quality = "Auto" },
-	Sizes = { 32, 64, 96 },
-	Panel = V(16, 65, 44), -- where the two test prompts are
-
-	-- The route is a figure of eight whose heading swings like a pendulum, so every turn eases in and out. 2.4048 is the
-	-- swing at which such a line closes.
-	Route = {
-		Swing = 2.4048, Span = 6.7, -- length of the route, in dragon lengths
-		Speed = 0.13, -- dragon lengths a second
-		Bank = 0.34, Rise = 0.045, -- lean into a turn, and how far it climbs and sinks, in lengths
-	},
+	Lean = 0.34, Hard = 2.26, -- lean in a hard turn, and how much bend in one body length makes a turn hard
 	Stroke = function(length: number): number -- speed of the clip: the bigger, the slower
 		return math.clamp(math.sqrt(32 / length), 0.5, 1.2)
 	end,
@@ -38,11 +54,7 @@ return table.freeze({
 		TailL = { "Spine15", V(4.45, 0.6, -2.6) }, TailR = { "Spine15", V(9.9, 0.6, -2.6) }, TailM = { "Spine15", V(7.2, 0.6, -3.9) },
 	} :: { [string]: { any } },
 
-	Colour = {
-		Core = rgb(205, 255, 255), Energy = rgb(0, 225, 255), Deep = rgb(0, 120, 255),
-		Eye = rgb(60, 255, 224), Gold = rgb(255, 176, 16), Hot = rgb(255, 244, 196),
-		Water = rgb(196, 240, 255), Light = rgb(60, 214, 255),
-	},
+	Looks = Looks,
 	-- Drawn for Lunara in Task 11B: white, with the shape in the alpha. A beam or trail runs up a picture, not across it.
 	Pictures = {
 		Flow = "rbxassetid://140464009145940", Star = "rbxassetid://82610478246309",
@@ -52,7 +64,7 @@ return table.freeze({
 	Trail = { Tail = 3.6, Whisker = 1.6 }, -- seconds
 	Surge = { Every = 20, Jitter = 7, Lasts = 3.4 }, -- a shockwave each 13 to 27 seconds
 	Wave = 20, -- how often widths and colours change each second
-	Detail = { Near = 4.5, Far = 10, Rich = 1 }, -- distance in dragon lengths; how many may have everything
+
 
 	-- Pro Sound Effects, from Roblox's own library. A bamboo flute an octave and more down, in a long echo, is its voice.
 	Sound = {

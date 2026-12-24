@@ -93,8 +93,9 @@ local function lift(frames: { [string]: CFrame }, scale: number, wing: number, t
 	end
 end
 
--- `root` faces -Z at the resting height. `turning` is radians a second, for the lean. Returns how open the wings are, 0 to 1.
-function Body.pose(rig: Rig, root: CFrame, t: number, turning: number, calm: boolean): number
+-- `root` faces -Z at the resting height. `turning` is radians a second, for the lean. `flare` is the seconds since a flare
+-- began, for a reveal that has its own. Returns how open the wings are, 0 to 1.
+function Body.pose(rig: Rig, root: CFrame, t: number, turning: number, calm: boolean, flare: number?): number
 	local frames, scale = rig.frames, rig.scale
 	if calm then
 		Pose.sample(root, rig.width, 0, 0, frames)
@@ -103,7 +104,7 @@ function Body.pose(rig: Rig, root: CFrame, t: number, turning: number, calm: boo
 	end
 	local pace = math.sqrt(1 / scale) -- a 90 stud creature takes 7 seconds for a stroke, a 30 stud one 4
 	local beat = t * pace * math.pi / 2
-	local since = Body.sinceFlare(t) * (0.45 + 0.55 * pace)
+	local since = flare or Body.sinceFlare(t) * (0.45 + 0.55 * pace)
 	local gather = smooth(0, 1.3, since) * smooth(2.3, 1.3, since)
 	local open = smooth(1.4, 2.5, since) * smooth(6.2, 4, since)
 	local lean = math.clamp(turning * 1.4, -0.4, 0.4)

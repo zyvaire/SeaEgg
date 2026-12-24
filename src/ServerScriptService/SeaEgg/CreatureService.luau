@@ -4,6 +4,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
+local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
+local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local BaseService = require(script.Parent.BaseService)
@@ -36,7 +38,21 @@ function CreatureService.circles(player: Player): { PlacementRules.Circle }
 	return circles
 end
 
-function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
+-- The giants swimming in a player's reef now, for finding open water.
+function CreatureService.swimmers(player: Player): { ExoticRoute.Swimmer }
+	local list = {}
+	for _, creature in CreatureService.placed(player) do
+		local part = parts[creature.id]
+		local berth = part and part:GetAttribute("Berth") :: number?
+		if berth then
+			table.insert(list, { species = creature.species, size = creature.size, berth = berth })
+		end
+	end
+	return list
+end
+
+-- `berth` is where a giant swims (ExoticRoute). It keeps it until it is picked up or its owner leaves.
+function CreatureService.show(base: BaseService.Base, creature: Items.Creature, berth: number?)
 	local spot = creature.placement
 	if not spot or parts[creature.id] then
 		return
@@ -59,6 +75,9 @@ function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
 	part:SetAttribute("Radius", Items.radius(creature))
 	part:SetAttribute("X", spot.x)
 	part:SetAttribute("Z", spot.z)
+	if ExoticConfig.Kinds[creature.species] then
+		part:SetAttribute("Berth", berth or 0)
+	end
 	part:AddTag("SeaEggCreature")
 	parts[creature.id] = part
 	part.Destroying:Once(function()

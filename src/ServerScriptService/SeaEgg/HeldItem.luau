@@ -32,13 +32,16 @@ function HeldItem.attach(character: Model, item: Items.Item, name: string, sourc
 	end
 	local height = SizeConfig.ById[item.size].carryHeight
 	model:ScaleTo(model:GetScale() * height / model:GetExtentsSize().Y)
+	if item.kind == "Creature" then
+		ItemModels.fit(model, item.species, "held")
+	end
 	-- Bigger things sit farther forward and lower, out of the middle of the view.
 	local extra = height - 2.5
 	local middle = holder.CFrame * EggConfig.CarryOffset * CFrame.new(0, extra * 0.6, -extra * 0.55)
 	if item.kind == "Creature" then
 		middle *= CFrame.Angles(math.rad(66), 0, 0) -- looks ahead past the leaning diver
 	end
-	local box = model:GetBoundingBox()
+	local box = CFrame.new(model:GetBoundingBox().Position) * model:GetPivot().Rotation -- the way it faces, whatever its mesh does
 	model:PivotTo(middle * box:ToObjectSpace(model:GetPivot()))
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

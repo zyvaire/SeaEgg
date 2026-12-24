@@ -62,6 +62,7 @@ PlacementRules.Reasons = {
 	Creature = "Too close to another creature",
 	Outside = "Go to your own reef first",
 	Far = "Swim closer to that spot",
+	Water = "No open water left for one this big. Pick up another giant first",
 	Full = "Your reef is full. Pick up a creature first",
 }
 

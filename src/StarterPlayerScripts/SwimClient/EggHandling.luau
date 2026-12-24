@@ -97,6 +97,8 @@ local function mask(model: Instance)
 		if part:IsA("BasePart") and not parts[part] then
 			parts[part] = part.LocalTransparencyModifier
 			part.LocalTransparencyModifier = 1
+		elseif part:IsA("Beam") or part:IsA("ParticleEmitter") or part:IsA("Light") then
+			(part :: any).Enabled = false -- the light on an exotic egg; the copy in hand has its own
 		end
 	end
 end
@@ -107,6 +109,11 @@ local function unmask(model: Instance?)
 		masked[model] = nil
 		for part, before in parts do
 			part.LocalTransparencyModifier = before
+		end
+		for _, thing in model:GetDescendants() do
+			if thing:IsA("Beam") or thing:IsA("ParticleEmitter") or thing:IsA("Light") then
+				(thing :: any).Enabled = true
+			end
 		end
 	end
 end

@@ -1,5 +1,5 @@
 --!strict
--- Every number and colour of the Lunara showcase (Task 11B). Display only: no egg, odds, income or save uses this.
+-- How Lunara moves and glows. Its sizes, egg and value are in ExoticConfig, EggConfig and CreatureConfig.
 -- Studs are written for a creature 30 studs wide and grow with it.
 local rgb = Color3.fromRGB
 local V = Vector3.new
@@ -85,8 +85,7 @@ local Looks: { [string]: Look } = {
 }
 
 return table.freeze({
-	Tag = "LunaraStage", -- a stage part: the creature floats above it, facing its -Z
-	Order = { "Normal", "Silver", "Golden", "Diamond", "Rainbow", "Abyssal" },
+
 	Looks = Looks,
 	Mesh = 30, -- how wide the supplied mesh is
 
@@ -109,12 +108,10 @@ return table.freeze({
 	end,
 
 	Motion = {
-		Turn = 0.3, TurnSpeed = 0.16, -- hovering: how far it looks round, and how fast
-		Glide = 0.2, -- gliding: widths a second
+
 		Every = 22, Jitter = 7, -- a wing flare and surge each 15 to 29 seconds
 	},
-	-- Distance in creature widths. Beyond Far it is only the body, the halo and one bold current.
-	Detail = { Near = 5, Far = 13, Rich = 2 }, -- Rich: this many of the nearest may have full effects
+
 	Ribbon = { Nodes = 14, Wave = 20 }, -- arcs round the orbit, and how often their widths change each second
 	Wake = { Nodes = 5, Step = 0.34 }, -- seconds between the points of a wingtip wake
 })

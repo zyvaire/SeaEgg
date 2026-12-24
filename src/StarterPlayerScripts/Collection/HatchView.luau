@@ -1,6 +1,7 @@
 --!strict
 -- The hatch, played in the world for everyone nearby: the egg shakes, splits along its seams, bursts, and the
--- creature swells out of it with its name. Under a second to the creature. No camera or control is ever taken.
+-- creature swells out of it with its name. HatchDirector plays the owner's own hatches; this is what other divers
+-- see, and what the owner gets with reduced or no effects. No camera or control is taken here.
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
@@ -16,6 +17,8 @@ local ItemModels = require(shared:WaitForChild("ItemModels"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 local EggEffects = require(script.Parent.Parent:WaitForChild("EggClient"):WaitForChild("EggEffects"))
+local HatchCollapse = require(script.Parent:WaitForChild("HatchCollapse"))
+local HatchDirector = require(script.Parent:WaitForChild("HatchDirector"))
 local HatchSpectacle = require(script.Parent.HatchSpectacle)
 local MutationFx = require(script.Parent.MutationFx)
 
@@ -76,8 +79,12 @@ function HatchView.start()
 	-- A skin that is still downloading would leave the first creature of its kind invisible for a moment.
 	task.spawn(function()
 		local first: {Instance} = {}
-		local sample = script:FindFirstChild("AbyssalBloom")
-		if sample and sample:IsA("Sound") and sample.SoundId ~= "" then table.insert(first, sample) end
+		for _, name in { "AbyssalBloom", "AbyssalCollapse", "AbyssalSupernova" } do
+			local sample = script:FindFirstChild(name)
+			if sample and sample:IsA("Sound") and sample.SoundId ~= "" then
+				table.insert(first, sample)
+			end
+		end
 		for _, mutation in MutationConfig.List do
 			table.insert(first, ItemModels.creature("SunnyPuff", "Normal", mutation.id))
 		end
@@ -102,7 +109,28 @@ local function wait(untilTime: number, run: (t: number) -> boolean?) -- returnin
 	end
 end
 
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Creatures already living within `reach` of a spot.
+local function arrivals(at: Vector3, reach: number): number
+	local count = 0
+	for _, part in CollectionService:GetTagged("SeaEggCreature") do
+		if part:IsA("BasePart") and (part.Position - at).Magnitude < reach then
+			count += 1
+		end
+	end
+	return count
+end
+
 local stage: { at: Vector3, radius: number }? = nil -- where this player's own reveal is running
+
+-- True while the camera is away on the cinematic. Placing waits until it is back.
+function HatchView.filming(): boolean
+	return HatchDirector.filming()
+end
 
 -- True while a creature is being revealed here. The placement preview keeps out of its way until then.
 function HatchView.covers(at: Vector3, radius: number): boolean
@@ -113,11 +141,17 @@ function HatchView.play(hatch: Hatch)
 	if (workspace.CurrentCamera.CFrame.Position - hatch.at.Position).Magnitude > SEEN_WITHIN then
 		return
 	end
+	local own = if hatch.owner == Players.LocalPlayer.UserId then { at = hatch.at.Position, radius = 4 * SizeConfig.ById[hatch.size].scale } else nil
+	stage = own or stage
+	if own and HatchDirector.play(hatch, shells[hatch.egg] or {}) then
+		if stage == own then
+			stage = nil
+		end
+		return
+	end
 	local calm = GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("SeaEggHatchFX") == "Reduced"
 	local mutation = MutationConfig.ById[hatch.mutation]
 	local scale = SizeConfig.ById[hatch.size].scale
-	local own = if hatch.owner == Players.LocalPlayer.UserId then { at = hatch.at.Position, radius = 4 * scale } else nil
-	stage = own or stage
 	local egg = ItemModels.egg(hatch.egg, hatch.size)
 	egg:PivotTo(hatch.at)
 	egg.Parent = workspace
@@ -127,7 +161,7 @@ function HatchView.play(hatch: Hatch)
 	local folder = Instance.new("Folder")
 	folder.Name = "HatchShell"
 	folder.Parent = workspace
-	Debris:AddItem(folder, 4)
+	Debris:AddItem(folder, 7)
 	-- The light show must never stop a hatch, so an error in it only turns it off.
 	local built, spectacle: any = pcall(HatchSpectacle.new, folder, hatch, middle.Position, scale)
 	if not built then
@@ -135,7 +169,20 @@ function HatchView.play(hatch: Hatch)
 		spectacle = nil
 	end
 	local lift = if spectacle then spectacle.lift else 0
+	-- A full Abyssal hatch builds up for longer and bursts from the black hole instead of the egg.
+	local collapse: ((t: number) -> ())? = nil
+	if hatch.mutation == "Abyssal" and spectacle and not calm then
+		collapse = HatchCollapse.new(folder, hatch, scale)
+	end
+	local lead = if collapse then HatchCollapse.Lead else 0.52
+	local began = os.clock()
 	local function draw(seconds: number, centre: Vector3) -- seconds from the burst
+		if collapse then
+			collapse(os.clock() - began)
+			if seconds < 0 then
+				return
+			end
+		end
 		if spectacle then
 			local drawn, problem = pcall(spectacle.draw, seconds, centre)
 			if not drawn then
@@ -157,7 +204,7 @@ function HatchView.play(hatch: Hatch)
 	light.Parent = body
 	-- Optional preloaded audio template. Keep the existing sound set as a fallback.
 	local custom = false
-	local sample = script:FindFirstChild("AbyssalBloom")
+	local sample = script:FindFirstChild(if collapse then "AbyssalCollapse" else "AbyssalBloom")
 	if hatch.mutation == "Abyssal" and sample and sample:IsA("Sound") and sample.SoundId ~= "" and sample.IsLoaded then
 		local at = Instance.new("Attachment")
 		at.Parent = workspace.Terrain
@@ -209,10 +256,42 @@ function HatchView.play(hatch: Hatch)
 
 	-- 3. Burst. The creature swells out while the shell drifts away.
 	egg:Destroy()
+	local release = middle
+	if collapse then
+		release = CFrame.new(hatch.at.Position + Vector3.yAxis * HatchCollapse.height(scale)) * middle.Rotation
+		local cut = false
+		local sizes = {}
+		for i, piece in pieces do
+			sizes[i] = piece.part.Size
+		end
+		local before = arrivals(hatch.at.Position, 5 * scale)
+		wait(lead - 0.52, function(t): boolean?
+			local now = 0.52 + t * (lead - 0.52)
+			local out, inward = smooth((now - 0.52) / 0.63), smooth((now - 1.94) / 0.39)
+			for i, piece in pieces do
+				local angle = i * 2.4 + now * 3.5
+				local target = hatch.at.Position + Vector3.new(5 * math.cos(angle), 3.4 + 1.2 * math.sin(angle * 1.4 + i), 5 * math.sin(angle)) * scale
+				local from = middle * (piece.offset + piece.out * 0.16 * scale)
+				piece.part.CFrame = CFrame.new(from.Position:Lerp(target, out):Lerp(release.Position, inward)) * from.Rotation * CFrame.Angles(now * out * 4, i * out, now * out * 2)
+				piece.part.Size = sizes[i] * (1 - 0.5 * out) * (1 - 0.93 * inward)
+			end
+			core.Transparency = math.clamp((now - 0.6) / 0.15, 0, 1)
+			draw(now - lead, middle.Position)
+			cut = arrivals(hatch.at.Position, 5 * scale) > before
+			return cut
+		end)
+		if cut then -- its owner has already put it down here
+			folder:Destroy()
+			return
+		end
+		for i, piece in pieces do
+			piece.part.Size = sizes[i] * 0.5
+		end
+	end
 	if not custom then
 		local soundAt = Instance.new("Attachment")
 		soundAt.Parent = workspace.Terrain
-		soundAt.WorldPosition = middle.Position
+		soundAt.WorldPosition = release.Position
 		Debris:AddItem(soundAt, 5)
 		EggEffects.play("Hatch", soundAt)
 		if mutation.fanfare > 0 then
@@ -229,7 +308,7 @@ function HatchView.play(hatch: Hatch)
 	shine.Brightness = 1.2
 	shine.Parent = creature.PrimaryPart
 	creature:ScaleTo(full * 0.25)
-	creature:PivotTo(middle)
+	creature:PivotTo(release)
 	creature.Parent = workspace
 	local spin = {}
 	local view = workspace.CurrentCamera.CFrame
@@ -249,14 +328,14 @@ function HatchView.play(hatch: Hatch)
 			local out = piece.out * scale * (if calm then 1.1 else 5.5) * (1 - math.exp(-3.2 * t))
 			local fall = Vector3.new(0, 1.6 * t - 2.4 * t * t, 0)
 			local turn = if calm then Vector3.zero else spin[i] * t
-			piece.part.CFrame = middle * CFrame.new(out) * piece.offset * CFrame.Angles(turn.X, turn.Y, turn.Z) + fall
+			piece.part.CFrame = release * CFrame.new(out) * piece.offset * CFrame.Angles(turn.X, turn.Y, turn.Z) + fall
 			piece.part.Transparency = math.clamp((t - 0.5) / 0.7, 0, 1)
 		end
 	end
 	wait(0.38, function(t)
 		local back = if calm then t else 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2 -- overshoots a little, then settles
 		creature:ScaleTo(full * (0.25 + 0.75 * back))
-		creature:PivotTo(middle:Lerp(rest, 1 - (1 - t) ^ 2))
+		creature:PivotTo(release:Lerp(rest, 1 - (1 - t) ^ 2))
 		core.Transparency = math.min(1, t * 3)
 		draw(t * 0.38, creature:GetPivot().Position)
 		drift(t * 0.38)

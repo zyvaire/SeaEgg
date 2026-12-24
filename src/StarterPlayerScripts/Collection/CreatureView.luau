@@ -27,14 +27,16 @@ local EVERY = { 1, 2, 4 } -- frames between two moves, by stage
 local UNSEEN = 8 -- the same while it is out of the picture
 local JUDGE = 0.2 -- seconds between two looks at who is drawn
 local GONE_IN, BACK_IN = 0.6, 0.45 -- seconds a creature takes to fade away and to come back
-local DETAIL_WITHIN = 46 -- the whole label
-local EARNED_WITHIN = 75 -- the name and what is waiting; farther out only the name
-local NAME_WITHIN = 110
-local DETAIL_MOST = 3 -- whole labels at once; the rest keep a name
-local NAME_MOST = 8
-local DETAIL_MOST_SMALL, NAME_MOST_SMALL = 2, 5 -- the same on a phone
+-- Labels: everything about the one the diver means, the name and what is waiting for a few close by, only the name for a few
+-- farther out, nothing for the rest. Aiming at any creature brings its whole label.
+local TARGET_WITHIN, TARGET_ASIDE = 75, 0.24 -- studs, and radians from the mouse or the middle of the view
+local CLOSE_WITHIN, NAME_WITHIN = 34, 70
+local CLOSE_MOST, NAME_MOST = 2, 3
+local CLOSE_MOST_SMALL, NAME_MOST_SMALL = 1, 1 -- on a phone
+local SIGHT_MOST = 12 -- looks per ranking at whether a cliff is in between
 local HINTS = 3 -- collections after which nobody needs telling how
 local LIFT_MOST = 110 -- pixels a name may move up to stay clear of its neighbours
+local TARGET_LIFT = 280 -- the same for the whole label of the one meant, which may have to clear the diver
 local CHEER_FOR = 0.9
 local EDGE = 4 -- pixels between a label and the edge of the screen, and between two labels
 local FOLLOW_MOST = 90 -- pixels a creature may be past the top or bottom of the screen and keep its label in sight
@@ -90,6 +92,9 @@ local focused: Living? = nil -- the one its owner means now
 local holding = false -- its prompt is being held, so it must not change hands
 local lifted: string? = nil -- the one being moved
 CreatureView.placing = false -- a preview is out
+CreatureView.atStation = false -- its prompt comes first
+local target: Living? = nil -- the one with the whole label, anybody's
+local quiet: { { at: Vector3, till: number } } = {} -- places where something else is to be looked at
 
 ------------------------------------------------------------------ room to move
 -- Neighbours share the space between them, so their paths can never cross. Out on a trip a creature turns every way, so its
@@ -219,10 +224,10 @@ local function add(part: Instance)
 		sparkles = if sparks then sparks.Rate else 0,
 		view = { away = 0, long = math.max(body.Size.X, body.Size.Y, body.Size.Z), giant = false, own = read("Owner") == player.UserId, inView = true, drawn = true, rank = 0 },
 		model = model,
-		label = Labels.creature(body, {
+		label = Labels.creature({
 			species = read("Species"), rarity = read("Rarity"), mutation = read("Mutation"),
-			size = read("Size"), income = read("Income"), own = read("Owner") == player.UserId,
-		}, body.Size.Y / 2 + 0.6, NAME_WITHIN),
+			size = read("Size"), weight = read("Weight") or 0, income = read("Income"), own = read("Owner") == player.UserId,
+		}, body.Size.Y / 2 + 0.6),
 		bubbles = bubbles,
 		sparks = sparks,
 		prompt = prompt,
@@ -260,6 +265,9 @@ local function remove(part: Instance)
 		living[part] = nil
 		if creature == focused then
 			focused, holding = nil, false
+		end
+		if creature == target then
+			target = nil
 		end
 		creature.label.gui:Destroy()
 		creature.model:Destroy()
@@ -457,18 +465,22 @@ end
 -- In a crowd many of the player's own creatures are in reach at once. Only one has a prompt: the one under the mouse, or in
 -- the middle of the view, among those near the diver.
 local looked = 0
+local function aiming(camera: Camera): Ray
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		return camera:ViewportPointToRay(mouse.X, mouse.Y)
+	end
+	return Ray.new(camera.CFrame.Position, camera.CFrame.LookVector)
+end
+
 local function focus(camera: Camera)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local best: Living?, least = nil, math.huge
 	-- A phone has no room for this prompt next to the buttons for placing.
 	local crowded = CreatureView.placing and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	if root and not lifted and not crowded and not player:GetAttribute("CarriedEgg") then
-		local ray = Ray.new(camera.CFrame.Position, camera.CFrame.LookVector)
-		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-			local mouse = UserInputService:GetMouseLocation()
-			ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-		end
+	if root and not lifted and not crowded and not CreatureView.atStation and not player:GetAttribute("CarriedEgg") then
+		local ray = aiming(camera)
 		for _, creature in living do
 			local prompt = creature.prompt
 			if prompt then
@@ -507,8 +519,8 @@ function CreatureView.focused(): string?
 end
 
 ------------------------------------------------------------------ labels
--- Close creatures, and the one being looked at, get the whole label. One that would cover a more important label
--- shrinks to its name, then moves up until it is clear. Only one with no room at all is left out. The same goes for the
+-- The one being looked at gets the whole label. One that would cover a more important label shrinks to its name, then moves up
+-- until it is clear. Only one with no room at all is left out. The same goes for the
 -- buttons and counters on the screen.
 local blocked: { Rect } = {} -- the controls, a little wider than they are
 local queue: { Living } = {} -- the labels in sight, most important first
@@ -546,16 +558,69 @@ local function room(view: Vector2, x: number, y: number, width: number, height: 
 	return nil
 end
 
+-- Whether a cliff or a fence is between the eye and a place. Fish, plants and divers do not count.
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.RespectCanCollide = true
+local function hidden(eye: Vector3, at: Vector3): boolean
+	return workspace:Raycast(eye, at - eye, sight) ~= nil
+end
+
+local function hushed(at: Vector3): boolean
+	for _, place in quiet do
+		if (at - place.at).Magnitude < 45 then
+			return true
+		end
+	end
+	return false
+end
+
+-- The one meant most, of anybody's. The one with the prompt if nothing is aimed at.
+local function aimedAt(camera: Camera): Living?
+	local ray = aiming(camera)
+	local way = ray.Direction.Unit
+	local best, least = nil :: Living?, math.huge
+	for _, creature in living do
+		local gap = creature.model:GetPivot().Position - ray.Origin
+		local away = gap.Magnitude
+		if away < TARGET_WITHIN and away > 1 then
+			local aside = math.acos(math.clamp(way:Dot(gap.Unit), -1, 1))
+			local score = aside * 40 + away * 0.35 - (if creature == target then 2.5 else 0)
+			if score < least and aside < TARGET_ASIDE + creature.view.long / 2 / away then
+				best, least = creature, score
+			end
+		end
+	end
+	return best or focused
+end
+
 local function rankLabels(camera: Camera, scale: number)
 	local eye = camera.CFrame
 	local ranked = {}
+	local now = os.clock()
+	for i = #quiet, 1, -1 do
+		if now > quiet[i].till then
+			table.remove(quiet, i)
+		end
+	end
+	if CreatureView.placing then -- the one being placed is what matters
+		target = nil
+		table.clear(queue)
+		for _, creature in living do
+			creature.label.level = 0
+		end
+		return
+	end
+	target = aimedAt(camera)
 	for _, creature in living do
 		local body = creature.model:GetPivot().Position
 		local gap = body - eye.Position
 		local away = gap.Magnitude
 		local facing = if away > 1 then gap.Unit:Dot(eye.LookVector) else 1
-		if away < NAME_WITHIN and facing > 0.2 and os.clock() >= creature.resting then
-			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level >= 3 then 0.85 else 1) * (if creature == focused then 0.2 else 1)
+		local within = if creature == target then TARGET_WITHIN + 20 else NAME_WITHIN * (if creature.label.level > 0 then 1.08 else 1)
+		if away < within and facing > 0.2 and now >= creature.resting and not hushed(body) then
+			-- One that has a label keeps it unless another is clearly closer, so they do not take turns.
+			local rank = if creature == target then 0 else away * (2.2 - 1.2 * facing) * (if creature.label.level > 0 then 0.85 else 1)
 			table.insert(ranked, { creature = creature, rank = rank, away = away, at = body })
 		else
 			creature.label.level = 0
@@ -567,30 +632,48 @@ local function rankLabels(camera: Camera, scale: number)
 	table.clear(queue)
 	local taken = table.clone(blocked)
 	local small = UiKit.compact()
-	local names, details = if small then NAME_MOST_SMALL else NAME_MOST, if small then DETAIL_MOST_SMALL else DETAIL_MOST
-	local shown, whole, view = 0, 0, camera.ViewportSize
+	local names, closest = if small then NAME_MOST_SMALL else NAME_MOST, if small then CLOSE_MOST_SMALL else CLOSE_MOST
+	local close, named, looks, view = 0, 0, 0, camera.ViewportSize
+	-- The diver keeps clear too.
+	local character = player.Character
+	sight.FilterDescendantsInstances = if character then { character } else {}
+	if character then
+		local middle = character:GetPivot().Position
+		local top, bottom = camera:WorldToViewportPoint(middle + Vector3.yAxis * 2.2), camera:WorldToViewportPoint(middle - Vector3.yAxis * 2.2)
+		if top.Z > 1 then
+			local half = math.abs(bottom.Y - top.Y) * 0.45
+			table.insert(taken, Rect.new(top.X - half, math.min(top.Y, bottom.Y), top.X + half, math.max(top.Y, bottom.Y)))
+		end
+	end
 	for _, entry in ranked do
 		local label = entry.creature.label
-		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
+		local top = camera:WorldToViewportPoint(entry.at + label.above)
 		local size = scale * CreatureView.labelScale(entry.away)
 		local function fits(level: number, most: number): Rect?
 			return room(view, top.X, top.Y, label.width(level) * size, label.height(level) * size, most, taken)
 		end
-		local level = if shown >= names then 0 elseif entry.away < DETAIL_WITHIN and whole < details then 3 elseif entry.away < EARNED_WITHIN then 2 else 1
-		if level == 3 and whole == 0 and collections < HINTS and (Shells.earned(entry.creature.part:GetAttribute("ItemId") :: string) or 0) >= 1 then
+		local mine = entry.creature == target
+		local level = if mine then 3 elseif entry.away < CLOSE_WITHIN and close < closest then 2 elseif named < names then 1 else 0
+		if level > 0 and not mine then
+			looks += 1
+			if looks > SIGHT_MOST or hidden(eye.Position, entry.at + label.above) then
+				level = 0
+			end
+		end
+		if level == 3 and collections < HINTS and (Shells.earned(entry.creature.part:GetAttribute("ItemId") :: string) or 0) >= 1 then
 			level = 4
 		end
 		local box: Rect? = nil
 		while level > 0 and not box do
-			box = fits(level, if level >= 3 then 0 else LIFT_MOST)
+			box = fits(level, if mine then TARGET_LIFT else LIFT_MOST)
 			level -= if box then 0 else 1
 		end
 		if box then
 			label.slide, label.lift = (box.Min.X + box.Max.X) / 2 - top.X, top.Y - box.Max.Y
 			table.insert(queue, entry.creature)
 			table.insert(taken, box)
-			shown += 1
-			whole += if level >= 3 then 1 else 0
+			close += if level == 2 then 1 else 0
+			named += if level == 1 then 1 else 0
 		end
 		label.level = level
 	end
@@ -607,11 +690,12 @@ local function keepApart(camera: Camera)
 		if height <= 0 then
 			return
 		end
-		local at = camera:WorldToViewportPoint(creature.model:GetPivot().Position + label.gui.StudsOffsetWorldSpace)
+		local at = camera:WorldToViewportPoint(creature.model:GetPivot().Position + label.above)
 		local slide, lift = label.at()
-		local box = if at.Z > 0 then room(view, at.X + slide, at.Y - lift, width, height, LIFT_MOST, taken) else nil
+		local box = if at.Z > 0 then room(view, at.X + slide, at.Y - lift, width, height, if creature == target then TARGET_LIFT else LIFT_MOST, taken) else nil
 		if box then
 			label.move((box.Min.X + box.Max.X) / 2 - at.X, at.Y - box.Max.Y)
+			label.put(at)
 			table.insert(taken, box)
 		else
 			label.hide()
@@ -624,10 +708,26 @@ local function keepApart(camera: Camera)
 		end
 	end
 	for _, creature in living do -- the ones folding away
-		if creature.label.level == 0 and creature.view.away < NAME_WITHIN + 30 and creature.label.gui.Enabled then
+		if creature.label.level == 0 and creature.label.gui.Visible then
 			place(creature)
 		end
 	end
+end
+
+-- No names near this place for a while: an egg is opening there.
+function CreatureView.hush(at: Vector3, seconds: number)
+	table.insert(quiet, { at = at, till = os.clock() + seconds })
+end
+
+-- For tests and reviews: how many labels are out, by how much they say.
+function CreatureView.labels(): { [number]: number }
+	local count = { [1] = 0, [2] = 0, [3] = 0, [4] = 0 }
+	for _, creature in living do
+		if creature.label.level > 0 then
+			count[creature.label.level] += 1
+		end
+	end
+	return count
 end
 
 function CreatureView.labelScale(away: number): number
@@ -667,7 +767,7 @@ function CreatureView.update(dt: number)
 	if filming then -- no names over a hatch
 		table.clear(queue)
 		for _, creature in living do
-			if creature.label.gui.Enabled then
+			if creature.label.gui.Visible then
 				creature.label.hide()
 			end
 			creature.label.level = 0
@@ -711,7 +811,7 @@ function CreatureView.update(dt: number)
 				paint(creature, clear)
 			end
 		end
-		if away < NAME_WITHIN + 30 or creature.label.gui.Enabled then
+		if creature.label.level > 0 or creature.label.gui.Visible then
 			creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
 		end
 		if (frame + index) % 10 == 0 and creature.veil == 0 then

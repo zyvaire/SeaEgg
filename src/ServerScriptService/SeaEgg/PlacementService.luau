@@ -13,6 +13,7 @@ local ReefCapacity = require(shared:WaitForChild("ReefCapacity"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local BaseService = require(script.Parent.BaseService)
 local CreatureService = require(script.Parent.CreatureService)
+local GuideService = require(script.Parent.GuideService)
 local HatchService = require(script.Parent.HatchService)
 local InventoryService = require(script.Parent.InventoryService)
 
@@ -49,12 +50,13 @@ end
 ------------------------------------------------------------------ coming back
 -- Checks saved spots before anything else sees the items. Every reef has the same layout, so any will do for a player who
 -- is still waiting for theirs. A creature whose spot no longer works goes to the bag, however full that is.
-function PlacementService.settle(player: Player, items: { Items.Item })
+-- `room` is how many may live there.
+function PlacementService.settle(player: Player, items: { Items.Item }, room: number?)
 	local base = BaseService.getBase(player) or BaseService.getBases()[1]
 	local ground = groundOf(base)
 	local circles: { PlacementRules.Circle } = {}
 	local giants: { Items.Creature } = {}
-	local most = ReefCapacity.limit()
+	local most = room or ReefCapacity.limit()
 	for _, item in items do
 		if item.kind == "Creature" and item.placed then
 			local spot = item.placement :: Items.Placement
@@ -143,6 +145,7 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 	end
 	InventoryService.setPlacement(player, id, { x = px, z = pz, yaw = turn, lane = berth })
 	CreatureService.show(base, item)
+	GuideService.happened(player, "Settled")
 	return true, nil
 end
 

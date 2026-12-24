@@ -6,16 +6,19 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 
+local ReefCapacity = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("ReefCapacity"))
 local BaseService = require(script.Parent.BaseService)
 local CollectionIndex = require(script.Parent.CollectionIndex)
 local Config = require(script.Parent.DataConfig)
 local CreatureIncomeService = require(script.Parent.CreatureIncomeService)
 local EconomyService = require(script.Parent.EconomyService)
+local GuideService = require(script.Parent.GuideService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlacementService = require(script.Parent.PlacementService)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local ProfileStore = require(script.Parent.ProfileStore)
 local StoreAdapters = require(script.Parent.StoreAdapters)
+local UpgradeService = require(script.Parent.UpgradeService)
 
 type Welcome = { amount: number, away: number, share: number, limit: number? }
 type Visit = {
@@ -58,7 +61,7 @@ end
 -- services no longer know the player, so an empty profile can never be written over a full one.
 local function snapshot(visit: Visit): ProfileSchema.Data?
 	local player, before = visit.player, visit.data
-	if not before or not InventoryService.loaded(player) or not EconomyService.loaded(player) or not CreatureIncomeService.loaded(player) then
+	if not before or not InventoryService.loaded(player) or not EconomyService.loaded(player) or not CreatureIncomeService.loaded(player) or not UpgradeService.loaded(player) or not GuideService.loaded(player) then
 		return nil
 	end
 	local at = now()
@@ -68,6 +71,8 @@ local function snapshot(visit: Visit): ProfileSchema.Data?
 		economy = EconomyService.export(player) :: any,
 		income = CreatureIncomeService.export(player, at) :: any,
 		index = CollectionIndex.export(player) :: any,
+		upgrades = UpgradeService.export(player) :: any,
+		guide = GuideService.export(player) :: any,
 	} do
 		for key, value in saved do
 			data[section][key] = value
@@ -149,8 +154,10 @@ end
 local function begin(visit: Visit, loaded: ProfileStore.Loaded)
 	local player, data = visit.player, loaded.data
 	visit.data = data
-	PlacementService.settle(player, data.inventory.items)
+	PlacementService.settle(player, data.inventory.items, ReefCapacity.of(data.upgrades.levels))
 	InventoryService.import(player, data.inventory :: any)
+	UpgradeService.import(player, data.upgrades)
+	GuideService.import(player, data.guide, data.inventory.items)
 	CollectionIndex.import(player, data.index)
 	EconomyService.import(player, data.economy)
 	CreatureIncomeService.import(player, data.income, data.accounted)
@@ -261,11 +268,14 @@ function PlayerDataService.start(adapter: ProfileStore.Adapter?)
 		end,
 		random = math.random :: any,
 	})
-	InventoryService.onChanged(function(player)
+	local function touched(player: Player)
 		if visits[player] then
 			visits[player].changed = true
 		end
-	end)
+	end
+	InventoryService.onChanged(touched)
+	UpgradeService.onChanged(touched)
+	GuideService.onChanged(touched)
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
 	for _, player in Players:GetPlayers() do

@@ -68,7 +68,8 @@ local function arrange()
 	key.Text = if input == Enum.PreferredInput.Gamepad then prompt.GamepadKeyCode.Name:gsub("^Button", "") else prompt.KeyboardKeyCode.Name
 	badge.Visible = not touch
 	action.Text = prompt.ActionText:upper()
-	detail.Text = if prompt.ObjectText ~= "" then `Hold · {prompt.ObjectText}` else "Hold"
+	local how = if prompt.HoldDuration > 0 then "Hold" elseif touch then "Tap" else "Press"
+	detail.Text = if prompt.ObjectText ~= "" then `{how} · {prompt.ObjectText}` else how
 	edge.Color = if prompt.Name == "PickUp" then UiKit.Teal else UiKit.Amber
 	fill.BackgroundColor3 = edge.Color
 	local left = if touch then 20 else HEIGHT + 4

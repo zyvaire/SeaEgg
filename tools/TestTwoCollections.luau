@@ -348,7 +348,7 @@ local ok, problem = pcall(function()
 	workspace:SetAttribute("SeaEggCapacity", 6)
 	b = rejoin(saved, a)
 	check("20 placed, limit back to six", count(b).placed == 6 and count(b).all == before + 1, text(b))
-	workspace:SetAttribute("SeaEggCapacity", nil)
+	workspace:SetAttribute("SeaEggCapacity", 20)
 	saved = gone(b)
 	b = rejoin(saved, a)
 	check("and allowed again: six placed, all owned", count(b).placed == 6 and count(b).all == before + 1, text(b))
@@ -485,6 +485,8 @@ return function()
 	assert(game.PlaceId == 94619572429072, "the development place only")
 	local kept = workspace:GetAttribute("SeaEggStore")
 	workspace:SetAttribute("SeaEggStore", "Mock")
+	local limit = workspace:GetAttribute("SeaEggCapacity")
+	workspace:SetAttribute("SeaEggCapacity", 20) -- without buying the room first
 	local server = Instance.new("Script")
 	server.Name = "ZZ_TwoPlayers"
 	server.Source = SERVER
@@ -499,5 +501,6 @@ return function()
 	server:Destroy()
 	client:Destroy()
 	workspace:SetAttribute("SeaEggStore", kept)
+	workspace:SetAttribute("SeaEggCapacity", limit)
 	return tostring(result), ok
 end

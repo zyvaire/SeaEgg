@@ -1,8 +1,63 @@
 # Sea Egg | Handoff
 
-Current task: 12K, larger collections. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12L, economy and upgrades. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12L | Economy, upgrades, first steps · 2026-12-24
+
+Branch `task/12l-economy-progression`. Pull request base: `task/12k-expanded-collections`. Started from **version 291**, which is also the **rollback point**. Saved as **version 308**. Not published, not merged. Use only 291 or 308: the versions between them may hold test tools.
+
+### What changed
+
+- **Shells buy things.** Reef Room 6 to 20 creatures, Swim Speed up to +20%, Carry Strength up to half of the slowdown gone. The server checks every purchase. **Buying works in Studio only.** The clearer names and collecting numbers are not behind that switch.
+- **Both stations work**, with one panel for computer, phone and controller.
+- **First steps:** eight short steps for new players, can be skipped.
+- **Names over creatures:** fewer, clearer, none on top of each other, none while placing or hatching.
+- **Collecting:** shows what is waiting and adds up quick collections.
+- **Saving:** levels and steps are in the same record as the Shells. The save version did not change.
+- **Not changed:** creature income, multipliers, chances, guardians, art, light, map. Nothing was uploaded.
+- **Documents:** [how it works](Docs/Economy/Progression.md), [prices](Docs/Economy/Upgrade-Prices.md), [simulation](Docs/Economy/Balance-Simulation.md), [art needed](Docs/ArtDirection/Upgrade-Station-Requirements.md).
+
+Changed scripts: listed in [INSTALL.md](src/INSTALL.md) under Task 12L.
+
+### Observed
+
+- A first player without gifts bought the first upgrade after **3:00**, 3:46 and 4:16. A script steered.
+- 60 frames a second in every run. Eight reefs of 20: 676,000 triangles and 768 draw calls on the swim home, as in 12K.
+- With a Titanic egg and no upgrades, Ember Lion is escaped, King Puffer and Moon Manta catch the diver. With everything bought all three are escaped.
+
+### Simulated, not real players
+
+- First upgrade after 2.8 to 6.5 minutes. First extra room after 8.3 to 18.7.
+- Everything bought after 1.6 to 3.6 hours, 8.7 for an unlucky player.
+
+### Tests
+
+| Check | Result |
+|---|---|
+| `TestProgression`, two real clients | 33 of 33 |
+| `TestTwoCollections`, two real clients | All passed |
+| `TestTwoPlayers`, two real clients | 26 of 26 on the second run; the first had 1 failure while the computer was busy |
+| `TestPlayerData`, `TestReefLayouts`, `CheckReefRoutes` | 51 of 51, PASS, PASS |
+| Studio scripts equal to the repository | 151 of 151 |
+
+[All numbers and limits](Captures/12l-economy-progression/Measurements.md), [pictures and recordings](Captures/12l-economy-progression).
+
+### Still open
+
+- The bag of 40 fills after 1.4 to 3.1 hours (simulated) and creatures cannot be sold or let go. Collecting then stops.
+- Everything is bought within a few hours. After that Shells have no use.
+- The Beginner gets the first extra room after 18.7 minutes. The aim was 15.
+- With everything bought, King Puffer and Moon Manta stay about 30 studs behind.
+- Eight reefs of 20 are still 16,000 triangles over the aim.
+- Icons are words for now.
+
+### Not tested, needs a person or real equipment
+
+A real phone or tablet, a real controller, saving upgrades to the real data store, more than two real players, hours of real play.
+
+**Next task:** the owner and ChatGPT review the prices and decide what a full bag should lead to.
 
 ## 12K | Larger collections, free placement · 2026-12-24
 

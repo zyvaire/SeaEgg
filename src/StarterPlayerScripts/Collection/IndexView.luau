@@ -145,6 +145,15 @@ function IndexView.show(open: boolean)
 	end
 end
 
+-- How many different species have been hatched, as far as this screen has been told.
+function IndexView.kinds(): number
+	local count = 0
+	for _ in found do
+		count += 1
+	end
+	return count
+end
+
 function IndexView.update(new: Found)
 	found = new
 	render()

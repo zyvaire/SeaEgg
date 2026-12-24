@@ -17,7 +17,8 @@ local ShellIcon = require(script.Parent.ShellIcon)
 local Shells = require(script.Parent.Shells)
 
 local POOL = 18
-local TEXTS = 6
+local TEXTS = 3
+local MERGE = 0.8 -- seconds in which the next amount is added to the number already shown
 local POP_FOR = 0.24
 local GOLD = Color3.fromRGB(255, 214, 92)
 
@@ -25,7 +26,7 @@ type Flight = {
 	frame: Frame, scale: UIScale, busy: boolean, start: number, flight: number, from: Vector2, scatter: Vector2, bend: Vector2,
 	spin: number, size: number, worth: number, order: number,
 }
-type Text = { label: TextLabel, edge: UIStroke, scale: UIScale, start: number, at: Vector2, big: number }
+type Text = { label: TextLabel, edge: UIStroke, scale: UIScale, start: number, at: Vector2, big: number, sum: number }
 
 local CollectEffects = {}
 local player = Players.LocalPlayer
@@ -54,7 +55,8 @@ for i = 1, TEXTS do
 	label.Visible = false
 	local scale = Instance.new("UIScale")
 	scale.Parent = label
-	texts[i] = { label = label, edge = label:FindFirstChildOfClass("UIStroke") :: UIStroke, scale = scale, start = -10, at = Vector2.zero, big = 0 }
+	texts[i] = { label = label, edge = label:FindFirstChildOfClass("UIStroke") :: UIStroke, scale = scale, start = -10, at = Vector2.zero, big = 0, sum = 0 }
+	UiKit.keepClear(label) -- no name is written through it
 end
 
 local function rootAt(): Vector3
@@ -75,13 +77,19 @@ local function onScreen(at: Vector3): Vector2
 end
 
 local function write(amount: number, at: Vector2, big: number)
-	local oldest = texts[1]
+	local oldest, latest = texts[1], texts[1]
 	for _, text in texts do
-		if text.start < oldest.start then
-			oldest = text
-		end
+		oldest = if text.start < oldest.start then text else oldest
+		latest = if text.start > latest.start then text else latest
 	end
-	oldest.start, oldest.at, oldest.big = os.clock(), at, big
+	local now = os.clock()
+	if now - latest.start < MERGE then -- a sweep past many creatures is one growing number, not a cloud of them
+		latest.sum += amount
+		latest.start, latest.big = now - 0.14, math.max(latest.big, big)
+		latest.label.Text = `+{Format.short(latest.sum)}`
+		return
+	end
+	oldest.start, oldest.at, oldest.big, oldest.sum = now, at, big, amount
 	oldest.label.Text = `+{Format.short(amount)}`
 end
 

@@ -8,6 +8,7 @@ local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local BiomeConfig = require(shared:WaitForChild("BiomeConfig"))
 local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
 local EggConfig = require(shared:WaitForChild("EggConfig"))
+local GuideConfig = require(shared:WaitForChild("GuideConfig"))
 local Items = require(shared:WaitForChild("Items"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
@@ -23,6 +24,8 @@ export type Data = {
 	-- The order of the list is the order of the bag. `hotbar` has an item id per slot, "" for an empty one.
 	inventory: { version: number, items: { Items.Item }, hotbar: { string }? },
 	index: { version: number, found: { [string]: { [string]: boolean } } }, -- species ever hatched, and with which mutations
+	upgrades: { version: number, levels: { [string]: number }, spent: number }, -- levels bought with Shells
+	guide: { version: number, step: number }, -- the first steps of a new player; GuideConfig.Done once they are over
 	recovery: { Recovered },
 	-- Later systems add their own sections beside these. A section this code does not know is kept as it is.
 	[string]: any,
@@ -57,6 +60,8 @@ function ProfileSchema.fresh(now: number): Data
 		income = { version = 1, earned = {} },
 		inventory = { version = 1, items = {} },
 		index = { version = 1, found = {} },
+		upgrades = { version = 1, levels = {}, spent = 0 },
+		guide = { version = 1, step = 1 },
 		recovery = {},
 	} :: any
 end
@@ -178,6 +183,27 @@ function ProfileSchema.read(saved: any, userId: number, now: number): (Data?, st
 		if type(species) ~= "string" or type(page) ~= "table" then
 			data.index.found[species] = nil
 		end
+	end
+
+	-- Profiles from before there were upgrades have none, and start at the lowest level of each. A damaged level counts as none
+	-- bought. One too high, or of an upgrade the game does not know, stays as it is: UpgradeConfig.level never uses more than
+	-- there is. An older version of the game keeps the whole section untouched, so going back loses nothing.
+	if type(data.upgrades) ~= "table" or type(data.upgrades.levels) ~= "table" then
+		data.upgrades = { version = 1, levels = {}, spent = 0 }
+	end
+	local upgrades = data.upgrades
+	for id, level in upgrades.levels do
+		if type(id) ~= "string" or not finite(level) or level < 0 or level % 1 ~= 0 then
+			upgrades.levels[id] = nil
+		end
+	end
+	upgrades.version = if finite(upgrades.version) then upgrades.version else 1
+	upgrades.spent = if finite(upgrades.spent) then math.max(0, upgrades.spent) else 0
+	-- Whoever has played before gets no beginner's help.
+	local guide = data.guide
+	if type(guide) ~= "table" or not finite(guide.step) or guide.step < 1 or guide.step % 1 ~= 0 then
+		local new = #items == 0 and #recovery == 0 and economy.shells == 0 and economy.owed == 0 and next(data.index.found) == nil
+		data.guide = { version = 1, step = if new then 1 else GuideConfig.Done }
 	end
 
 	for id, amount in income.earned do

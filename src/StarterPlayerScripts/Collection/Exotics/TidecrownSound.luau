@@ -1,9 +1,9 @@
 --!strict
--- The dragon's voice: a low flute call in a long underwater echo with each shockwave, a rush of water behind it, and a
--- soft hum close by. Heard from where the dragon is.
+-- A giant's voice: a low call in a long underwater echo, a rush of water behind it, and a soft hum close by, heard from where
+-- it is. Tidecrown's flute with each shockwave, unless other sounds are given.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("TidecrownConfig"))
-local S = Config.Sound
+export type Sounds = typeof(Config.Sound)
 
 local Sound = {}
 export type Voice = { players: { AudioPlayer }, hum: AudioPlayer, wave: AudioPlayer, called: boolean, turn: number, on: boolean }
@@ -23,7 +23,8 @@ local function player(id: string, speed: number, volume: number, to: Instance, p
 	return new
 end
 
-function Sound.new(mesh: BasePart, length: number): Voice
+function Sound.new(mesh: BasePart, length: number, sounds: Sounds?): Voice
+	local S = sounds or Config.Sound
 	local out = Instance.new("AudioEmitter")
 	out:SetDistanceAttenuation({ [0] = 1, [length * 0.5] = 0.85, [length * 1.5] = 0.35, [length * 3.5] = 0 })
 	out.Parent = mesh

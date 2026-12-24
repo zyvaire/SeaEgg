@@ -32,8 +32,8 @@ return function()
 				size="Normal", mutation=mutation, level=1, income=200, weight=14, created=os.time(),
 				placed=true, placement={x=x,z=60,yaw=0}}
 		end
-		data.inventory.items = {pet("tc","Tidecrown","Golden",-22),pet("lu","Lunara","Rainbow",22)}
-		data.index.found = {Tidecrown={Golden=true}, Lunara={Rainbow=true}}
+		data.inventory.items = {pet("tc","Tidecrown","Golden",-22),pet("lu","Lunara","Rainbow",22),pet("ri","Riftfang","Abyssal",0)}
+		data.index.found = {Tidecrown={Golden=true}, Lunara={Rainbow=true}, Riftfang={Abyssal=true}}
 		data.economy.shells = 731
 		assert(store.save(first, data, true, stop))
 		local nextStore = create()
@@ -43,9 +43,11 @@ return function()
 		local d = back.data
 		local byId = {}
 		for _, item in d.inventory.items do byId[item.id] = item end
-		assert(#d.inventory.items == 2 and #d.recovery == 0)
+		assert(#d.inventory.items == 3 and #d.recovery == 0)
 		assert(byId.tc.species == "Tidecrown" and byId.lu.species == "Lunara")
 		assert(byId.tc.mutation == "Golden" and byId.lu.mutation == "Rainbow")
+		assert(byId.ri.species == "Riftfang" and byId.ri.mutation == "Abyssal" and byId.ri.placed and byId.ri.placement.x == 0)
+		assert(d.index.found.Riftfang.Abyssal)
 		assert(byId.tc.placed and byId.lu.placed and byId.tc.placement.x == -22 and byId.lu.placement.x == 22)
 		assert(d.index.found.Tidecrown.Golden and d.index.found.Lunara.Rainbow and d.economy.shells == 731)
 		assert(nextStore.save(second, d, true, stop))
@@ -57,5 +59,5 @@ return function()
 	if not clean then warn("QA cleanup failed",name,key,issue) end
 	assert(ok, tostring(problem))
 	assert(clean, "QA record cleanup failed")
-	return "PASS • real Studio store, two sessions, two placed pets, index and Shells, test key removed"
+	return "PASS • real Studio store, two sessions, three placed pets, index and Shells, test key removed"
 end

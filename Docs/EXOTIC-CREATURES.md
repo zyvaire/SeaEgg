@@ -15,12 +15,12 @@ A giant is a normal owned item: egg, steal, bag, hatch, place, income, save and 
 ## Steps
 
 1. **Creature model.** Put it in `ReplicatedStorage.SeaEgg.Models.Creatures`, named after the species. It needs a `PrimaryPart`, and its pivot must face -Z, the way it swims. `tools/PlaceExotics.luau` shows how the first two were made.
-2. **Egg model.** Put it in `ReplicatedStorage.SeaEgg.Models.Eggs`. One shell as `PrimaryPart`; lights and glints go inside the shell so they follow it into anyone's hands. Add it to `EGGS` in `tools/PlaceExotics.luau`; Tidecrown and Lunara use their own shells from `ServerStorage.ReefPolish`.
+2. **Egg model.** Put it in `ReplicatedStorage.SeaEgg.Models.Eggs`. One shell as `PrimaryPart`; lights and glints go inside the shell so they follow it into anyone's hands. Add it to `EGGS` in `tools/PlaceExotics.luau`; all three giants use their own shells from `ServerStorage.ReefPolish`. `PlaceExotics("NameEgg")` makes one egg and touches nothing else.
 3. **`EggConfig.Eggs`**: name, `species`, model. This is what makes the egg decide the species.
 4. **`CreatureConfig.Species`**: name, rarity, income, weight. Copy the Tidecrown row, `radius` and `motion = moored` included.
 5. **`ExoticConfig.Kinds`**: see below.
 6. **Test in Studio** with the Workspace attributes `SeaEggForceEgg`, `SeaEggForceSize`, `SeaEggForceMutation`, and `SeaEggStore = "Mock"`. They do nothing outside Studio. Remove them before saving.
-7. Only when the owner approves: add the egg to a spawn table. Neither giant is in one yet.
+7. Only when the owner approves: add the egg to a spawn table. No giant is in one yet.
 
 ## `ExoticConfig.Kinds`
 
@@ -37,7 +37,7 @@ A giant is a normal owned item: egg, steal, bag, hatch, place, income, save and 
 | `held`, `ghost` | Size in the hands and in the placement preview |
 | `skins`, `skinFolder`, `glow` | Mutation pictures, or SurfaceAppearances, and the colour of glowing parts |
 | `near`, `far` | Where full and simple effects end, in its own lengths |
-| `hatch` | `style` (`"Tide"` or `"Celestial"`), seconds until its owner gets it, and four colours |
+| `hatch` | `style` (`"Tide"`, `"Celestial"` or `"Rift"`), seconds until its owner gets it, and four colours |
 
 `ahead`, `behind`, `across`, `bends`, `up` and `down` are shares of its own length. **They keep it inside the fence.** Measure the moving body, not the resting one, and check every size in a corner reef.
 
@@ -53,7 +53,7 @@ Copy `Collection/Exotics/Tidecrown.luau`. A renderer has one function, `new(spec
 
 ## Hatch show of its own
 
-Add a function to `STYLES` in `Collection/HatchExotic.luau` and name it in `hatch.style`. It returns the egg's movement, the light, the creature's way out and the camera. Shell, shards, clean-up, Reduced Motion and other players' cameras are already handled.
+Add a function to `STYLES` in `Collection/HatchExotic.luau` and name it in `hatch.style`. `HatchRift.luau` shows one in a module of its own, built on `HatchStage`. It returns the egg's movement, the light, the creature's way out and the camera. Shell, shards, clean-up, Reduced Motion and other players' cameras are already handled.
 
 ## Limits for all of them
 

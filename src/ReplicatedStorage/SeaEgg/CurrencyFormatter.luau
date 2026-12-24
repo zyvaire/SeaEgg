@@ -20,12 +20,16 @@ function CurrencyFormatter.short(value: number): string
 	local step = math.floor(math.log10(value) / 3 + 1e-9)
 	if value / 1000 ^ step >= 1000 then
 		step += 1
+	elseif value < 1000 ^ step then -- 999,999,999 is not a billion yet
+		step -= 1
 	end
 	if step > #SUFFIXES then
 		return string.format("%.2e", value)
 	end
-	local lead = value / 1000 ^ step
-	return trimmed(lead, if step == 1 or lead >= 100 then 1 else 2) .. SUFFIXES[step]
+	-- Whole numbers divide exactly, so nothing just below a step is shown as having reached it.
+	local whole = math.floor(value + 1e-6)
+	local places = if step == 1 or whole / 1000 ^ step >= 100 then 1 else 2
+	return trimmed(math.floor(whole / (1000 ^ step / 10 ^ places)) / 10 ^ places, places) .. SUFFIXES[step]
 end
 
 -- 24,500 while it is easy to read, then the short form.

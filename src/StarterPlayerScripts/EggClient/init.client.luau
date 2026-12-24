@@ -19,6 +19,10 @@ local remotes = shared:WaitForChild("Remotes")
 local events = remotes:WaitForChild("EggEvent") :: RemoteEvent
 local dropRemote = remotes:WaitForChild("DropEgg") :: RemoteEvent
 
+local CATCHES: { [string]: number } = {} -- how near each guardian has to come
+for _, nest in Config.Nests do
+	CATCHES[nest.guardian.name] = nest.guardian.CatchRadius
+end
 local WARN_WITHIN = 45 -- studs from the guardian when the edges start to glow
 local GATE_HALF = 21 -- the open width of the shell arch, each side of the middle
 local GATE_AT = Vector3.new(0, 84, Config.SafeZ)
@@ -109,13 +113,24 @@ local function watch(body: Instance)
 	local at = (body:GetAttribute("NestAt") or body.Position) :: Vector3 + Vector3.new(0, 8, 0)
 	local sign, sub = busySign()
 	watched[body] = { body = body, sign = sign, sub = sub, at = at }
+	local before: string? = nil
 	body:GetAttributeChangedSignal("State"):Connect(function()
-		local state = body:GetAttribute("State")
+		local state = body:GetAttribute("State") :: string
+		local mine = body:GetAttribute("TargetUserId") == player.UserId
 		if state == "Waking" then
 			EggEffects.play("Wake", body)
+			if mine then
+				EggHud.note(`{body:GetAttribute("GuardianName") or "The guardian"} is waking up!`)
+			end
 		elseif state == "Lunging" then
 			EggEffects.play("Lunge", body)
+			if mine then
+				EggHud.shout("DODGE!", EggHud.Coral, 0.7)
+			end
+		elseif state == "Recovering" and before == "Lunging" and mine then
+			EggHud.shout("DODGED!", nil, 0.8)
 		end
+		before = state
 	end)
 end
 local function unwatch(body: Instance)
@@ -201,9 +216,9 @@ RunService:BindToRenderStep("SeaEggEscape", Enum.RenderPriority.Camera.Value + 2
 	local danger, lunging = 0, false
 	for _, w in watched do
 		if w.body:GetAttribute("TargetUserId") == player.UserId then
-			local guardian = Config.Nests.CoralReef.guardian
-			local gap = (w.body.Position - at).Magnitude - guardian.CatchRadius
-			danger = math.clamp(1 - gap / (WARN_WITHIN - guardian.CatchRadius), 0, 1)
+			local reach = CATCHES[w.body:GetAttribute("GuardianName") :: string] or 10
+			local gap = (w.body.Position - at).Magnitude - reach
+			danger = math.clamp(1 - gap / (WARN_WITHIN - reach), 0, 1)
 			lunging = w.body:GetAttribute("State") == "Lunging"
 		end
 	end

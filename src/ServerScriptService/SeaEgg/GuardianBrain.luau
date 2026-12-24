@@ -193,7 +193,13 @@ function GuardianBrain.step(self: GuardianBrain, dt: number)
 			end
 		elseif self.state == "Chasing" then
 			local over = math.max(0, now - self.chaseStarted - t.TireAfter)
-			self:swim(goal, math.max(t.ChaseSpeed, math.min(t.TireMax, t.ChaseSpeed + over * t.TireGain)), 6, dt)
+			local speed = math.max(t.ChaseSpeed, math.min(t.TireMax, t.ChaseSpeed + over * t.TireGain))
+			if t.Sprint and away > t.Sprint.beyond then
+				speed = math.max(speed, t.Sprint.speed)
+			elseif t.Keep and away < t.Keep then
+				speed = t.RecoverSpeed / 2
+			end
+			self:swim(goal, speed, 6, dt)
 			if away < t.LungeRange and now >= self.lungeReadyAt and self.nav:isClear(self.at, goal, 6) then
 				self.lunge = Vector3.zero
 				self:enter("Lunging")
@@ -223,7 +229,8 @@ function GuardianBrain.step(self: GuardianBrain, dt: number)
 			end
 		end
 		if self.state == "Chasing" or self.state == "Lunging" or self.state == "Recovering" then
-			if (there - self.at).Magnitude <= t.CatchRadius then
+			local reach = if self.state == "Lunging" then t.CatchRadius else t.TouchRadius or t.CatchRadius
+			if (there - self.at).Magnitude <= reach then
 				self.onCaught()
 			end
 		end

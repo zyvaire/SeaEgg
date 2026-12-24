@@ -20,6 +20,7 @@ holder.Name = "Shells"
 holder.BackgroundTransparency = 1
 holder.Parent = screen
 UiKit.fitCorner(screen, holder)
+UiKit.keepClear(holder)
 
 local shadow = Instance.new("Frame")
 shadow.Name = "Shadow"

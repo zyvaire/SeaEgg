@@ -94,6 +94,34 @@ function Body.pose(rig: Rig, along: number): number
 	return turn
 end
 
+-- Where the spine and the tail fin are `along` a path, for a dragon this long, worked out without making one. The body keeps
+-- its length and only turns, so in a hard turn it swings wider than the path it follows.
+function Body.trace(length: number, path: Path, along: number): { Vector3 }
+	local mesh = (ReplicatedStorage.SeaEgg:FindFirstChild("TidecrownModel") :: Model).PrimaryPart :: MeshPart
+	local bone = mesh:FindFirstChild("Skull") :: Bone
+	local skull, scale = bone.Position, length / Config.Mesh
+	local function at(behind: number): CFrame
+		local spot, bend = path(along - behind * scale)
+		return spot * CFrame.Angles(0, 0, Config.Lean * math.clamp(bend * length / Config.Hard, -1, 1))
+	end
+	local head = at(0)
+	local rest, body = bone.CFrame, head * AHEAD * bone.CFrame.Rotation
+	local before = head.Rotation
+	local trace = { head.Position }
+	for i = 1, SPINE do
+		bone = bone:FindFirstChild(string.format("Spine%02d", i)) :: Bone
+		rest *= bone.CFrame
+		local now = at(skull.X - rest.X).Rotation
+		body *= CFrame.new(bone.Position * scale) * BONE_BACK * AHEAD:Inverse() * before:Inverse() * now * AHEAD * BONE
+		before = now
+		trace[i + 1] = body.Position
+	end
+	for _, name in { "TailL", "TailR", "TailM" } do
+		table.insert(trace, body * (rest:Inverse() * convert(Config.Marks[name][2], 1) * scale))
+	end
+	return trace
+end
+
 function Body.stroke(rig: Rig, speed: number)
 	if rig.track and rig.stroke ~= speed then
 		rig.stroke = speed

@@ -1,7 +1,10 @@
 --!strict
 -- Dash, rise and dive buttons for touch players. Each button owns the finger that pressed it.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local UiKit = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("UiKit"))
 
 export type TouchControls = {
 	releaseAll: () -> (),
@@ -44,10 +47,10 @@ function TouchControls.start(bindings: { [string]: InputBinding }): TouchControl
 		button.BackgroundTransparency = 0.2
 		button.AutoButtonColor = false
 		button.Active = true -- the press never reaches the camera
-		button.Font = Enum.Font.GothamBold
+		button.FontFace = UiKit.Font
 		button.Text = label
 		button.TextColor3 = Color3.new(1, 1, 1)
-		button.TextSize = 16
+		button.TextSize = 18
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(1, 0)
 		corner.Parent = button
@@ -57,6 +60,7 @@ function TouchControls.start(bindings: { [string]: InputBinding }): TouchControl
 		stroke.Thickness = 3
 		stroke.Parent = button
 		button.Parent = gui
+		UiKit.keepClear(button)
 
 		local held: InputObject? = nil
 		local function release()

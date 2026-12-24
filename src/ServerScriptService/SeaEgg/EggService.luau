@@ -72,6 +72,7 @@ local function addPrompt(parent: Instance, action: string, object: string, hold:
 	prompt.HoldDuration = hold
 	prompt.MaxActivationDistance = reach
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by the client's PromptView
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY -- X is dash
 	prompt.PromptButtonHoldBegan:Connect(function(player)

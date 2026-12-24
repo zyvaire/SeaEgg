@@ -1,6 +1,7 @@
 --!strict
 -- Client only. The shared look of the collection screens: colours, rounded navy panels and outlined lettering.
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local UiKit = {
 	Navy = Color3.fromRGB(18, 44, 78),
@@ -75,6 +76,34 @@ function UiKit.fitCorner(screen: ScreenGui, frame: GuiObject, changed: ((room: n
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 	scale.Parent = frame
+end
+
+-- Buttons and counters that nothing in the world may be written over. `controls` is where the visible ones are now, in the
+-- same pixels as Camera:WorldToViewportPoint.
+local kept: { GuiObject } = {}
+local probe: ScreenGui? = nil
+function UiKit.keepClear(object: GuiObject)
+	table.insert(kept, object)
+end
+function UiKit.controls(): { Rect }
+	local origin = probe or UiKit.screen("Probe", Enum.ScreenInsets.DeviceSafeInsets, -10)
+	probe = origin
+	local list = {}
+	for _, object in kept do
+		local above: Instance? = object
+		while above and above:IsA("GuiObject") and above.Visible do
+			above = above.Parent
+		end
+		if above and above:IsA("ScreenGui") and above.Enabled then
+			local at = object.AbsolutePosition - origin.AbsolutePosition
+			table.insert(list, Rect.new(at, at + object.AbsoluteSize))
+		end
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then -- where the thumbstick appears
+		local view = origin.AbsoluteSize
+		table.insert(list, Rect.new(0, view.Y - 140, 150, view.Y))
+	end
+	return list
 end
 
 function UiKit.button(parent: Instance, name: string, text: string, size: UDim2): TextButton

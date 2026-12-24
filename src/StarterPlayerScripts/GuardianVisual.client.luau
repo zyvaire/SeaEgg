@@ -15,6 +15,7 @@ local ANIMATE_WITHIN = 260 -- studs; farther away it holds its pose
 local HIDE_BEYOND = 520
 local LOOP = 8 -- seconds; every wave in the pose repeats within this
 local FOLLOW = 18 -- how quickly the drawing catches up with the server, per second
+local DRAW_BACK = 4 -- studs it pulls back before a lunge
 local SNAP = 60 -- studs; farther than this it jumps
 
 -- How awake each state looks, and how fast it gets there. Eyes switch open at 0.22.
@@ -41,7 +42,10 @@ if folder:GetAttribute("CoralReef09Ready") then
 	end
 end
 local STUDIO = RunService:IsStudio()
-local WINDUP = Config.Nests.CoralReef.guardian.LungeWindup
+local windups: { [string]: number } = {} -- by the guardian's name
+for _, nest in Config.Nests do
+	windups[nest.guardian.name] = nest.guardian.LungeWindup
+end
 
 type Guardian = {
 	model: Model,
@@ -78,10 +82,12 @@ local function draw(g: Guardian, body: BasePart, dt: number)
 	local lungeTo = 0
 	if state == "Lunging" then
 		local age = workspace:GetServerTimeNow() - (body:GetAttribute("StateAt") :: number)
-		if age < WINDUP then
-			-- The warning: it shudders in place, harder and harder.
-			local shake = 0.5 * math.clamp(age / WINDUP, 0, 1)
-			at *= CFrame.new(math.sin(now * 61) * shake, math.sin(now * 47) * shake, 0)
+		local windup = windups[body:GetAttribute("GuardianName") :: string] or 0.6
+		if age < windup then
+			-- The warning: it draws back like a spring and shudders, harder and harder.
+			local ready = math.clamp(age / windup, 0, 1)
+			local shake = 0.5 * ready
+			at *= CFrame.new(math.sin(now * 61) * shake, math.sin(now * 47) * shake, DRAW_BACK * ramp(ready, 0, 0.8))
 		else
 			lungeTo = 0.45
 		end

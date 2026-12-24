@@ -5,6 +5,8 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local UiKit = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("UiKit"))
+
 local NAVY = Color3.fromRGB(18, 44, 78)
 local CREAM = Color3.fromRGB(255, 244, 222)
 local TEAL = Color3.fromRGB(70, 224, 232)
@@ -201,15 +203,20 @@ local bigScale = Instance.new("UIScale")
 bigScale.Parent = big
 
 local shownBig = 0
-function EggHud.shout(message: string, colour: Color3?)
+local onShout: (() -> ())? = nil
+function EggHud.shout(message: string, colour: Color3?, seconds: number?)
+	if onShout then
+		onShout()
+	end
 	shownBig += 1
 	local mine = shownBig
 	big.Text = message
 	big.TextColor3 = colour or TEAL
 	big.TextTransparency, bigEdge.Transparency = 0, 0
-	bigScale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.6
-	TweenService:Create(bigScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	task.delay(1.4, function()
+	local full = if UiKit.compact() then 0.7 else 1
+	bigScale.Scale = if GuiService.ReducedMotionEnabled then full else full * 0.6
+	TweenService:Create(bigScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = full }):Play()
+	task.delay(seconds or 1.4, function()
 		if mine == shownBig then
 			TweenService:Create(big, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
 			TweenService:Create(bigEdge, TweenInfo.new(0.4), { Transparency = 1 }):Play()
@@ -232,6 +239,18 @@ padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
 padding.Parent = note
 
 local shownNote = 0
+-- On a phone the middle of the screen belongs to the guardian: a shout replaces the note and stays close under the bar.
+local function placeBig()
+	big.Position = UDim2.new(0.5, 0, 0, if not UiKit.compact() then 132 elseif note.Visible then 116 else 78)
+end
+onShout = function()
+	if UiKit.compact() then
+		note.Visible = false
+	end
+	placeBig()
+end
+note:GetPropertyChangedSignal("Visible"):Connect(placeBig)
+
 function EggHud.note(message: string)
 	shownNote += 1
 	local mine = shownNote

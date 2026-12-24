@@ -157,72 +157,172 @@ local function between(a: Plan, atA: Path, berthA: Berth, b: Plan, atB: Path, be
 	return least - a.side - b.side
 end
 
--- The best free berth among `others`, or nil when there is no open water left for one this big. Try the lower reef first, then overflow only when no safe phase remains.
+-- The same for two berths, remembered. Two that both swim round keep their distance on the lap, so only that counts.
+local known: { [Plan]: { [Plan]: { [number]: number } } } = {}
+local function room(a: Plan, berthA: Berth, b: Plan, berthB: Berth): number
+	if berthA // Phases ~= berthB // Phases then
+		return math.huge -- different layers
+	end
+	local pairOf = known[a] or {}
+	known[a] = pairOf
+	local gaps = pairOf[b] or {}
+	pairOf[b] = gaps
+	local key = if a.round > 0 and b.round > 0 then (berthB - berthA) % Phases else Phases + berthA * 100 + berthB
+	local gap = gaps[key]
+	if not gap then
+		gap = between(a, Route.path(a, berthA), berthA, b, Route.path(b, berthB), berthB)
+		gaps[key] = gap
+	end
+	return gap
+end
+
+-- Whether a berth is a real one for this giant and keeps it clear of `others`.
+function Route.fits(species: string, size: string, berth: unknown, others: { Swimmer }): boolean
+	if type(berth) ~= "number" or berth % 1 ~= 0 or berth < 0 or berth >= #Layers * Phases then
+		return false
+	end
+	local plan = Route.plan(species, size)
+	if plan.round == 0 and berth % Phases ~= 0 then
+		return false
+	end
+	for _, other in others do
+		if room(plan, berth, Route.plan(other.species, other.size), other.berth) <= ExoticConfig.Gap then
+			return false
+		end
+	end
+	return true
+end
+
+-- The best free berth among `others`, or nil when there is no open water left for one this big.
+-- The lower reef first; the upper only when no safe place is left there.
 function Route.find(species: string, size: string, others: { Swimmer }): Berth?
 	local plan = Route.plan(species, size)
-	local best: Berth?, room = nil, ExoticConfig.Gap
 	for layer = 0, #Layers - 1 do
-		local here = {}
+		local best: Berth?, most = nil, ExoticConfig.Gap
+		local empty = true
 		for _, other in others do
-			if other.berth // Phases == layer then
-				local theirs = Route.plan(other.species, other.size)
-				table.insert(here, { plan = theirs, path = Route.path(theirs, other.berth), berth = other.berth })
-			end
+			empty = empty and other.berth // Phases ~= layer
 		end
-		if #here == 0 then
+		if empty then
 			return layer * Phases
 		end
 		for phase = 0, if plan.round == 0 then 0 else Phases - 1 do
 			local berth = layer * Phases + phase
-			local path = Route.path(plan, berth)
 			local least = math.huge
-			for _, other in here do
-				least = math.min(least, between(plan, path, berth, other.plan, other.path, other.berth))
-				if least < room then
+			for _, other in others do
+				least = math.min(least, room(plan, berth, Route.plan(other.species, other.size), other.berth))
+				if least < most then
 					break
 				end
 			end
-			if least > room then
-				best, room = berth, least
+			if least > most then
+				best, most = berth, least
 			end
 		end
-		if best ~= nil then
+		if best then
 			return best
 		end
 	end
-	return best
+	return nil
 end
 
--- Berths for everyone in a reef at once, the biggest first. A reef filled one by one can hold a set that this order does
--- not, so whoever is left out goes first in another try. When no try holds everyone the first answer
--- stands, with nil for those left out: asking again without them gives the same berths, as PlacementService needs.
-local TRIES = 12
-function Route.assign(list: { { id: string, species: string, size: string } }): { [string]: Berth }
-	local order = table.clone(list)
-	table.sort(order, function(a, b)
+export type Guest = { id: string, species: string, size: string, lane: number? }
+
+-- Berths for all of `rest` beside those already `taken`, or nil when there is no such arrangement. Looks through every
+-- one that could differ, always settling the giant with the fewest choices left.
+local LOOKS = 3000 -- a full reef takes tens; this only keeps a join from ever waiting long
+local function arrange(rest: { Guest }, taken: { Swimmer }): { [string]: Berth }?
+	local given: { [string]: Berth } = {}
+	local looks = 0
+	local function settle(left: { Guest }): boolean
+		if #left == 0 then
+			return true
+		end
+		local pick, options: { Berth } = 0, {}
+		for i, one in left do
+			local open = {}
+			for layer = 0, #Layers - 1 do
+				local empty = true
+				for _, other in taken do
+					empty = empty and other.berth // Phases ~= layer
+				end
+				for phase = 0, if empty then 0 else Phases - 1 do -- alone in a layer, every place is the same
+					local berth = layer * Phases + phase
+					if Route.fits(one.species, one.size, berth, taken) then
+						table.insert(open, berth)
+					end
+				end
+			end
+			if #open == 0 then
+				return false
+			elseif pick == 0 or #open < #options then
+				pick, options = i, open
+			end
+		end
+		local one = left[pick]
+		local after = table.clone(left)
+		table.remove(after, pick)
+		for _, berth in options do
+			looks += 1
+			if looks > LOOKS then
+				return false
+			end
+			given[one.id] = berth
+			table.insert(taken, { species = one.species, size = one.size, berth = berth })
+			if settle(after) then
+				return true
+			end
+			table.remove(taken)
+		end
+		given[one.id] = nil
+		return false
+	end
+	return if settle(rest) then given else nil
+end
+
+-- Berths for everyone in a reef at once. Whoever has a lane from last time keeps it. The others, from saves made before
+-- lanes were kept or whose lane no longer fits, are given one beside them; if that cannot be done, all move over. An entry
+-- stays nil only when no arrangement at all holds everyone.
+function Route.assign(list: { Guest }): { [string]: Berth }
+	local given: { [string]: Berth }, taken: { Swimmer }, rest: { Guest } = {}, {}, {}
+	for _, one in list do
+		if one.lane and Route.fits(one.species, one.size, one.lane, taken) then
+			given[one.id] = one.lane
+			table.insert(taken, { species = one.species, size = one.size, berth = one.lane })
+		else
+			table.insert(rest, one)
+		end
+	end
+	if #rest == 0 then
+		return given
+	end
+	table.sort(rest, function(a, b)
 		local x, y = Route.plan(a.species, a.size).studs, Route.plan(b.species, b.size).studs
 		return if x == y then a.id < b.id else x > y
 	end)
-	local first: { [string]: Berth }? = nil
-	for _ = 1, TRIES do
-		local given: { [string]: Berth }, taken: { Swimmer }, left, fitted = {}, {}, {}, {}
-		for _, one in order do
-			local berth = Route.find(one.species, one.size, taken)
-			if berth then
-				given[one.id] = berth
-				table.insert(taken, { species = one.species, size = one.size, berth = berth })
-				table.insert(fitted, one)
-			else
-				table.insert(left, one)
-			end
+	-- The usual way first, one by one and the biggest first: it leaves the most water between them.
+	local kept, held = table.clone(given), table.clone(taken)
+	local missing = false
+	for _, one in rest do
+		local berth = Route.find(one.species, one.size, taken)
+		if berth then
+			given[one.id] = berth
+			table.insert(taken, { species = one.species, size = one.size, berth = berth })
+		else
+			missing = true
 		end
-		if #left == 0 then
-			return given
-		end
-		first = first or given
-		order = table.move(fitted, 1, #fitted, #left + 1, left)
 	end
-	return first or {}
+	if not missing then
+		return given
+	end
+	local beside = arrange(rest, held)
+	if beside then
+		for id, berth in beside do
+			kept[id] = berth
+		end
+		return kept
+	end
+	return arrange(list, {}) or given
 end
 
 return Route

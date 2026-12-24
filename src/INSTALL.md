@@ -98,6 +98,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/MutationFx.luau` | `...Collection.MutationFx` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Labels.luau` | `...Collection.Labels` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/PromptView.luau` | `...Collection.PromptView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Shells.luau` | `...Collection.Shells` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/ShellIcon.luau` | `...Collection.ShellIcon` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/ShellHud.luau` | `...Collection.ShellHud` | ModuleScript |
@@ -133,6 +134,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PlaceExotics.luau` | `ServerStorage.SeaEggTools.PlaceExotics` | ModuleScript |
 | `tools/CheckReefRoutes.luau` | `ServerStorage.SeaEggTools.CheckReefRoutes` | ModuleScript |
 | `tools/TestPlayerData.luau` | `ServerStorage.SeaEggTools.TestPlayerData` | ModuleScript |
+| `tools/TestReefLayouts.luau` | `ServerStorage.SeaEggTools.TestReefLayouts` | ModuleScript |
 | `tools/CheckExoticStorage.luau` | not in the place; run a required clone on a Studio server, only once API access is allowed | ModuleScript |
 | `tools/ProfileReef.luau` | client, during Play | not installed |
 
@@ -341,7 +343,7 @@ The stage and showcase scripts below were retired by Task 11F. The import steps 
 
 1. Import the three files in `Models/ReefPolish` with Studio's 3D importer, owner kxcxine, one unit = one stud, each as one upright MeshPart. Put them in `ServerStorage.ReefPolish` under these names.
 2. In Edit mode, run a required clone of `ServerStorage.SeaEggTools.PlaceExotics`. It builds the two eggs and six coral clumps in each plot. Safe to run again. Expect 8 plots, 48 clumps, one shell per egg.
-3. Run `CheckReefRoutes` and `TestPlayerData` from the same folder on a Play server. Expect a pass and 44 of 44.
+3. Run `CheckReefRoutes` and `TestPlayerData` from the same folder on a Play server. Expect a pass and 47 of 47.
 
 | Model | Mesh | Texture |
 |---|---|---|
@@ -351,3 +353,12 @@ The stage and showcase scripts below were retired by Task 11F. The import steps 
 
 - Rebuilding the sanctuary removes the clumps, so run `PlaceExotics` again afterwards.
 - Rollback: place version 134. Saved as version 141.
+
+## Saving, placement and prompts (Task 11F.2)
+
+1. Add `Collection.PromptView` and `ServerStorage.SeaEggTools.TestReefLayouts`, and update the scripts listed under 11F.2 in `PROGRESS.md`, all before pressing Play. `Collection` and `EggService` need `PromptView`: without it no prompt is drawn.
+2. On a Play server run `TestPlayerData()` (47 of 47), `TestReefLayouts(1000, 11)` and `CheckReefRoutes()` (both PASS). Edit mode can hold old copies of the modules.
+3. No new asset, remote or Edit-mode builder.
+
+- Saved data: a placed giant's `placement` may hold `lane`, a whole number. Saves without it still load; an older version of the game ignores it.
+- Rollback: place version 141. Saved as version 157.

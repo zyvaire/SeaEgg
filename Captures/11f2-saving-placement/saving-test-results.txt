@@ -1,0 +1,27 @@
+SAVING TEST RESULTS, 11F.2, 2026-12-23, Roblox Studio, place SeaEggDev
+
+REAL DATA STORE: BLOCKED. Nothing below was run against it.
+  GetAsync on the empty test store SeaEgg_QA_AccessProbe_v1 answered:
+  502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.
+  CheckExoticStorage and the genuine cross-session test: NOT RUN.
+
+MOCK STORAGE (kept in the test server's memory, final code)
+  TestPlayerData: 47 of 47 passed.
+  TestReefLayouts, seed 2024: 1000 reefs, 4117 giants, each reloaded three ways
+    saved with lanes / older saves without lanes / damaged lanes:
+    to the bag 0, lost 0, doubled 0, moved 0, touching 0.
+
+MOCK STORAGE, four real test clients per round, each quitting in the middle of something
+(before the last change, which only moved two texts on the phone's escape display)
+  Round 1, quit at the same moment as the action
+    hatching -> hatched, in the bag     5 of 5 items, nothing lost or doubled   PASS
+    collecting -> Shells kept           5 of 5                                  PASS
+    placing -> placed                   5 of 5                                  PASS
+    picking up -> in the bag            5 of 5                                  PASS
+  Round 2, quit 0.05 s later, first three saves of every player refused         4 of 4 PASS
+  Round 3, quit 1.5 s later, first save stored but reported as failed           4 of 4 PASS
+    (one egg was refused because its spot was taken; it was still an egg afterwards)
+  Coming back: every id, size, mutation, weight, spot, turn and lane the same   12 of 12 PASS
+  Loading fails for good: player sent away, never let in, record untouched      PASS
+
+A test client that comes back gets a new player id in Studio, so it was handed the saved record.

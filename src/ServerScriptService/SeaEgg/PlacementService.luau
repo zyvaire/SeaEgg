@@ -52,7 +52,7 @@ function PlacementService.settle(player: Player, items: { Items.Item })
 	local base = BaseService.getBase(player) or BaseService.getBases()[1]
 	local ground = groundOf(base)
 	local circles: { PlacementRules.Circle } = {}
-	local giants = {}
+	local giants: { Items.Creature } = {}
 	for _, item in items do
 		if item.kind == "Creature" and item.placed then
 			local spot = item.placement :: Items.Placement
@@ -68,9 +68,16 @@ function PlacementService.settle(player: Player, items: { Items.Item })
 			end
 		end
 	end
-	local berths = ExoticRoute.assign(giants)
+	local guests = {}
+	for i, item in giants do
+		guests[i] = { id = item.id, species = item.species, size = item.size, lane = (item.placement :: Items.Placement).lane }
+	end
+	local berths = ExoticRoute.assign(guests)
 	for _, item in giants do
-		if not berths[item.id] then
+		local berth = berths[item.id]
+		if berth then
+			(item.placement :: Items.Placement).lane = berth
+		else
 			item.placed, item.placement = false, nil
 		end
 	end
@@ -80,15 +87,8 @@ end
 function PlacementService.restore(player: Player)
 	local base = BaseService.getBase(player)
 	if base then
-		local placed, giants = CreatureService.placed(player), {}
-		for _, creature in placed do
-			if ExoticConfig.Kinds[creature.species] then
-				table.insert(giants, creature)
-			end
-		end
-		local berths = ExoticRoute.assign(giants) -- the same answer `settle` got
-		for _, creature in placed do
-			CreatureService.show(base, creature, berths[creature.id])
+		for _, creature in CreatureService.placed(player) do
+			CreatureService.show(base, creature)
 		end
 	end
 end
@@ -131,8 +131,8 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 			return false, "Water"
 		end
 	end
-	InventoryService.setPlacement(player, id, { x = px, z = pz, yaw = turn })
-	CreatureService.show(base, item, berth)
+	InventoryService.setPlacement(player, id, { x = px, z = pz, yaw = turn, lane = berth })
+	CreatureService.show(base, item)
 	return true, nil
 end
 

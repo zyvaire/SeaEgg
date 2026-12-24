@@ -22,8 +22,9 @@ export type Egg = {
 	created: number, -- Unix seconds
 }
 -- Where a creature lives, measured from the middle of its owner's gate: x to the right on entering, z into the
--- base, yaw in degrees. It fits any plot, so it survives moving to another one.
-export type Placement = { x: number, z: number, yaw: number }
+-- base, yaw in degrees. It fits any plot, so it survives moving to another one. `lane` is where a giant swims, a berth
+-- of ExoticRoute; saves from before it was kept have none.
+export type Placement = { x: number, z: number, yaw: number, lane: number? }
 export type Creature = {
 	kind: "Creature",
 	id: string,

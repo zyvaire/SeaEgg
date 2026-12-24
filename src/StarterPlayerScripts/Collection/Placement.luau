@@ -250,6 +250,8 @@ turnButton.Position = UDim2.new(1, -98, 1, -152)
 UiKit.round(turnButton, UDim.new(0.5, 0), UiKit.Teal, 2)
 placeButton.Activated:Connect(confirm)
 turnButton.Activated:Connect(turn)
+UiKit.keepClear(placeButton)
+UiKit.keepClear(turnButton)
 
 ------------------------------------------------------------------ every frame
 function Placement.update()

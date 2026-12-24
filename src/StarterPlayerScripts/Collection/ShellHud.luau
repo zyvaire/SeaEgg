@@ -1,5 +1,6 @@
 --!strict
--- The Shell counter in the upper right: balance, income, and the reaction when Shells arrive.
+-- The Shell counter in the upper right: balance, below it income and what still waits in the reef, and the reaction when Shells
+-- arrive.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -74,9 +75,16 @@ amount.Text = "0"
 local income = UiKit.text(panel, 15, UiKit.Teal, 1.5)
 income.Name = "Income"
 income.Position = UDim2.fromOffset(65, 36)
-income.Size = UDim2.new(1, -74, 0, 16)
+income.Size = UDim2.fromOffset(66, 16)
 income.TextXAlignment = Enum.TextXAlignment.Left
 income.Text = "+0 /s"
+local waiting = UiKit.text(panel, 13, GOLD, 1.5) -- not in the wallet yet: smaller, and named
+waiting.Name = "Waiting"
+waiting.AnchorPoint = Vector2.new(1, 0)
+waiting.Position = UDim2.new(1, -12, 0, 36)
+waiting.Size = UDim2.fromOffset(80, 16)
+waiting.TextXAlignment = Enum.TextXAlignment.Right
+waiting.Text = ""
 
 local gain = UiKit.text(holder, 20, GOLD, 2)
 gain.Name = "Gain"
@@ -115,6 +123,14 @@ end
 
 function ShellHud.setIncome(rate: number)
 	income.Text = `+{Format.short(rate)} /s`
+end
+
+-- What the creatures have ready. Swimming past them brings it in.
+function ShellHud.setWaiting(value: number)
+	local text = if value >= 1 then `{Format.short(math.floor(value))} waiting` else ""
+	if waiting.Text ~= text then
+		waiting.Text = text
+	end
 end
 
 -- Shows `value` less than the true balance until those Shells land.

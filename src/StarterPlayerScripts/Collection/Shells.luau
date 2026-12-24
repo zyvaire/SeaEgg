@@ -32,6 +32,15 @@ function Shells.earned(id: string): number?
 	return if earner then earner.banked + earner.rate * math.max(0, workspace:GetServerTimeNow() - earner.since) else nil
 end
 
+-- Everything waiting in the reef.
+function Shells.waiting(): number
+	local now, total = workspace:GetServerTimeNow(), 0
+	for _, earner in earners do
+		total += earner.banked + earner.rate * math.max(0, now - earner.since)
+	end
+	return total
+end
+
 function Shells.rateOf(id: string): number
 	local earner = earners[id]
 	return if earner then earner.rate else 0

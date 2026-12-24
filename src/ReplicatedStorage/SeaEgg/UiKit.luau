@@ -55,7 +55,7 @@ end
 
 -- The upper right corner: the Shell counter with the egg countdown beside it. They live in Roblox's own top strip, right of
 -- its buttons: the player list opens just below that strip, and on a phone the swim buttons reach up to it.
-UiKit.Corner = { Width = 172, Height = 60, Gap = 10, Insets = Enum.ScreenInsets.TopbarSafeInsets }
+UiKit.Corner = { Width = 214, Height = 60, Gap = 10, Insets = Enum.ScreenInsets.TopbarSafeInsets }
 function UiKit.compact(): boolean
 	local view = workspace.CurrentCamera.ViewportSize
 	return view.Y < 500 or view.X < 760

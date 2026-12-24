@@ -46,10 +46,14 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ReplicatedStorage/SeaEgg/ItemModels.luau` | `ReplicatedStorage.SeaEgg.ItemModels` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/PlacementRules.luau` | `ReplicatedStorage.SeaEgg.PlacementRules` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/UiKit.luau` | `ReplicatedStorage.SeaEgg.UiKit` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/CurrencyConfig.luau` | `ReplicatedStorage.SeaEgg.CurrencyConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/CurrencyFormatter.luau` | `ReplicatedStorage.SeaEgg.CurrencyFormatter` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/Rolls.luau` | `ServerScriptService.SeaEgg.Rolls` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/WildEggs.luau` | `ServerScriptService.SeaEgg.WildEggs` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/HeldItem.luau` | `ServerScriptService.SeaEgg.HeldItem` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/InventoryService.luau` | `ServerScriptService.SeaEgg.InventoryService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/EconomyService.luau` | `ServerScriptService.SeaEgg.EconomyService` | ModuleScript |
+| `src/ServerScriptService/SeaEgg/CreatureIncomeService.luau` | `ServerScriptService.SeaEgg.CreatureIncomeService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/CreatureService.luau` | `ServerScriptService.SeaEgg.CreatureService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/HatchService.luau` | `ServerScriptService.SeaEgg.HatchService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/PlacementService.luau` | `ServerScriptService.SeaEgg.PlacementService` | ModuleScript |
@@ -67,6 +71,12 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/MutationFx.luau` | `...Collection.MutationFx` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Labels.luau` | `...Collection.Labels` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Shells.luau` | `...Collection.Shells` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/ShellIcon.luau` | `...Collection.ShellIcon` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/ShellHud.luau` | `...Collection.ShellHud` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/CollectRings.luau` | `...Collection.CollectRings` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/CollectSound.luau` | `...Collection.CollectSound` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/CollectEffects.luau` | `...Collection.CollectEffects` | ModuleScript |
 
 `BaseServer` makes the `Remotes` folder at run time and starts every service. Do not add remotes by hand. `BuildSanctuary` also reads `BaseLayout`, so install it before rebuilding.
 
@@ -203,3 +213,12 @@ Changed only in Studio by these tools: `SeaEggCoralReef.Tidegarden09C` (new scen
 - `SwimAttachment`, `SwimDrive`, `SwimBuoyancy`, `SwimAlign` under HumanoidRootPart: once per character.
 - Light strands inside `SeaEggSanctuary.Water`: added and removed by `ReefAmbience` as the camera moves.
 - `Workspace.DistantArch`: a local copy of the arch, shown by `ReefDetail` only when the camera is far from it.
+
+## Creature income (Task 10)
+
+Install the ten new modules at the paths above, then update `UiKit`, `InventoryService`, `BaseServer`, `Collection`, `Labels`, `CreatureView` and `WildEggView` in place. Install all of them before pressing Play; the changed scripts require the new ones. No Edit-mode builder and no uploaded asset is needed.
+
+- `EconomyService` makes the `Shells` remote at run time. `BaseServer` starts it, then `CreatureIncomeService`, after `InventoryService`.
+- Reach, checking speed and the "large" threshold are in `CurrencyConfig`. Income values stay in `CreatureConfig`, `SizeConfig` and `MutationConfig`.
+- Sounds: `9125409816` and `9116223893` (Pro Sound Effects), `1841209807` (APM), all from Roblox's library, and `rbxasset://sounds/action_jump.mp3`, which ships with Roblox.
+- Rollback: place version 99.

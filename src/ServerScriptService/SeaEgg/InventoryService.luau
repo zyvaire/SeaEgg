@@ -25,6 +25,23 @@ local InventoryService = {}
 local profiles: { [Player]: Profile } = {}
 local remote: RemoteEvent
 
+-- Runs in the same step whenever a creature is placed, moved, picked up, or leaves the game while placed.
+-- `owned` is false once the item no longer belongs to the player.
+type Listener = (player: Player, creature: Items.Creature, owned: boolean) -> ()
+local placing: { Listener } = {}
+
+function InventoryService.onPlacement(listener: Listener)
+	table.insert(placing, listener)
+end
+
+local function announce(player: Player, item: Items.Item, owned: boolean)
+	if item.kind == "Creature" then
+		for _, listener in placing do
+			listener(player, item, owned)
+		end
+	end
+end
+
 local function push(player: Player)
 	local profile = profiles[player]
 	if not profile or profile.queued then
@@ -132,6 +149,9 @@ function InventoryService.add(player: Player, item: Items.Item, secret: boolean?
 	profile.items[item.id] = item
 	table.insert(profile.order, item.id)
 	profile.secret[item.id] = secret or nil
+	if item.kind == "Creature" and item.placed then
+		announce(player, item, true)
+	end
 	push(player)
 	return true
 end
@@ -157,6 +177,9 @@ function InventoryService.take(player: Player, id: string): Items.Item?
 	if profile.equipped == id then
 		InventoryService.equip(player, nil)
 	end
+	if item.kind == "Creature" and item.placed then
+		announce(player, item, false)
+	end
 	push(player)
 	return item
 end
@@ -169,6 +192,7 @@ function InventoryService.setPlacement(player: Player, id: string, placement: It
 	end
 	item.placed = placement ~= nil
 	item.placement = placement
+	announce(player, item, true)
 	if placement and profiles[player].equipped == id then
 		InventoryService.equip(player, nil)
 	end

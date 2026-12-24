@@ -10,16 +10,21 @@ local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
 local ItemModels = require(shared:WaitForChild("ItemModels"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
+local UiKit = require(shared:WaitForChild("UiKit"))
 local Labels = require(script.Parent.Labels)
 local MutationFx = require(script.Parent.MutationFx)
+local Shells = require(script.Parent.Shells)
 
 local player = Players.LocalPlayer
 local pickRemote = shared:WaitForChild("Remotes"):WaitForChild("PickUpCreature") :: RemoteFunction
 
 local FULL_WITHIN = 130 -- moved every frame
 local SEEN_WITHIN = 320 -- moved every third frame; farther ones wait
-local DETAIL_WITHIN = 42 -- the whole label
+local DETAIL_WITHIN = 46 -- the whole label
 local NAME_WITHIN = 110
+local DETAIL_MOST = 3 -- whole labels at once; the rest keep a name
+local NAME_MOST = 8
+local CHEER_FOR = 0.9
 
 type Living = {
 	part: BasePart,
@@ -39,6 +44,7 @@ type Living = {
 	nextTrip: number,
 	phase: number,
 	behind: number, -- time not yet simulated
+	cheered: number, -- when it was last collected from
 }
 
 local CreatureView = {}
@@ -144,7 +150,7 @@ local function add(part: Instance)
 		model = model,
 		label = Labels.creature(body, {
 			species = read("Species"), rarity = read("Rarity"), mutation = read("Mutation"),
-			size = read("Size"), weight = read("Weight"), income = read("Income"),
+			size = read("Size"), income = read("Income"), own = read("Owner") == player.UserId,
 		}, body.Size.Y / 2 + 0.6, NAME_WITHIN),
 		bubbles = bubbles,
 		sparks = MutationFx.apply(model, read("Mutation"), 1),
@@ -160,6 +166,7 @@ local function add(part: Instance)
 		nextTrip = os.clock() + 1 + math.random() * 2,
 		phase = math.random() * 10,
 		behind = 0,
+		cheered = -10,
 	}
 	shareSpace(part.Parent :: Instance)
 end
@@ -222,6 +229,13 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 	local sway = if calm then 0 else math.sin(creature.phase) * math.rad(motion.wiggle) * effort
 	local bob = if calm then 0 else math.sin(now * 1.5 + creature.home.X) * motion.bob
 	local nose = if calm then 0 else math.cos(now * 1.5 + creature.home.X) * 0.05
+	local joy = (now - creature.cheered) / CHEER_FOR
+	if joy < 1 and not calm then -- a little hop and a wriggle
+		local fade = (1 - joy) ^ 2
+		bob += math.sin(math.min(1, joy * 1.6) * math.pi) * 0.9
+		sway += math.sin(joy * 26) * math.rad(13) * fade
+		nose += math.sin(joy * math.pi * 2) * 0.2 * fade
+	end
 	creature.model:PivotTo(
 		CFrame.new(creature.home.Position + creature.offset + Vector3.yAxis * bob)
 			* CFrame.Angles(0, creature.heading + sway, 0)
@@ -229,9 +243,86 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 	)
 end
 
+------------------------------------------------------------------ labels
+-- Close creatures, and the one being looked at, get the whole label. One that would cover a more important label
+-- shrinks to its name, or steps aside.
+local function rankLabels(camera: Camera, scale: number)
+	local eye = camera.CFrame
+	local ranked = {}
+	for _, creature in living do
+		local body = creature.model:GetPivot().Position
+		local gap = body - eye.Position
+		local away = gap.Magnitude
+		local facing = if away > 1 then gap.Unit:Dot(eye.LookVector) else 1
+		if away < NAME_WITHIN and facing > 0.2 then
+			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level == 2 then 0.85 else 1)
+			table.insert(ranked, { creature = creature, rank = rank, away = away, at = body })
+		else
+			creature.label.level = 0
+		end
+	end
+	table.sort(ranked, function(a, b)
+		return a.rank < b.rank
+	end)
+	local taken: { Rect } = {}
+	local whole = 0
+	for i, entry in ranked do
+		local label = entry.creature.label
+		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
+		local size = scale * CreatureView.labelScale(entry.away)
+		local function fits(level: number): Rect?
+			local half, height = label.width() * size / 2, label.height(level) * size
+			local box = Rect.new(top.X - half, top.Y - height, top.X + half, top.Y)
+			for _, other in taken do
+				if box.Min.X < other.Max.X and box.Max.X > other.Min.X and box.Min.Y < other.Max.Y and box.Max.Y > other.Min.Y then
+					return nil
+				end
+			end
+			return box
+		end
+		local level = if i > NAME_MOST then 0 elseif entry.away < DETAIL_WITHIN and whole < DETAIL_MOST then 2 else 1
+		local box = if level > 0 then fits(level) else nil
+		if not box and level == 2 then
+			level = 1
+			box = fits(1)
+		end
+		if box then
+			table.insert(taken, box)
+			whole += if level == 2 then 1 else 0
+		end
+		label.level = if box then level else 0
+	end
+end
+
+function CreatureView.labelScale(away: number): number
+	return math.clamp(1.12 - away / 150, 0.62, 1)
+end
+
+-- The server's part for one creature, and where its body is now.
+function CreatureView.find(id: string): (BasePart?, Vector3?)
+	for part, creature in living do
+		if part:GetAttribute("ItemId") == id then
+			return creature.part, creature.model:GetPivot().Position
+		end
+	end
+	return nil, nil
+end
+
+function CreatureView.cheer(part: BasePart)
+	local creature = living[part]
+	if creature then
+		creature.cheered = os.clock()
+	end
+end
+
 function CreatureView.update(dt: number)
 	frame += 1
-	local eye = workspace.CurrentCamera.CFrame.Position
+	local camera = workspace.CurrentCamera
+	local eye = camera.CFrame.Position
+	local scale = if UiKit.compact() then 0.82 else 1
+	if frame % 8 == 0 then
+		rankLabels(camera, scale)
+	end
 	local now = os.clock()
 	local calm = GuiService.ReducedMotionEnabled
 	local carrying = player:GetAttribute("CarriedEgg") ~= nil
@@ -244,13 +335,17 @@ function CreatureView.update(dt: number)
 			swim(creature, creature.behind, now, calm)
 			creature.behind = 0
 		end
+		creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
 		if (frame + index) % 10 == 0 then
 			local near = away < FULL_WITHIN
 			creature.bubbles.Enabled = near
 			if creature.sparks then
 				creature.sparks.Enabled = away < SEEN_WITHIN
 			end
-			creature.label.setDetail(away < DETAIL_WITHIN)
+			local waiting = if creature.label.level > 0 then Shells.earned(creature.part:GetAttribute("ItemId") :: string) else nil
+			if waiting then
+				creature.label.setEarned(waiting)
+			end
 			if creature.prompt then
 				creature.prompt.Enabled = not carrying
 			end

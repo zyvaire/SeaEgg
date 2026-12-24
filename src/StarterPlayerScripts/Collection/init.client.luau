@@ -1,5 +1,5 @@
 --!strict
--- This player's eggs and creatures: hotbar, bag, placing, hatching, and the creatures living in every base.
+-- This player's eggs, creatures and Shells: hotbar, bag, placing, hatching, collecting, and the creatures in every base.
 -- It shows what the server sends and asks for changes; it decides nothing of value.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,15 +8,20 @@ local RunService = game:GetService("RunService")
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local remotes = shared:WaitForChild("Remotes")
 local inventory = remotes:WaitForChild("Inventory") :: RemoteEvent
+local shellEvents = remotes:WaitForChild("Shells") :: RemoteEvent
 local eggEvents = remotes:WaitForChild("EggEvent") :: RemoteEvent
 local eggClient = script.Parent:WaitForChild("EggClient")
 local EggEffects = require(eggClient:WaitForChild("EggEffects"))
 local EggHud = require(eggClient:WaitForChild("EggHud"))
+local CollectEffects = require(script.CollectEffects)
+local CollectRings = require(script.CollectRings)
 local CreatureView = require(script.CreatureView)
 local HatchView = require(script.HatchView)
 local Hotbar = require(script.Hotbar)
 local MutationFx = require(script.MutationFx)
 local Placement = require(script.Placement)
+local ShellHud = require(script.ShellHud)
+local Shells = require(script.Shells)
 
 Hotbar.onSelect = function(id)
 	if Players.LocalPlayer:GetAttribute("CarriedEgg") then
@@ -37,6 +42,15 @@ CreatureView.onPickedUp = function(at)
 end
 
 inventory.OnClientEvent:Connect(Hotbar.update)
+shellEvents.OnClientEvent:Connect(function(kind: string, detail: any)
+	Shells.update(kind, detail)
+	if kind == "Income" then
+		ShellHud.setIncome(detail.rate)
+	elseif kind == "Collect" then
+		CollectEffects.collect(detail)
+	end
+	ShellHud.setBalance(detail.balance)
+end)
 eggEvents.OnClientEvent:Connect(function(kind: string, detail: any)
 	if kind == "Hatch" then
 		HatchView.play(detail)
@@ -46,8 +60,14 @@ end)
 MutationFx.start()
 HatchView.start()
 CreatureView.start()
+CollectRings.start()
 RunService:BindToRenderStep("SeaEggPlacement", Enum.RenderPriority.Camera.Value + 3, function(dt)
 	Placement.update()
 	CreatureView.update(dt)
+	CollectRings.update(dt)
+	CollectEffects.update(dt)
+	ShellHud.setVisible(not HatchView.filming())
+	ShellHud.update(dt)
 end)
 inventory:FireServer("Ready")
+shellEvents:FireServer("Ready")

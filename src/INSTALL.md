@@ -527,3 +527,26 @@ Changed: `CreatureView`, `ExoticView`, `MutationFx`, `ReefAmbience`, `ReefDetail
 - A new species needs `body = { half width, half length }` in `CreatureConfig`, with its movement included.
 - Light art: models named `<Name>_Medium` and `<Name>_Far` in `Models.Creatures` are used by themselves. See `Docs/ArtDirection/Creature-LOD-Requirements.md`.
 - Rollback: place version 280. Saved as version 291. Do not use the versions between them.
+
+## Economy and upgrades (Task 12L)
+
+| Local file | Studio path | Type |
+|---|---|---|
+| `src/ReplicatedStorage/SeaEgg/UpgradeConfig.luau` | `ReplicatedStorage.SeaEgg.UpgradeConfig` | ModuleScript, new |
+| `src/ReplicatedStorage/SeaEgg/GuideConfig.luau` | `ReplicatedStorage.SeaEgg.GuideConfig` | ModuleScript, new |
+| `src/ServerScriptService/SeaEgg/UpgradeService.luau` | `ServerScriptService.SeaEgg.UpgradeService` | ModuleScript, new |
+| `src/ServerScriptService/SeaEgg/GuideService.luau` | `ServerScriptService.SeaEgg.GuideService` | ModuleScript, new |
+| `src/StarterPlayerScripts/Collection/UpgradePanel.luau` | `StarterPlayer.StarterPlayerScripts.Collection.UpgradePanel` | ModuleScript, new |
+| `src/StarterPlayerScripts/Collection/GuideView.luau` | `StarterPlayer.StarterPlayerScripts.Collection.GuideView` | ModuleScript, new |
+| `tools/SimulateEconomy.luau` | `ServerStorage.ZZ_Sim` while testing only | ModuleScript, **never saved** |
+| `tools/TestProgression.luau` | `ServerStorage.ZZ_Progression` while testing only | ModuleScript, **never saved** |
+| `tools/UpgradeTestBench.luau` | `ServerScriptService.ZZ_UpgradeBench` while testing only | Script, **never saved** |
+
+Changed, install together before pressing Play: `CurrencyFormatter`, `ReefCapacity`, `UiKit`, `BaseServer`, `CollectionIndex`, `CreatureIncomeService`, `EconomyService`, `EggService`, `HatchService`, `InventoryService`, `PlacementService`, `PlayerDataService`, `ProfileSchema`, `CollectEffects`, `CreatureView`, `IndexView`, `Labels`, `PromptView`, `ShellHud`, `Shells`, the start script of `Collection`.
+
+- Made by the server's own code: RemoteFunction `BuyUpgrade`, remotes `VisitStation` and `SkipGuide`.
+- Player attributes, set by the server: `UpgradeCapacity`, `UpgradeSwim`, `UpgradeStrength`, `SwimSpeedMultiplier`, `GuideStep`.
+- Saved data: new sections `upgrades` and `guide`. The save version stays 1. An older record gets the lowest levels.
+- Off switch: `UpgradeConfig.TrialOn = false`. Outside Studio everything is always off.
+- Workspace attributes for tests, Studio only: `SeaEggUpgrades`, `SeaEggPriceScale`, `SeaEggCapacity`. Remove them before saving. Set `SeaEggStore = "Mock"` before every test.
+- Prices and tests: `Docs/Economy`. Rollback: place version 291. Saved as version 308. Do not use the versions between them.

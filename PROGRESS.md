@@ -1,8 +1,63 @@
 # Sea Egg | Handoff
 
-Current task: 12I, environment completion. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12J, speed and scale. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12J | Speed and scale · 2026-12-24
+
+Branch `task/12j-performance-scalability`. Pull request base: `task/12i-environment-completion`. Started from **version 261**, which is also the **rollback point**. Saved as **version 280**. Not published, not merged. Use only 261 or 280: the versions between them were made while testing and may hold test tools.
+
+### What changed
+
+- **Creatures by distance.** New `CreatureDetail`. Near ones look and move as before. Further away they move less often, then lose shadow and small effects, then fade out. Your own come first. Guardians, carried eggs and anything close enough to use are never touched. Ownership, income and rarity stay on the server, unchanged.
+- **One graphics level for everything.** New `GraphicsLevel` with Low, Medium, High and Ultra.
+- **Light on the sand** needs far fewer draw calls and looks the same.
+- **Rainbow creatures** change colour 15 times a second, not every frame.
+- **Test tools:** `CrowdTest`, `TestTwoPlayers`, `RemoveCrowdTest`. They refuse to run outside Studio, the development place and test storage. They are not in the saved place.
+- **Documents:** [growing to 15 biomes](Docs/Architecture/Biome-Scalability.md), [Blender budgets](Docs/ArtDirection/Blender-Performance-Budgets.md).
+
+Changed scripts: `CreatureView`, `ExoticView`, `MutationFx`, `ReefAmbience`, `ReefDetail`, `ReefEvents`, `ReefGarden`, `ReefLife`, `ReefSunlight`. No server script, art, upload or saved data changed.
+
+### Observed
+
+Swimming home on Medium, one desktop PC in Studio. The crowds are **simulated**. Most triangles / most draw calls:
+
+| | Before | After |
+|---|---:|---:|
+| Nobody home | 652,000 / 724 | 651,000 / 599 |
+| Fullest server the game allows: 8 reefs, 6 each, 16 giants | 906,000 / 808 | **657,000 / 680** |
+| 8 reefs, 10 each | 987,000 / 833 | 675,000 / 689 |
+| 8 reefs, 20 each | 1,229,000 / 960 | 667,000 / 663 |
+
+- 60 frames a second in every run. Worst frame 21 ms.
+- Fullest server on High: 947,000 to 743,000. Ultra: up to 917,000, on purpose.
+- Memory: no lasting growth after 9 full loops and 10,080 creatures placed and removed. The rise from 132 to 196 MB in 12I came from long Studio sessions, not from the reef.
+- [All numbers](Captures/12j-performance-scalability/Measurements.md), [16 picture boards and 6 recordings](Captures/12j-performance-scalability).
+
+### Tests
+
+| Check | Result |
+|---|---|
+| Two real clients, test storage | [26 of 26](Captures/12j-performance-scalability/Two-Player-Test.md) |
+| `CheckReefRoutes`, `TestPlayerData`, `TestReefLayouts` | PASS, 51 of 51, PASS |
+| Touch: steal, place, hatch, collect on emulated phones and tablet | Pass |
+| Script errors | 0 |
+
+### Still open
+
+- Reefs with 10 or 20 creatures go up to 15,000 triangles over the target. The game allows six.
+- With a full server only about 3,000 triangles are free. New art has to replace weight.
+- Far giants fade out on Low, Medium and High, because there is no lighter model. The light versions are requested in the Blender document.
+- Low reaches 599,000 on the way home. The aim is 500,000.
+- One slow frame of 62.5 ms was seen once, at the first Lunara hatch before the change. It did not come back.
+- In the boards creatures swim, so they stand in different places. The Heartbloom board shows empty reefs, because a giant blocked the view, and its left picture is from 12I.
+
+### Not tested
+
+A real phone or tablet, memory in the Roblox app, more than two real players, real saving, gamepad, sound by ear.
+
+**Next task:** measure version 280 on a real phone. This needs the owner to allow a private publish of the development place first, because a phone cannot open a version that is only saved.
 
 ## 12I | Environment completion, speed and polish · 2026-12-23
 
@@ -113,7 +168,6 @@ Saving was tested with test storage only.
 
 A real phone, sound by ear, leaving and rejoining on this build, a full server of eight.
 
-**Next task:** the owner and ChatGPT review the boards and approve this look or name what to change.
 
 ## 12H | Reef cliffs in slate, terracotta and purple · 2026-12-23
 

@@ -497,3 +497,20 @@ No new scripts. Changed: `ReefDetail`, `ReefAmbience`, `ReefSunlight`, `ReefLife
 - `Tool.Stone = false` on the clone before `build` gives the older rock its first colours.
 - Attributes on parts: `FarAt` (drawn up to), `Deep` (the same, once the diver is deep in the reef), `Soonest` (never hidden nearer than this on low graphics), `Gone`, `FirstColor`.
 - Rollback: place version 245. Saved as version 261.
+
+## Speed and scale (Task 12J)
+
+| Local file | Studio path | Type |
+|---|---|---|
+| `src/ReplicatedStorage/SeaEgg/GraphicsLevel.luau` | `ReplicatedStorage.SeaEgg.GraphicsLevel` | ModuleScript, new |
+| `src/StarterPlayerScripts/Collection/CreatureDetail.luau` | `StarterPlayer.StarterPlayerScripts.Collection.CreatureDetail` | ModuleScript, new |
+| `tools/CrowdTest.luau` | `ServerStorage.ZZ_CrowdTest` while testing only | ModuleScript, **never saved** |
+| `tools/TestTwoPlayers.luau` | `ServerStorage.ZZ_TwoPlayerTest` while testing only | ModuleScript, **never saved** |
+| `tools/RemoveCrowdTest.luau` | Run in Edit. It has to answer 0 | Command |
+
+Changed: `CreatureView`, `ExoticView`, `MutationFx`, `ReefAmbience`, `ReefDetail`, `ReefEvents`, `ReefGarden`, `ReefLife`, `ReefSunlight`.
+
+- All limits for creatures are in the table `LEVELS` in `CreatureDetail`.
+- In Studio only, the attribute `SeaEggGraphics` on the player (`Low`, `Medium`, `High`, `Ultra`) overrides the graphics level.
+- Both test tools refuse to run outside Studio, outside Edit mode, outside the development place, and without test storage.
+- Rollback: place version 261. Saved as version 280. Do not use the versions between them.

@@ -479,3 +479,12 @@ Rebuild in Edit, from a fresh clone of `ServerStorage.ReefTools`: `BuildHabitats
 
 - The ripples and dunes use a texture that comes with Roblox. Nothing was uploaded.
 - Rollback: place version 231. Saved as version 241.
+
+## Cliff colours (Task 12H)
+
+Changed: `ServerStorage.ReefTools.BuildReefArt`. Rebuild as under 12F. The report must end with `Bluffs: 15 Purple, 17 Terracotta, 26 Slate`. If it says `first picture`, a palette did not load: build again.
+
+- Blue rock again: set `Tool.Cliffs = false` on the clone before `build`.
+- Rollback: place version 241. Saved as version 243; version 245 adds the skin packs.
+- Run `CheckReefRoutes`, `TestPlayerData` and `TestReefLayouts` on a Play server, not in Edit.
+- Skin packs: running `PlaceVeilwing` again sets the skins' pictures again, so Studio may have to make their packs again. If a two-player test then logs `Failed to upload TexturePack`, set the `ColorMap` of the skin without a pack to empty and back in Edit mode, one skin at a time, and save. This uploads a file, so ask the owner first.

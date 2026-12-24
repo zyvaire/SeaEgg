@@ -203,6 +203,32 @@ local function lay(name: string, x: number, z: number, size: number, turn: numbe
 	end
 	return nil
 end
+-- The rock of the bluffs in three colours: Art/Cliffs-04. Only the picture is exchanged; the coral and the trees on it look the same
+-- in all three. Tool.Cliffs = false builds the blue rock of version 241 again.
+Tool.Cliffs = true
+local ROCK: { [string]: { any } } = {
+	S = { "Slate", "rbxassetid://95167332517069" },
+	T = { "Terracotta", "rbxassetid://84480342509124" },
+	P = { "Purple", "rbxassetid://125522873827764" },
+}
+local loaded: { [string]: boolean } = {}
+-- One letter for each bluff, in the order they are built, so that every build gives the same rock. No two next to each other in
+-- a row are alike. In all 26 slate, 17 terracotta, 15 purple.
+local tones, tone = "", 0
+local function rocks(letters: string)
+	assert(tone == #tones, `{#tones - tone} rock colours too many`)
+	tones, tone = letters, 0
+end
+local function paint(rock: MeshPart)
+	tone += 1
+	local kind = ROCK[tones:sub(tone, tone)]
+	assert(kind, "No rock colour for this bluff")
+	rock:SetAttribute("FirstTexture", rock.TextureID) -- the way back
+	if Tool.Cliffs and loaded[kind[2]] then
+		rock.TextureID = kind[2]
+		rock:SetAttribute("Rock", kind[1])
+	end
+end
 local TREES = { 0.82, 1.05, 0.68, 0.94, 0.75 } -- small trees next to each other are never the same height
 -- A bluff with small pink trees on its flat tops. trees: how many of the three places are used.
 local function bluff(n: number, x: number, z: number, size: number, turn: number, trees: number, solid: boolean?, y: number?)
@@ -215,6 +241,7 @@ local function bluff(n: number, x: number, z: number, size: number, turn: number
 		Habitats.put("Blossom", at * CFrame.new(-p[1] * size, p[3] * size - 0.3, p[2] * size) * CFrame.Angles(0, step * 2.1, 0), size * TREES[step % 5 + 1], group)
 	end
 	local rock = model:FindFirstChild("Rock") :: MeshPart
+	paint(rock)
 	if solid then
 		for _, b in HabitatShape.Solids[name] do
 			box(at * CFrame.new(-b[1] * size, b[3] * size, b[2] * size), V(b[4], b[6], b[5]) * size)
@@ -229,6 +256,7 @@ end
 -- behind the Heartbloom, so that its heart and both branches stand clear.
 function Tool.home()
 	folder("HomeCliffs")
+	rocks("STSPTSPSPS")
 	for i, c in { { 2, 236, 22, 8.4 }, { 1, 238, 118, 7.8 }, { 3, 236, 214, 8.8 }, { 2, 238, 312, 7.7 }, { 1, 235, 408, 8.7 }, { 3, 238, 504, 8.1 } } do
 		bluff(c[1], c[2], c[3], c[4], 90 + (i % 3 - 1) * 5, 1 + i % 2)
 	end
@@ -236,6 +264,7 @@ function Tool.home()
 		bluff(c[1], c[2], c[3], c[4], 90 + (i % 2) * 6, 2)
 	end
 	task.wait()
+	rocks("TPSTPPST")
 	for i, c in { { 3, -236, 24, 8.6 }, { 2, -238, 116, 7.6 }, { 1, -240, 392, 7.2 }, { 2, -236, 470, 8.4 }, { 1, -237, 548, 8 } } do
 		bluff(c[1], c[2], c[3], c[4], -90 + (i % 3 - 1) * 5, 1 + i % 2)
 	end
@@ -243,6 +272,7 @@ function Tool.home()
 		bluff(c[1], c[2], c[3], c[4], -90 - (i % 2) * 6, 2)
 	end
 	task.wait()
+	rocks("STSTSPS")
 	for i, c in { { 1, -150, -62, 8.2 }, { 3, -52, -64, 7.6 }, { 2, 48, -62, 8.4 }, { 1, 148, -64, 7.8 } } do
 		bluff(c[1], c[2], c[3], c[4], 180 + (i % 3 - 1) * 5, 1 + i % 2)
 	end
@@ -251,17 +281,20 @@ function Tool.home()
 	end
 	task.wait()
 	-- A low step in front of the walls of rock, so that the ground climbs from the fences up to the skyline.
+	rocks("TPTSTSTS")
 	for i, c in { { 3, 223, 62, 4.4 }, { 2, 224, 168, 4 }, { 1, 222, 262, 4.6 }, { 3, 224, 360, 3.9 }, { 2, 222, 456, 4.5 }, { 1, -224, 70, 4.2 }, { 3, -223, 432, 4.4 }, { 2, -222, 508, 4 } } do
 		bluff(c[1], c[2], c[3], c[4], (if c[2] > 0 then 90 else -90) + (i % 3 - 1) * 9, 1)
 	end
 	-- Giants far out. The water turns them into blue shapes, and the reef goes on behind everything else.
 	folder("FarReef")
+	rocks("SPSPSPS")
 	for i, c in { { 1, 560, 120, 33 }, { 3, 548, 640, 35 }, { 2, -560, 640, 35 }, { 3, -540, -60, 32 }, { 1, 40, -440, 34 }, { 1, -250, 1190, 34 }, { 3, 210, 1200, 35 } } do
 		bluff(c[1], c[2], c[3], c[4], math.deg(math.atan2(c[2], c[3] - 408)) - 180 + (i % 3 - 1) * 8, if i % 2 == 0 then 2 else 1)
 	end
 	task.wait()
 	-- The way out. Low steps toward home on both sides of the shell gate, taller ones behind that look toward the reef.
 	folder("GateCliffs")
+	rocks("TPTSSTPT")
 	for _, s in { -1, 1 } do
 		bluff(if s < 0 then 3 else 2, s * 106, 564, 8, s * -4, 2, true)
 		bluff(1, s * 190, 566, 8.6, s * 6, 2)
@@ -275,7 +308,8 @@ function Tool.heartblooms()
 	-- On its own ledge past the walls, beside the middle plots, where every home sees it. 161 studs tall: about a third of the
 	-- picture from the first plot, as in Art/Habitats-03/Previews/Home.jpg. Its branches stay behind the wall, over nobody's reef.
 	heartbloom(facing(-290, FLOOR + 1, 290, -62), 19.5, false)
-	-- Smaller trees round it, each at another height: on the sand, on its own ledge, on the rock beside it.
+	-- Smaller trees round it, each at another height: on the sand, on its own ledge, on the rock beside it. Quiet slate behind it.
+	rocks("SPSS")
 	for _, b in { { -216, 172, 14, 0 }, { -213, 372, 15, 0 }, { -232, 206, 10, 9 }, { -226, 352, 9, 7 }, { -262, 150, 22, 24 }, { -276, 420, 24, 20 }, { -352, 128, 30, 34 }, { -372, 470, 32, 30 } } do
 		if b[4] > 15 then
 			bluff(1 + b[2] % 3, b[1], b[2], b[4] / 5, -80, 0, false, FLOOR - 2)
@@ -360,6 +394,7 @@ end
 
 function Tool.reef()
 	folder("ReefCliffs")
+	rocks("STTSPS")
 	-- -X: King Puffer. +X: Ember Lion, then Moon Manta. Tall steps far out, the smaller cliffs in front of them.
 	row(-148, 684, -148, 836, 38, 9, 10.5, -90, true)
 	bluff(2, -206, 690, 12, -90, 3)
@@ -601,18 +636,39 @@ function Tool.build(keep: { any }?): string
 	model.Name = "SeaEggHeartbloom" -- EggService looks for the rock under this name
 	model.Parent = workspace
 	root = model
+	tones, tone, loaded = "", 0, {}
+	-- A picture that cannot be loaded is left out, and that rock keeps the one it came with. Asked for through a Decal: a bare id
+	-- can report a failure for a picture that is fine.
+	for _, kind in ROCK do
+		local test = Instance.new("Decal")
+		test.Texture = kind[2]
+		game:GetService("ContentProvider"):PreloadAsync({ test }, function(_, status: Enum.AssetFetchStatus)
+			loaded[kind[2]] = status == Enum.AssetFetchStatus.Success
+		end)
+	end
 	for _, part in { "home", "heartblooms", "route", "reef", "volcano", "habitats", "gardens", "plots" } do
 		Tool[part]()
 		task.wait()
 	end
+	rocks("")
 	thrift(model)
 	local n, solids = 0, 0
+	local count: { [string]: number } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			n += 1
 			solids += if d.Name == "Solid" then 1 else 0
+			if d:GetAttribute("FirstTexture") then
+				local kind = d:GetAttribute("Rock") or "first picture"
+				count[kind] = (count[kind] or 0) + 1
+			end
 		end
 	end
-	return `{n} parts, {solids} of them plain boxes`
+	local cliffs = {}
+	for kind, k in count do
+		table.insert(cliffs, `{k} {kind}`)
+	end
+	table.sort(cliffs)
+	return `{n} parts, {solids} of them plain boxes. Bluffs: {table.concat(cliffs, ", ")}`
 end
 return Tool

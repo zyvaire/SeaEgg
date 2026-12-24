@@ -6,19 +6,13 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local UserSettings = UserSettings():GetService("UserGameSettings")
 
 local WAIT, WAIT_LITE = NumberRange.new(14, 30), NumberRange.new(26, 50) -- seconds between two events
 local SWAY_REACH = 260 -- studs
 local PLANT_REACH = 120 -- kelp and vines lean this close
 local OPEN = -0.62 -- radians a clam's lid lifts
 
--- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
-local function lite(): boolean
-	local level = UserSettings.SavedQualityLevel.Value
-	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
-end
+local lite = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("GraphicsLevel")).low
 local rng = Random.new()
 local function eye(): Vector3
 	return workspace.CurrentCamera.CFrame.Position

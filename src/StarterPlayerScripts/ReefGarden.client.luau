@@ -4,8 +4,6 @@
 -- them with the fans and ReefDetail stops drawing them far away, so nothing here runs every frame.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
-local settings = UserSettings():GetService("UserGameSettings")
 
 local TAG = "SeaEggReef09Nest"
 local REACH, DROP = 184, 200 -- studs from the camera: made within the first, gone past the second, so they never flicker
@@ -27,10 +25,7 @@ type Shafts = { folder: Folder, few: boolean }
 local live: { [Instance]: Shafts } = {}
 
 -- Phones and low graphics get one shaft instead of two.
-local function lite(): boolean
-	local level = settings.SavedQualityLevel.Value
-	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
-end
+local lite = require(shared:WaitForChild("GraphicsLevel")).low
 
 local function clear(site: Instance)
 	local shafts = live[site]

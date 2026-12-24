@@ -7,12 +7,12 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local settings = UserSettings():GetService("UserGameSettings")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
+local GraphicsLevel = require(shared:WaitForChild("GraphicsLevel"))
+local CreatureDetail = require(script.Parent.Parent:WaitForChild("CreatureDetail"))
 local FilmSet = require(script.Parent.Parent:WaitForChild("FilmSet"))
 local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
 
@@ -23,6 +23,9 @@ type Giant = {
 	at: Vector3, distance: number, unseen: boolean, drawn: number, born: number,
 	faded: number, -- how much of it is drawn away now: 0 there, 1 gone
 	veil: number, hushed: boolean, -- faded for a hatch camera, and its effects are off meanwhile
+	gone: number, -- the same for being Very far; see CreatureDetail
+	probe: BasePart?, -- one of its parts, to see whether something else has changed how see-through it is
+	view: CreatureDetail.Candidate,
 }
 
 local ExoticView = {}
@@ -42,8 +45,7 @@ end
 -- Phones and low graphics never get the richest effects.
 function ExoticView.modest(): boolean
 	local asked = Players.LocalPlayer:GetAttribute("SeaEggExoticFX") -- "Full" or "Phone", for reviews
-	local level = settings.SavedQualityLevel.Value
-	return asked ~= "Full" and (asked == "Phone" or UserInputService.PreferredInput == Enum.PreferredInput.Touch or (level > 0 and level <= 4))
+	return asked ~= "Full" and (asked == "Phone" or GraphicsLevel.low())
 end
 
 -- What a creature is drawn from. HatchExotic uses it too, with a path of its own.
@@ -82,6 +84,7 @@ local function build(giant: Giant, rich: boolean)
 	art.start()
 	giant.folder, giant.art, giant.rich, giant.level = folder, art, rich, -1
 	giant.faded, giant.hushed, giant.drawn = -1, false, 0
+	giant.probe = folder:FindFirstChildWhichIsA("MeshPart", true)
 end
 
 local function add(part: Instance)
@@ -113,6 +116,7 @@ local function add(part: Instance)
 		folder = nil, art = nil, rich = false, level = -1,
 		at = (path(ExoticRoute.along(plan, berth, workspace:GetServerTimeNow()))).Position,
 		distance = 0, unseen = false, drawn = 0, born = os.clock(), faded = -1, veil = 0, hushed = false,
+		gone = 0, view = { away = 0, long = plan.studs, giant = true, own = part:GetAttribute("Owner") == Players.LocalPlayer.UserId, inView = true, drawn = true, rank = 0 },
 	}
 end
 
@@ -146,30 +150,43 @@ function ExoticView.census(): { [number | string]: number }
 	local count: { [number | string]: number } = {}
 	for _, giant in giants do
 		count.veiled = (count.veiled or 0) + (if giant.veil > 0 then 1 else 0)
+		count.hidden = (count.hidden or 0) + (if giant.gone >= 1 then 1 else 0)
 		count[giant.level] = (count[giant.level] or 0) + 1
 	end
 	return count
 end
 
+local crowd: { CreatureDetail.Candidate } = {}
 local sorted: { Giant } = {}
 local judged = 0
 
 -- Who gets what, four times a second. One already ahead keeps its place unless another is clearly nearer.
 local function judge(view: CFrame)
 	table.clear(sorted)
+	table.clear(crowd)
 	for _, giant in giants do
 		local gap = (giant.at - view.Position).Magnitude
+		local one = giant.view
+		one.away, one.inView = gap, not giant.unseen
+		CreatureDetail.rank(one)
+		table.insert(crowd, one)
 		giant.distance = gap / giant.plan.studs * (if giant.unseen then 2 else 1) * (1 - 0.06 * math.max(0, giant.level))
 		table.insert(sorted, giant)
 	end
 	table.sort(sorted, function(a, b)
 		return a.distance < b.distance
 	end)
+	CreatureDetail.choose(CreatureDetail.level(), crowd)
 	local modest = ExoticView.modest()
 	local budget = if modest then ExoticConfig.Modest else ExoticConfig.Budget
 	local full, good, simple, voices = budget.Full, budget.Good, budget.Simple, budget.Voices
 	local building = false
+	local filming = FilmSet.filming()
 	for _, giant in sorted do
+		-- A hatch hides things on this screen and puts back what it found, which may be out of date by then.
+		if giant.probe and not filming and giant.faded >= 0 and math.abs(giant.probe.LocalTransparencyModifier - giant.faded) > 0.01 then
+			giant.faded = -1
+		end
 		local level = 0
 		local studs = giant.distance * giant.plan.studs
 		if studs > ExoticConfig.Quiet then
@@ -244,10 +261,14 @@ local function draw()
 		end
 		local along = if calm then ExoticRoute.along(plan, giant.berth, 0) else ExoticRoute.along(plan, giant.berth, t)
 		-- Fading in when it is new, and out while it would cover somebody's hatch.
-		if filming or giant.veil > 0 or giant.faded ~= 0 then
+		local away = if giant.view.drawn then 0 else 1
+		if giant.gone ~= away then
+			giant.gone = if giant.unseen then away else giant.gone + math.clamp(away - giant.gone, -passed / FADE, passed / FADE)
+		end
+		if filming or giant.veil > 0 or giant.faded ~= giant.gone then
 			local goal = if filming and inTheWay(giant, along) then 1 else 0
 			giant.veil += math.clamp(goal - giant.veil, -passed / 0.6, passed / 0.35)
-			local faded = math.clamp(math.max(1 - (now - giant.born) / FADE, giant.veil), 0, 1)
+			local faded = math.clamp(math.max(1 - (now - giant.born) / FADE, giant.veil, giant.gone), 0, 1)
 			if faded ~= giant.faded then
 				giant.faded = faded
 				ExoticView.fade(giant.folder :: Folder, faded)
@@ -262,12 +283,14 @@ local function draw()
 		local offset = view:PointToObjectSpace(giant.at)
 		local reach = plan.studs * 1.1
 		giant.unseen = offset.Z > reach or math.abs(offset.X) - reach > math.max(0, -offset.Z) * edge * 1.1 + reach * 0.3
-		local wait = if giant.unseen then 0.25 elseif giant.level <= 0 then 1 / 20 elseif giant.level == 1 then 1 / 30 else 0
+		local wait = if giant.unseen or giant.gone >= 1 then 0.25 elseif giant.level <= 0 then 1 / 20 elseif giant.level == 1 then 1 / 30 else 0
 		if giant.drawn > 0 and t >= giant.drawn and t - giant.drawn < wait then
 			continue
 		end
 		giant.drawn = t
-		art.draw(along, t, plan.speed, calm)
+		if giant.gone < 1 then
+			art.draw(along, t, plan.speed, calm)
+		end
 		giant.at = giant.path(along - (if #plan.chain > 1 then plan.studs * 0.3 else 0)).Position
 	end
 end

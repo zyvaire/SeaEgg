@@ -8,16 +8,12 @@ local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local UserSettings = UserSettings():GetService("UserGameSettings")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local Config = require(shared:WaitForChild("ReefLifeConfig") :: ModuleScript) :: any
 
-local function lite(): boolean
-	local level = UserSettings.SavedQualityLevel.Value
-	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
-end
+local lite = require(shared:WaitForChild("GraphicsLevel")).low
 
 local folder = Instance.new("Folder")
 folder.Name = "ReefLifeLocal"

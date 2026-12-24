@@ -1,6 +1,7 @@
 --!strict
 -- The label over a living creature: name in its rarity or mutation colour, rarity and size, income, and for its owner
--- the Shells waiting to be collected. CreatureView decides how much of it to show; every line folds away smoothly.
+-- the Shells waiting to be collected. CreatureView decides how much of it to show; every line folds away smoothly. It is
+-- lettering on the screen that follows the creature, so no fish or plant in front ever cuts through it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +15,8 @@ local ShellIcon = require(script.Parent.ShellIcon)
 
 type Line = { frame: GuiObject, text: TextLabel, edge: UIStroke, height: number, from: number, open: number, beside: number, extra: { GuiObject } }
 export type Label = {
-	gui: BillboardGui,
+	gui: Frame, -- visible while any of it is
+	above: Vector3, -- its place over the middle of the creature
 	level: number, -- 0 nothing, 1 the name, 2 with the waiting Shells, 3 everything, 4 with how to collect
 	lift: number, -- pixels above its usual place, to clear a neighbour's label
 	slide: number, -- pixels sideways, to stay whole at the edge of the screen
@@ -26,6 +28,7 @@ export type Label = {
 	size: () -> (number, number), -- in pixels, as it is drawn now
 	at: () -> (number, number), -- pixels sideways and up from its usual place, on its way to `slide` and `lift`
 	move: (slide: number, lift: number) -> (), -- there at once
+	put: (at: Vector3) -> (), -- where on the screen its usual place is now
 	hide: () -> (), -- at once; it folds open again when it gets a level
 }
 export type Info = { species: string, rarity: string, mutation: string, size: string, weight: number, income: number, own: boolean }
@@ -69,19 +72,16 @@ local function amountText(amount: number): string
 end
 local holder: ScreenGui? = nil
 
-function Labels.creature(part: BasePart, info: Info, height: number, distance: number): Label
-	holder = holder or UiKit.screen("CreatureLabels", Enum.ScreenInsets.None, -1)
-	local gui = Instance.new("BillboardGui")
+function Labels.creature(info: Info, height: number): Label
+	local screen = holder or UiKit.screen("CreatureLabels", Enum.ScreenInsets.None, -2)
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	holder = screen
+	local gui = Instance.new("Frame")
 	gui.Name = "CreatureLabel"
-	gui.Adornee = part
+	gui.AnchorPoint = Vector2.new(0.5, 1)
 	gui.Size = UDim2.fromOffset(WIDE, TALL)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.SizeOffset = Vector2.new(0, 0.5)
-	gui.MaxDistance = distance
-	gui.AlwaysOnTop = true -- nothing cuts through the letters; CreatureView leaves out what is behind a cliff
-	gui.LightInfluence = 0
-	gui.ResetOnSpawn = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.BackgroundTransparency = 1
+	gui.Visible = false
 	local all = Instance.new("Frame")
 	all.AnchorPoint = Vector2.new(0.5, 1)
 	all.Position = UDim2.fromScale(0.5, 1)
@@ -122,12 +122,13 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	title.Text = Items.creatureName(info.species, info.mutation):upper()
 	Labels.tint(title, info.rarity, info.mutation)
 	title.TextColor3 = clear(title.TextColor3)
-	gui.Parent = holder
+	gui.Parent = screen
 
 	local label: Label
 	local settled, written, raised, slid, popped = -1, "", 0, 0, -1
 	label = {
 		gui = gui,
+		above = Vector3.new(0, height, 0),
 		level = 0,
 		lift = 0,
 		slide = 0,
@@ -185,7 +186,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 				end
 				y += l.height * shown
 			end
-			gui.Enabled = y > 0
+			gui.Visible = y > 0
 			settled = if moving then -1 else label.level
 		end,
 		size = function()
@@ -204,7 +205,9 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 		end,
 		move = function(slide, lift)
 			slid, raised = slide, lift
-			gui.SizeOffset = Vector2.new(slid / WIDE, 0.5 + raised / TALL)
+		end,
+		put = function(at)
+			gui.Position = UDim2.fromOffset(math.round(at.X + slid), math.round(at.Y - raised))
 		end,
 		hide = function()
 			label.level = 0
@@ -212,7 +215,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 				l.open = 0
 				l.frame.Visible = false
 			end
-			gui.Enabled = false
+			gui.Visible = false
 			settled = 0
 		end,
 	}

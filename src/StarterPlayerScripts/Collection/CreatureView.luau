@@ -224,10 +224,10 @@ local function add(part: Instance)
 		sparkles = if sparks then sparks.Rate else 0,
 		view = { away = 0, long = math.max(body.Size.X, body.Size.Y, body.Size.Z), giant = false, own = read("Owner") == player.UserId, inView = true, drawn = true, rank = 0 },
 		model = model,
-		label = Labels.creature(body, {
+		label = Labels.creature({
 			species = read("Species"), rarity = read("Rarity"), mutation = read("Mutation"),
 			size = read("Size"), weight = read("Weight") or 0, income = read("Income"), own = read("Owner") == player.UserId,
-		}, body.Size.Y / 2 + 0.6, TARGET_WITHIN + 20),
+		}, body.Size.Y / 2 + 0.6),
 		bubbles = bubbles,
 		sparks = sparks,
 		prompt = prompt,
@@ -647,7 +647,7 @@ local function rankLabels(camera: Camera, scale: number)
 	end
 	for _, entry in ranked do
 		local label = entry.creature.label
-		local top = camera:WorldToViewportPoint(entry.at + label.gui.StudsOffsetWorldSpace)
+		local top = camera:WorldToViewportPoint(entry.at + label.above)
 		local size = scale * CreatureView.labelScale(entry.away)
 		local function fits(level: number, most: number): Rect?
 			return room(view, top.X, top.Y, label.width(level) * size, label.height(level) * size, most, taken)
@@ -656,7 +656,7 @@ local function rankLabels(camera: Camera, scale: number)
 		local level = if mine then 3 elseif entry.away < CLOSE_WITHIN and close < closest then 2 elseif named < names then 1 else 0
 		if level > 0 and not mine then
 			looks += 1
-			if looks > SIGHT_MOST or hidden(eye.Position, entry.at + label.gui.StudsOffsetWorldSpace) then
+			if looks > SIGHT_MOST or hidden(eye.Position, entry.at + label.above) then
 				level = 0
 			end
 		end
@@ -690,11 +690,12 @@ local function keepApart(camera: Camera)
 		if height <= 0 then
 			return
 		end
-		local at = camera:WorldToViewportPoint(creature.model:GetPivot().Position + label.gui.StudsOffsetWorldSpace)
+		local at = camera:WorldToViewportPoint(creature.model:GetPivot().Position + label.above)
 		local slide, lift = label.at()
 		local box = if at.Z > 0 then room(view, at.X + slide, at.Y - lift, width, height, if creature == target then TARGET_LIFT else LIFT_MOST, taken) else nil
 		if box then
 			label.move((box.Min.X + box.Max.X) / 2 - at.X, at.Y - box.Max.Y)
+			label.put(at)
 			table.insert(taken, box)
 		else
 			label.hide()
@@ -707,7 +708,7 @@ local function keepApart(camera: Camera)
 		end
 	end
 	for _, creature in living do -- the ones folding away
-		if creature.label.level == 0 and creature.label.gui.Enabled then
+		if creature.label.level == 0 and creature.label.gui.Visible then
 			place(creature)
 		end
 	end
@@ -766,7 +767,7 @@ function CreatureView.update(dt: number)
 	if filming then -- no names over a hatch
 		table.clear(queue)
 		for _, creature in living do
-			if creature.label.gui.Enabled then
+			if creature.label.gui.Visible then
 				creature.label.hide()
 			end
 			creature.label.level = 0
@@ -810,7 +811,7 @@ function CreatureView.update(dt: number)
 				paint(creature, clear)
 			end
 		end
-		if creature.label.level > 0 or creature.label.gui.Enabled then
+		if creature.label.level > 0 or creature.label.gui.Visible then
 			creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
 		end
 		if (frame + index) % 10 == 0 and creature.veil == 0 then

@@ -1,8 +1,65 @@
 # Sea Egg | Handoff
 
-Current task: 12J, speed and scale. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12K, larger collections. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12K | Larger collections, free placement · 2026-12-24
+
+Branch `task/12k-expanded-collections`. Pull request base: `task/12j-performance-scalability`. Started from **version 280**, which is also the **rollback point**. Saved as **version 291**. Not published, not merged. Use only 280 or 291: the versions between them may hold test tools.
+
+### What changed
+
+- **Capacity:** new `ReefCapacity`. Real players still get **6**. Studio gets **20**, up to 30 for stress tests. One switch goes back.
+- **Room:** each creature takes its real width and length, and turns with it. More fit, and they still do not touch.
+- **Placing:** a see-through preview of the real model, an outline that fits its body, an arrow for its front, turn, cancel, and the reason when a spot is refused.
+- **Moving** a placed creature directly, also with a full bag. New RemoteFunction `MoveCreature`; the server checks everything again. Storing while moving.
+- **Crowds:** one prompt, for the creature pointed at.
+- **Light art:** `<Name>_Medium` and `<Name>_Far` are used as soon as they exist. None exists yet.
+- **Not changed:** income, multipliers, chances, offline income, the save format, art, light, environment. Nothing was uploaded.
+- **Documents:** [capacity](Docs/Architecture/Collection-Capacity.md), [economy](Docs/Architecture/Collection-Economy-Impact.md), [light art needed](Docs/ArtDirection/Creature-LOD-Requirements.md).
+
+Changed scripts: `CreatureConfig`, `ItemModels`, `Items`, `PlacementRules`, `ReefCapacity` (new), `ReefConfig`, `CreatureService`, `InventoryService`, `PlacementService`, `CollectRings`, `CreatureView`, `Hotbar`, `Placement`, the start script of `Collection`, `ExoticView`, `ExoticTypes`, `Lunara`, `LunaraBody`, `Plain`, `Riftfang`, `Tidecrown`, `Veilwing`. Tests: `CrowdTest`, `TestReefLayouts`, `TestTwoPlayers`, `TestTwoCollections` (new).
+
+### Observed
+
+One desktop PC, Medium, **simulated crowds**, 60 frames a second in every run. Swimming home, most triangles / draw calls:
+
+| | |
+|---|---:|
+| 8 reefs, 6 each | 657,000 / 681 |
+| 8 reefs, 10 each | 654,000 / 714 |
+| 8 reefs, 20 each | 677,000 / 747 |
+| 8 reefs, 30 each, stress only | 691,000 / 942 |
+
+Income with 20 places against 6, simulated: the same for a beginner, +38% after 40 eggs, +84% after 500.
+
+[All numbers](Captures/12k-expanded-collections/Measurements.md), [18 pictures and 8 clips](Captures/12k-expanded-collections).
+
+### Tests
+
+| Check | Result |
+|---|---|
+| Two real clients, full reefs, test storage | [18 of 18](Captures/12k-expanded-collections/Two-Player-Test.md) |
+| `TestReefLayouts` 3,300 reefs, `TestPlayerData`, `CheckReefRoutes` | PASS, 51 of 51, PASS |
+| Leave with 20, come back | 20 of 20 identical |
+| Prompt for the creature pointed at, reef of 20 | 20 of 20 |
+| Drag, turn, place on an emulated phone | Pass |
+| Studio scripts equal to the repository | 144 of 144 |
+
+### Still open
+
+- 8 reefs of 20 are 17,000 triangles over the aim on the swim home, and turning round inside a full reef reaches 800,000. The light creature art is the way to fix this.
+- Only 2 to 4 Titanic giants fit in one reef. The water runs out, not the sand.
+- Shells buy nothing yet, so the right price of extra places cannot be judged.
+- The preview of a small Silver Tidecrown looks nearly solid.
+- `TestTwoPlayers` got one line (limit 6) and was not run again.
+
+### Not tested
+
+A real phone or tablet, a real controller, memory in the Roblox app, more than two real players, real saving, sound by ear.
+
+**Next task:** the owner and ChatGPT decide the limit for real players (recommended: 10 first, 20 once the light creature art is in).
 
 ## 12J | Speed and scale · 2026-12-24
 
@@ -57,7 +114,7 @@ Swimming home on Medium, one desktop PC in Studio. The crowds are **simulated**.
 
 A real phone or tablet, memory in the Roblox app, more than two real players, real saving, gamepad, sound by ear.
 
-**Next task:** measure version 280 on a real phone. This needs the owner to allow a private publish of the development place first, because a phone cannot open a version that is only saved.
+**Was proposed next:** measure on a real phone. This needs the owner to allow a private publish of the development place first, because a phone cannot open a version that is only saved.
 
 ## 12I | Environment completion, speed and polish · 2026-12-23
 

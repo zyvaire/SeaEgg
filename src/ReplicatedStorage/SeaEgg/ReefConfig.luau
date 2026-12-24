@@ -3,7 +3,7 @@
 return table.freeze({
 	InventorySlots = 40, -- eggs and creatures carried; placed creatures do not count
 	HotbarSlots = 6,
-	ActiveCreatures = 6, -- creatures living in one base. Upgrades will raise this per player
+	ActiveCreatures = 6, -- creatures living in one base. ReefCapacity holds the larger number on trial
 
 	PlaceReach = 70, -- from the diver to the spot
 	PickUpReach = 16,

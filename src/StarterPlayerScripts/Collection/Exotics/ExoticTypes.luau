@@ -10,6 +10,7 @@ export type Spec = {
 	room: number, -- how wide something under it may open without leaving its owner's reef
 	folder: Folder, -- everything it makes goes in here; destroying it removes all of it
 	rich: boolean, -- false: the body only, with nothing made for effects
+	shape: string?, -- "_Medium" for its lighter art; see ItemModels.shape
 	shift: number, -- seconds added to its clock, so that no two act at the same moment
 }
 export type Art = {

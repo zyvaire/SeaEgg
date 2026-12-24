@@ -37,13 +37,16 @@ Hotbar.onArranged = function(slots)
 	inventory:FireServer("Arrange", slots)
 end
 Placement.onRefused = EggHud.note
-CreatureView.onRefused = EggHud.note
+Placement.onCancel = function() -- the hands are empty again
+	inventory:FireServer(nil)
+end
+CreatureView.onMove = Placement.move
 Placement.onPlaced = function(item, at)
 	if item.kind == "Creature" then
 		EggEffects.burst(at + Vector3.yAxis * 3, 1.4, "Place")
 	end
 end
-CreatureView.onPickedUp = function(at)
+Placement.onStored = function(at)
 	EggEffects.burst(at, 1.2, "Pickup")
 end
 
@@ -85,7 +88,8 @@ CreatureView.start()
 CollectRings.start()
 PromptView.start()
 RunService:BindToRenderStep("SeaEggPlacement", Enum.RenderPriority.Camera.Value + 3, function(dt)
-	Placement.update()
+	Placement.update(dt)
+	CreatureView.placing = Placement.showing()
 	CreatureView.update(dt)
 	CollectRings.update(dt)
 	CollectEffects.update(dt)

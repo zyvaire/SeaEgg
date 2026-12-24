@@ -370,6 +370,16 @@ function Hotbar.held(): Items.Item?
 	return if state.equipped then owned[state.equipped] else nil
 end
 
+-- Any item of this player's, in the bag or in the reef.
+function Hotbar.find(id: string): Items.Item?
+	for _, item in state.items do
+		if item.id == id then
+			return item
+		end
+	end
+	return nil
+end
+
 function Hotbar.capacity(): number
 	return state.capacity
 end

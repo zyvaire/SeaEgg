@@ -6,9 +6,10 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 
+local ReefCapacity = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("ReefCapacity"))
 local Shells = require(script.Parent.Shells)
 
-local MAX = 8 -- a full reef plus two at a neighbour's
+local MAX = ReefCapacity.limit() + 2 -- a full reef plus two at a neighbour's
 local WITHIN = 95
 local PARTICLES_WITHIN = 60
 local CANVAS = 420
@@ -19,7 +20,7 @@ local PALE = Color3.fromRGB(255, 246, 214)
 type Ring = {
 	part: Part, water: Frame, glow: Frame, rim: UIStroke, inner: UIStroke, shimmer: UIGradient, pearls: Frame, scale: UIScale,
 	motes: ParticleEmitter, burst: ParticleEmitter, glint: ParticleEmitter,
-	of: BasePart?, warm: number, collected: number,
+	of: BasePart?, at: CFrame, warm: number, collected: number,
 }
 
 local CollectRings = {}
@@ -138,7 +139,7 @@ local function build(): Ring
 	glint.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.55, 0.2), NumberSequenceKeypoint.new(1, 0) })
 	return {
 		part = part, water = water, glow = glow, rim = rim, inner = inner, shimmer = shimmer, pearls = pearls, scale = scale,
-		motes = motes, burst = burst, glint = glint, of = nil, warm = 0, collected = -10,
+		motes = motes, burst = burst, glint = glint, of = nil, at = CFrame.identity, warm = 0, collected = -10,
 	}
 end
 
@@ -146,7 +147,8 @@ local function seat(ring: Ring, of: BasePart)
 	ring.of, ring.warm, ring.collected = of, 0, -10
 	local width = (of:GetAttribute("Radius") :: number) * 2.3 + 1.5
 	ring.part.Size = Vector3.new(width, 0.05, width)
-	ring.part.CFrame = of.CFrame * CFrame.new(0, 0.12, 0)
+	ring.at = of.CFrame
+	ring.part.CFrame = ring.at * CFrame.new(0, 0.12, 0)
 	ring.part.Parent = folder
 end
 
@@ -212,6 +214,10 @@ function CollectRings.update(dt: number)
 	for i, ring in rings do
 		local spot = ring.of
 		if spot then
+			if spot.CFrame ~= ring.at then -- its creature was moved
+				ring.at = spot.CFrame
+				ring.part.CFrame = ring.at * CFrame.new(0, 0.12, 0)
+			end
 			local id = spot:GetAttribute("ItemId") :: string
 			local pile = Shells.earned(id) or 0
 			local ready = pile >= 1

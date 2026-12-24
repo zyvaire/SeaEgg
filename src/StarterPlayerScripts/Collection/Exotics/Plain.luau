@@ -9,7 +9,7 @@ local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
 
 return {
 	new = function(spec: Exotic.Spec): Exotic.Art
-		local model = ItemModels.creature(spec.species, spec.size, spec.mutation)
+		local model = ItemModels.creature(spec.species, spec.size, spec.mutation, spec.shape)
 		model.Parent = spec.folder
 		local effects: { Instance } = {}
 		if spec.rich then

@@ -13,7 +13,7 @@ local OPEN = 2.35 -- when in that movement its wings are widest and its jaw open
 local DONE = 3.6 -- seconds after it burst out that it starts to swim
 
 local function new(spec: Exotic.Spec): Exotic.Art
-	local model = ItemModels.creature(spec.species, spec.size, spec.mutation)
+	local model = ItemModels.creature(spec.species, spec.size, spec.mutation, spec.shape)
 	model.Parent = spec.folder
 	local scale = model:GetScale()
 	local root = model.PrimaryPart :: BasePart

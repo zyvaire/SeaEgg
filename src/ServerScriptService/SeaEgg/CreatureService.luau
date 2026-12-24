@@ -28,12 +28,14 @@ function CreatureService.placed(player: Player): { Items.Creature }
 	return list
 end
 
--- The space taken by the creatures already living there.
-function CreatureService.circles(player: Player): { PlacementRules.Circle }
+-- The space taken by the creatures already living there, without the one called `except`.
+function CreatureService.circles(player: Player, except: string?): { PlacementRules.Circle }
 	local circles = {}
 	for _, creature in CreatureService.placed(player) do
 		local spot = creature.placement :: Items.Placement
-		table.insert(circles, { x = spot.x, z = spot.z, r = Items.radius(creature) })
+		if creature.id ~= except then
+			table.insert(circles, PlacementRules.body("Creature", creature.species, creature.size, spot.x, spot.z, spot.yaw))
+		end
 	end
 	return circles
 end
@@ -50,6 +52,21 @@ function CreatureService.swimmers(player: Player): { ExoticRoute.Swimmer }
 	return list
 end
 
+local function seat(part: BasePart, base: BaseService.Base, spot: Items.Placement)
+	part:SetAttribute("X", spot.x)
+	part:SetAttribute("Z", spot.z)
+	part:SetAttribute("Yaw", spot.yaw)
+	part.CFrame = PlacementRules.toWorld(CreatureService.origin(base), spot.x, spot.z, spot.yaw, 0)
+end
+
+-- To another spot in the same reef. The part stays, so nobody sees it leave and come back.
+function CreatureService.move(base: BaseService.Base, creature: Items.Creature)
+	local part, spot = parts[creature.id], creature.placement
+	if part and spot then
+		seat(part, base, spot)
+	end
+end
+
 -- A giant swims in the lane kept with its placement, this time and every time its owner comes back.
 function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
 	local spot = creature.placement
@@ -62,7 +79,7 @@ function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
 	part.Transparency = 1
 	part.Anchored = true
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
-	part.CFrame = PlacementRules.toWorld(CreatureService.origin(base), spot.x, spot.z, spot.yaw, 0)
+	seat(part, base, spot)
 	part:SetAttribute("ItemId", creature.id)
 	part:SetAttribute("Species", creature.species)
 	part:SetAttribute("Size", creature.size)
@@ -72,8 +89,6 @@ function CreatureService.show(base: BaseService.Base, creature: Items.Creature)
 	part:SetAttribute("Income", creature.income)
 	part:SetAttribute("Owner", creature.owner)
 	part:SetAttribute("Radius", Items.radius(creature))
-	part:SetAttribute("X", spot.x)
-	part:SetAttribute("Z", spot.z)
 	if ExoticConfig.Kinds[creature.species] then
 		part:SetAttribute("Berth", spot.lane or 0)
 	end

@@ -17,7 +17,8 @@ export type Species = {
 	finished: boolean,
 	weight: number, -- KG of a middling Normal one
 	scale: number, -- model scale at Normal size
-	radius: number, -- space it takes on the sand at Normal size, studs
+	radius: number, -- how far round it its owner collects, and the size of its patch of light, at Normal size, studs
+	body: { number }, -- half its width and half its length at Normal size, fins and tail in motion included: the space it takes
 	hover: number, -- studs of clear water under it
 	motion: Motion,
 }
@@ -30,19 +31,19 @@ local moored: Motion = { pattern = "Hover", speed = 1, wander = 0, rest = 60, bo
 -- Written in Edit mode by the asset installer after validating both model folders.
 local expanded = script.Parent:GetAttribute("CoralReef09Ready") == true
 local species: { [string]: Species } = {
-	SunnyPuff = { name = "SunnyPuff", rarity = "Common", income = 2, model = "SunnyPuff", finished = true, weight = 11.5, scale = 1.3, radius = 2.9, hover = 2.2, motion = puffer },
-	Clownfish = { name = "Clownfish", rarity = "Common", income = 4, model = "Clownfish", finished = expanded, weight = 6, scale = 1.3, radius = 2.6, hover = 2.6, motion = reefFish },
-	Butterflyfish = { name = "Butterflyfish", rarity = "Uncommon", income = 8, model = "Butterflyfish", finished = expanded, weight = 7.5, scale = 1.3, radius = 2.6, hover = 3, motion = reefFish },
-	SeaTurtle = { name = "Sea Turtle", rarity = "Rare", income = 15, model = "SeaTurtle", finished = expanded, weight = 48, scale = 1.3, radius = 3.4, hover = 2.6, motion = glider },
-	Stingray = { name = "Stingray", rarity = "Epic", income = 35, model = "Stingray", finished = expanded, weight = 36, scale = 1.3, radius = 3.6, hover = 1.6, motion = glider },
-	RoyalPuffer = { name = "Royal Puffer", rarity = "Legendary", income = 75, model = "RoyalPuffer", finished = expanded, weight = 22, scale = 1.3, radius = 3.1, hover = 2.4, motion = puffer },
-	CrystalPuffer = { name = "Crystal Puffer", rarity = "Mythical", income = 200, model = "CrystalPuffer", finished = expanded, weight = 30, scale = 1.3, radius = 3.1, hover = 2.6, motion = puffer },
+	SunnyPuff = { name = "SunnyPuff", rarity = "Common", income = 2, model = "SunnyPuff", finished = true, weight = 11.5, scale = 1.3, radius = 2.9, body = { 2.7, 2.4 }, hover = 2.2, motion = puffer },
+	Clownfish = { name = "Clownfish", rarity = "Common", income = 4, model = "Clownfish", finished = expanded, weight = 6, scale = 1.3, radius = 2.6, body = { 2.35, 2.6 }, hover = 2.6, motion = reefFish },
+	Butterflyfish = { name = "Butterflyfish", rarity = "Uncommon", income = 8, model = "Butterflyfish", finished = expanded, weight = 7.5, scale = 1.3, radius = 2.6, body = { 2.35, 2.6 }, hover = 3, motion = reefFish },
+	SeaTurtle = { name = "Sea Turtle", rarity = "Rare", income = 15, model = "SeaTurtle", finished = expanded, weight = 48, scale = 1.3, radius = 3.4, body = { 2.7, 2.3 }, hover = 2.6, motion = glider },
+	Stingray = { name = "Stingray", rarity = "Epic", income = 35, model = "Stingray", finished = expanded, weight = 36, scale = 1.3, radius = 3.6, body = { 2.5, 2.7 }, hover = 1.6, motion = glider },
+	RoyalPuffer = { name = "Royal Puffer", rarity = "Legendary", income = 75, model = "RoyalPuffer", finished = expanded, weight = 22, scale = 1.3, radius = 3.1, body = { 2.7, 2.35 }, hover = 2.4, motion = puffer },
+	CrystalPuffer = { name = "Crystal Puffer", rarity = "Mythical", income = 200, model = "CrystalPuffer", finished = expanded, weight = 30, scale = 1.3, radius = 3.1, body = { 2.7, 2.5 }, hover = 2.6, motion = puffer },
 	-- Exotics: ExoticConfig says how big they are and how they swim. `radius` is their mooring on the sand, the same for every
 	-- size. Rarity and income are those of the best reef creature until the economy is balanced.
-	Tidecrown = { name = "Tidecrown", rarity = "Mythical", income = 200, model = "Tidecrown", finished = true, weight = 5200, scale = 1, radius = 5, hover = 4, motion = moored },
-	Lunara = { name = "Lunara", rarity = "Mythical", income = 200, model = "Lunara", finished = true, weight = 3400, scale = 1, radius = 5, hover = 4, motion = moored },
-	Riftfang = { name = "Riftfang", rarity = "Mythical", income = 200, model = "Riftfang", finished = true, weight = 4600, scale = 1, radius = 5, hover = 4, motion = moored },
-	Veilwing = { name = "Veilwing", rarity = "Mythical", income = 200, model = "Veilwing", finished = true, weight = 3800, scale = 1, radius = 5, hover = 4, motion = moored },
+	Tidecrown = { name = "Tidecrown", rarity = "Mythical", income = 200, model = "Tidecrown", finished = true, weight = 5200, scale = 1, radius = 5, body = { 5, 5 }, hover = 4, motion = moored },
+	Lunara = { name = "Lunara", rarity = "Mythical", income = 200, model = "Lunara", finished = true, weight = 3400, scale = 1, radius = 5, body = { 5, 5 }, hover = 4, motion = moored },
+	Riftfang = { name = "Riftfang", rarity = "Mythical", income = 200, model = "Riftfang", finished = true, weight = 4600, scale = 1, radius = 5, body = { 5, 5 }, hover = 4, motion = moored },
+	Veilwing = { name = "Veilwing", rarity = "Mythical", income = 200, model = "Veilwing", finished = true, weight = 3800, scale = 1, radius = 5, body = { 5, 5 }, hover = 4, motion = moored },
 }
 
 export type Rarity = { order: number, colour: Color3 }

@@ -83,7 +83,19 @@ function Items.name(item: Item): string
 	return if item.kind == "Egg" then Items.eggName(item.egg) else Items.creatureName(item.species, item.mutation)
 end
 
--- Space needed on the sand, in studs from the middle.
+-- Half the width and half the length of the space it takes on the sand. A giant takes only its mooring there: its real body is
+-- kept clear of others in the water above by ExoticRoute.
+function Items.body(kind: string, species: string, size: string): (number, number)
+	if kind == "Creature" then
+		local body = CreatureConfig.Species[species].body
+		local scale = if ExoticConfig.Kinds[species] then 1 else SizeConfig.ById[size].scale
+		return body[1] * scale, body[2] * scale
+	end
+	local round = EggConfig.EggRadius * SizeConfig.ById[size].scale
+	return round, round
+end
+
+-- How far round it counts as near, in studs from the middle.
 function Items.radius(item: Item): number
 	if item.kind == "Creature" and ExoticConfig.Kinds[item.species] then
 		return CreatureConfig.Species[item.species].radius -- its mooring; the body swims above

@@ -514,3 +514,16 @@ Changed: `CreatureView`, `ExoticView`, `MutationFx`, `ReefAmbience`, `ReefDetail
 - In Studio only, the attribute `SeaEggGraphics` on the player (`Low`, `Medium`, `High`, `Ultra`) overrides the graphics level.
 - Both test tools refuse to run outside Studio, outside Edit mode, outside the development place, and without test storage.
 - Rollback: place version 261. Saved as version 280. Do not use the versions between them.
+
+## Larger collections (Task 12K)
+
+| Local file | Studio path | Type |
+|---|---|---|
+| `src/ReplicatedStorage/SeaEgg/ReefCapacity.luau` | `ReplicatedStorage.SeaEgg.ReefCapacity` | ModuleScript, new |
+| `tools/TestTwoCollections.luau` | `ServerStorage.ZZ_TwoCollections` while testing only | ModuleScript, **never saved** |
+
+- New RemoteFunction `MoveCreature`, made by the server's own code next to the other placement remotes.
+- Creature limit: `ReefCapacity`. Real players get 6, Studio 20. `TrialOn = false` goes back to 6. The Workspace attribute `SeaEggCapacity` (1 to 30, Studio only) is for tests; remove it before saving.
+- A new species needs `body = { half width, half length }` in `CreatureConfig`, with its movement included.
+- Light art: models named `<Name>_Medium` and `<Name>_Far` in `Models.Creatures` are used by themselves. See `Docs/ArtDirection/Creature-LOD-Requirements.md`.
+- Rollback: place version 280. Saved as version 291. Do not use the versions between them.

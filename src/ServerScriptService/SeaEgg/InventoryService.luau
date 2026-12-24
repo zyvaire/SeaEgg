@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local Items = require(shared:WaitForChild("Items"))
+local ReefCapacity = require(shared:WaitForChild("ReefCapacity"))
 local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local HeldItem = require(script.Parent.HeldItem)
 
@@ -267,7 +268,7 @@ function InventoryService.import(player: Player, saved: Saved)
 		equipped = nil,
 		hotbar = {},
 		shown = nil,
-		capacity = ReefConfig.ActiveCreatures,
+		capacity = ReefCapacity.limit(),
 		queued = false,
 	}
 	for _, item in saved.items do

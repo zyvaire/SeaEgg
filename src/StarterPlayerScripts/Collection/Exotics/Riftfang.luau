@@ -16,7 +16,7 @@ local hues: {[string]: Color3} = {
 }
 
 local function new(spec: Exotic.Spec): Exotic.Art
-	local model = ItemModels.creature(spec.species, spec.size, spec.mutation)
+	local model = ItemModels.creature(spec.species, spec.size, spec.mutation, spec.shape)
 	model.Parent = spec.folder
 	local scale = model:GetScale()
 	local fire = hues[spec.mutation] or rgb(255,82,10)

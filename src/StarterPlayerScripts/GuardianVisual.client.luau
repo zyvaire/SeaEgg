@@ -32,6 +32,14 @@ local folder = ReplicatedStorage:WaitForChild("SeaEgg")
 local Pose = require(folder:WaitForChild("KingPufferPose")) :: any
 local Config = require(folder:WaitForChild("EggConfig"))
 local template = folder:WaitForChild("KingPuffer") :: Model
+local ReefPose = require(folder:WaitForChild("ReefGuardianPose")) :: any
+-- The supplied rigs, when the reef installer has run. Waiting here keeps a slow join from showing the wrong guardian.
+local rigs: { [string]: Model } = {}
+if folder:GetAttribute("CoralReef09Ready") then
+	for _, name in { "EmberLion", "MoonManta" } do
+		rigs[name] = folder:WaitForChild(name) :: Model
+	end
+end
 local STUDIO = RunService:IsStudio()
 local WINDUP = Config.Nests.CoralReef.guardian.LungeWindup
 
@@ -86,8 +94,11 @@ local function add(body: Instance)
 	if not body:IsA("BasePart") or guardians[body] then
 		return
 	end
-	local model = template:Clone()
-	local g: Guardian = { model = model, pose = Pose.bind(model), shown = body.CFrame, alert = 0, lunge = 0 }
+	local name = if body.Parent then body.Parent.Name else ""
+	local rig = rigs[name]
+	local model = (rig or template):Clone()
+	local pose = if rig then ReefPose.bind(model) else Pose.bind(model)
+	local g: Guardian = { model = model, pose = pose, shown = body.CFrame, alert = 0, lunge = 0 }
 	g.alert = (LOOKS[body:GetAttribute("State") :: string] or LOOKS.Sleeping).alert -- right for late joiners
 	draw(g, body, 0)
 	guardians[body] = g
@@ -101,7 +112,7 @@ local function remove(body: Instance)
 	end
 end
 
-ContentProvider:PreloadAsync({ template })
+ContentProvider:PreloadAsync({ template, rigs.EmberLion, rigs.MoonManta })
 CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
 CollectionService:GetInstanceRemovedSignal(TAG):Connect(remove)
 for _, body in CollectionService:GetTagged(TAG) do

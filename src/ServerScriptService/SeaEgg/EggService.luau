@@ -154,7 +154,7 @@ local function steal(player: Player, nest: Nest, place: WildEggs.Place)
 	elseif not character or not root then
 		return
 	elseif not egg or not place.model or nest.thief or not nest.brain:isAsleep() then
-		return say(player, "Refused", "King Puffer is awake. Wait for it to sleep")
+		return say(player, "Refused", "This nest is guarded. Wait for the guardian to sleep")
 	elseif (root.Position - place.at.Position).Magnitude > Config.StealReach + Config.ReachSlack + 4 then
 		return say(player, "Refused", "Swim closer to the egg")
 	elseif not InventoryService.hasRoom(player) then

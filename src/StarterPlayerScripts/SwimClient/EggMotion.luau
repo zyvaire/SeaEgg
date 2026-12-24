@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ItemModels = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("ItemModels"))
 local ArmSolve = require(script.Parent:WaitForChild("ArmSolve"))
 
-type Profile = { number } -- distance from the middle to the shell, from the tip down to the base, per stud of height
+-- Distance from the middle to the shell, from the tip down to the base, per stud of height. One list for each bearing
+-- around the egg, since the shells are ribbed.
+type Profile = { { number } }
 export type Grip = {
 	centre: Vector3, -- the egg's middle, torso space
 	palm: Vector3, -- from the middle toward the right palm; the left one mirrors it
@@ -16,6 +18,7 @@ export type Body = { right: ArmSolve.Arm, torso: Vector3, head: Vector3, skull: 
 
 local EggMotion = {}
 local STEPS = 24
+local SIDES = 24
 local profiles: { [string]: Profile } = {}
 local grips: { [string]: Grip } = {}
 
@@ -52,19 +55,24 @@ local function profileOf(kind: string): Profile
 		egg.Parent = workspace
 	end
 	local list: Profile = {}
-	for i = 0, STEPS do
-		local angle = i / STEPS * math.pi
-		local way = Vector3.new(math.sin(angle), math.cos(angle), 0)
-		local hit = if mesh then workspace:Raycast(body.Position + way * height, -way * height, params) else nil
-		local round = 1 / math.sqrt((way.X / wide) ^ 2 + (way.Y / (height / 2)) ^ 2)
-		list[i + 1] = (if hit then (hit.Position - body.Position).Magnitude else round) / height
+	for side = 1, SIDES do
+		local bearing = (side - 1) / SIDES * math.pi * 2
+		list[side] = {}
+		for i = 0, STEPS do
+			local angle = i / STEPS * math.pi
+			local flat = math.sin(angle)
+			local way = Vector3.new(flat * math.cos(bearing), math.cos(angle), flat * math.sin(bearing))
+			local hit = if mesh then workspace:Raycast(body.Position + way * height, -way * height, params) else nil
+			local round = 1 / math.sqrt((flat / wide) ^ 2 + (way.Y / (height / 2)) ^ 2)
+			list[side][i + 1] = (if hit then (hit.Position - body.Position).Magnitude else round) / height
+		end
 	end
 	egg:Destroy()
 	profiles[kind] = list
 	return list
 end
 
-local function radius(profile: Profile, angle: number): (number, number)
+local function along(profile: { number }, angle: number): (number, number)
 	local x = math.clamp(angle / math.pi * STEPS, 0, STEPS - 0.001)
 	local i = math.floor(x)
 	local from, to = profile[i + 1], profile[i + 2]
@@ -74,15 +82,25 @@ local function radius(profile: Profile, angle: number): (number, number)
 	return from + (to - from) * (x - i), (after - before) / span
 end
 
+-- `toward` is any direction from the middle, in the egg's own space.
+local function radius(kind: string, toward: Vector3, angle: number): (number, number)
+	local shape = profileOf(kind)
+	local at = (math.atan2(toward.Z, toward.X) / (math.pi * 2) % 1) * SIDES
+	local i = math.floor(at)
+	local from, slopeFrom = along(shape[i % SIDES + 1], angle)
+	local to, slopeTo = along(shape[(i + 1) % SIDES + 1], angle)
+	return from + (to - from) * (at - i), slopeFrom + (slopeTo - slopeFrom) * (at - i)
+end
+
 -- The point where a line from the middle of the egg leaves the shell, and the way out of the shell there.
 function EggMotion.surface(kind: string, egg: CFrame, height: number, way: Vector3): (Vector3, Vector3)
 	local d = egg:VectorToObjectSpace(way.Unit)
 	local angle = math.acos(math.clamp(d.Y, -1, 1))
 	local flat = Vector3.new(d.X, 0, d.Z)
 	local side = if flat.Magnitude > 1e-4 then flat.Unit else Vector3.xAxis
-	local r, slope = radius(profileOf(kind), angle)
-	local along = side * math.cos(angle) - Vector3.yAxis * math.sin(angle)
-	return egg:PointToWorldSpace(d * r * height), egg:VectorToWorldSpace((d * r - along * slope).Unit)
+	local r, slope = radius(kind, d, angle)
+	local down = side * math.cos(angle) - Vector3.yAxis * math.sin(angle)
+	return egg:PointToWorldSpace(d * r * height), egg:VectorToWorldSpace((d * r - down * slope).Unit)
 end
 
 -- How far a point is outside the shell; negative inside.
@@ -92,7 +110,7 @@ function EggMotion.outside(kind: string, egg: CFrame, height: number, point: Vec
 	if size < 1e-3 then
 		return -height / 2
 	end
-	return size - radius(profileOf(kind), math.acos(math.clamp(p.Y / size, -1, 1))) * height
+	return size - radius(kind, p, math.acos(math.clamp(p.Y / size, -1, 1))) * height
 end
 
 local function way(low: number, back: number): Vector3

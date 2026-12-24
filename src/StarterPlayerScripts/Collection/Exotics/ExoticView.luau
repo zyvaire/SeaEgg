@@ -12,6 +12,7 @@ local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
 local ExoticRoute = require(shared:WaitForChild("ExoticRoute"))
 local GraphicsLevel = require(shared:WaitForChild("GraphicsLevel"))
+local ItemModels = require(shared:WaitForChild("ItemModels"))
 local CreatureDetail = require(script.Parent.Parent:WaitForChild("CreatureDetail"))
 local FilmSet = require(script.Parent.Parent:WaitForChild("FilmSet"))
 local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
@@ -20,6 +21,7 @@ type Giant = {
 	part: BasePart, kind: ExoticConfig.Kind, plan: ExoticRoute.Plan, berth: number, path: ExoticRoute.Path,
 	species: string, size: string, mutation: string, shift: number,
 	folder: Folder?, art: Exotic.Art?, rich: boolean, level: number,
+	stage: number, shape: string, -- how far it is, and which art it is drawn from; see ItemModels.shape
 	at: Vector3, distance: number, unseen: boolean, drawn: number, born: number,
 	faded: number, -- how much of it is drawn away now: 0 there, 1 gone
 	veil: number, hushed: boolean, -- faded for a hatch camera, and its effects are off meanwhile
@@ -49,9 +51,11 @@ function ExoticView.modest(): boolean
 end
 
 -- What a creature is drawn from. HatchExotic uses it too, with a path of its own.
-function ExoticView.make(species: string, size: string, mutation: string, path: ExoticRoute.Path, floor: CFrame, room: number, rich: boolean, shift: number, folder: Folder): Exotic.Art
+function ExoticView.make(species: string, size: string, mutation: string, path: ExoticRoute.Path, floor: CFrame, room: number, rich: boolean, shift: number, folder: Folder, shape: string?): Exotic.Art
 	local kind = ExoticConfig.Kinds[species]
-	return renderer(kind.renderer).new({
+	-- The far art is one still body, which needs nothing of the creature's own code.
+	return renderer(if shape == "_Far" then "Plain" else kind.renderer).new({
+		shape = shape,
 		species = species, size = size, mutation = mutation, studs = kind.studs[size], path = path,
 		floor = floor, room = room, folder = folder, rich = rich, shift = shift,
 	})
@@ -66,7 +70,8 @@ function ExoticView.fade(folder: Instance, amount: number)
 	end
 end
 
-local function build(giant: Giant, rich: boolean)
+local function build(giant: Giant, rich: boolean, shape: string)
+	giant.shape = shape
 	if giant.folder then
 		giant.folder:Destroy()
 	end
@@ -79,7 +84,7 @@ local function build(giant: Giant, rich: boolean)
 	local under = math.max(sand, origin.Y - 0.3 * plan.studs)
 	local lower = giant.berth < ExoticConfig.Phases
 	local floor = CFrame.new(origin.X, if lower then sand else under, origin.Z)
-	local art = ExoticView.make(giant.species, giant.size, giant.mutation, giant.path, floor, 2 * (ExoticConfig.Water.side - plan.swing), rich, giant.shift, folder)
+	local art = ExoticView.make(giant.species, giant.size, giant.mutation, giant.path, floor, 2 * (ExoticConfig.Water.side - plan.swing), rich, giant.shift, folder, shape)
 	folder.Parent = workspace
 	art.start()
 	giant.folder, giant.art, giant.rich, giant.level = folder, art, rich, -1
@@ -113,7 +118,7 @@ local function add(part: Instance)
 	giants[part] = {
 		part = part, kind = kind, plan = plan, berth = berth, path = path,
 		species = species, size = size, mutation = part:GetAttribute("Mutation") :: string, shift = shift,
-		folder = nil, art = nil, rich = false, level = -1,
+		folder = nil, art = nil, rich = false, level = -1, stage = 1, shape = "",
 		at = (path(ExoticRoute.along(plan, berth, workspace:GetServerTimeNow()))).Position,
 		distance = 0, unseen = false, drawn = 0, born = os.clock(), faded = -1, veil = 0, hushed = false,
 		gone = 0, view = { away = 0, long = plan.studs, giant = true, own = part:GetAttribute("Owner") == Players.LocalPlayer.UserId, inView = true, drawn = true, rank = 0 },
@@ -143,6 +148,33 @@ function ExoticView.mooring(): Model
 	part.Parent = model
 	model.PrimaryPart = part
 	return model
+end
+
+-- One that is not there yet, faint and in its true size, where it would swim. `origin` is the reef's.
+export type Preview = { draw: () -> (), destroy: () -> () }
+function ExoticView.preview(species: string, size: string, mutation: string, origin: CFrame, berth: number): Preview
+	local plan = ExoticRoute.plan(species, size)
+	local own = ExoticRoute.path(plan, berth)
+	local folder = Instance.new("Folder")
+	folder.Name = "GiantPreview"
+	local art = ExoticView.make(species, size, mutation, function(along: number): (CFrame, number)
+		local at, bend = own(along)
+		return origin * at, bend
+	end, origin, 0, false, 0, folder)
+	folder.Parent = workspace
+	art.start()
+	art.detail(0, false)
+	ExoticView.fade(folder, 0.6)
+	return {
+		draw = function()
+			local t = workspace:GetServerTimeNow() % 86400
+			local calm = GuiService.ReducedMotionEnabled
+			art.draw(ExoticRoute.along(plan, berth, if calm then 0 else t), t, plan.speed, calm)
+		end,
+		destroy = function()
+			folder:Destroy()
+		end,
+	}
 end
 
 -- For tests and reviews: how many have which level of effects now.
@@ -198,13 +230,18 @@ local function judge(view: CFrame)
 		elseif simple > 0 then
 			level, simple = 1, simple - 1
 		end
+		giant.stage = CreatureDetail.stage(CreatureDetail.level(), studs / (if giant.unseen then 2 else 1), giant.stage)
+		local shape = ItemModels.shape(giant.species, giant.stage)
+		if shape == "_Far" then
+			level = 0
+		end
 		-- A body without effects holds none in memory, so it is made again when that changes. One at a time.
-		if not giant.art or giant.rich ~= (level > 0) then
+		if not giant.art or giant.rich ~= (level > 0) or giant.shape ~= shape then
 			if building then
 				continue
 			end
 			building = true
-			build(giant, level > 0)
+			build(giant, level > 0, shape)
 		end
 		local art = giant.art :: Exotic.Art
 		if giant.level ~= level then

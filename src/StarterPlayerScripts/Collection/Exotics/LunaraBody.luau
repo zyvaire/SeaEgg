@@ -45,12 +45,13 @@ function Body.rest(name: string, scale: number): CFrame
 	return CFrame.new(Config.Rest[name] * scale) * HALF
 end
 
-function Body.new(template: Instance, look: string, width: number, folder: Instance): Rig
+-- `lighter` has the same eight sections with fewer triangles. The skins are always the template's.
+function Body.new(template: Instance, look: string, width: number, folder: Instance, lighter: Instance?): Rig
 	local scale = width / Config.Mesh
 	local skin = Body.skin(template, look)
 	local rig: Rig = { width = width, scale = scale, parts = {}, rests = {}, names = NAMES, skins = {}, frames = {}, middle = CFrame.identity }
 	for i, name in NAMES do
-		local part, own = Body.part(template, name, scale, skin, folder)
+		local part, own = Body.part(lighter or template, name, scale, skin, folder)
 		part.CastShadow = not name:find("Tip")
 		rig.parts[i], rig.rests[i] = part, Body.rest(name, scale)
 		if own then

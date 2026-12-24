@@ -143,9 +143,24 @@ function ItemModels.egg(eggId: string, size: string): Model
 	return model
 end
 
-function ItemModels.creature(speciesId: string, size: string, mutation: string): Model
+-- Lighter art of the same creature for looking at from afar, when its artist has made some: templates beside the usual one with
+-- "_Medium" or "_Far" after its name. This says which one suits a stage (1 Near, 2 Medium, 3 Far; see CreatureDetail). "" is the
+-- usual one, so a species without lighter art looks as it always did. Docs/ArtDirection/Creature-LOD-Requirements.md has the rules.
+function ItemModels.shape(speciesId: string, stage: number): string
+	local folder, name = templates:WaitForChild("Creatures"), CreatureConfig.Species[speciesId].model
+	if stage >= 3 and folder:FindFirstChild(name .. "_Far") then
+		return "_Far"
+	end
+	return if stage >= 2 and folder:FindFirstChild(name .. "_Medium") then "_Medium" else ""
+end
+function ItemModels.lighter(speciesId: string, shape: string?): Model?
+	local found = if shape and shape ~= "" then templates:WaitForChild("Creatures"):FindFirstChild(CreatureConfig.Species[speciesId].model .. shape) else nil
+	return found :: Model?
+end
+
+function ItemModels.creature(speciesId: string, size: string, mutation: string, shape: string?): Model
 	local kind = CreatureConfig.Species[speciesId]
-	local model = copy("Creatures", kind.model) or placeholder(kind.name, kind.rarity, Vector3.new(3.4, 3, 4))
+	local model = copy("Creatures", kind.model .. (shape or "")) or placeholder(kind.name, kind.rarity, Vector3.new(3.4, 3, 4))
 	settle(model)
 	model.Name = speciesId
 	local exotic = ExoticConfig.Kinds[speciesId]

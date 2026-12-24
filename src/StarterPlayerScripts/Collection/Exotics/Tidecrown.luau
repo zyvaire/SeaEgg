@@ -3,6 +3,7 @@
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg")
 local Config = require(shared:WaitForChild("TidecrownConfig"))
 local ExoticConfig = require(shared:WaitForChild("ExoticConfig"))
+local ItemModels = require(shared:WaitForChild("ItemModels"))
 local Aura = require(script.Parent:WaitForChild("TidecrownAura"))
 local Body = require(script.Parent:WaitForChild("TidecrownBody"))
 local Voice = require(script.Parent:WaitForChild("TidecrownSound"))
@@ -10,7 +11,7 @@ local Exotic = require(script.Parent:WaitForChild("ExoticTypes"))
 
 return {
 	new = function(spec: Exotic.Spec): Exotic.Art
-		local rig = Body.new(shared:WaitForChild("TidecrownModel") :: Model, spec.studs, spec.folder)
+		local rig = Body.new(ItemModels.lighter(spec.species, spec.shape) or shared:WaitForChild("TidecrownModel") :: Model, spec.studs, spec.folder)
 		rig.path = spec.path
 		local skins = ExoticConfig.Kinds.Tidecrown.skins :: { [string]: string }
 		rig.mesh.TextureID = skins[spec.mutation] or rig.mesh.TextureID

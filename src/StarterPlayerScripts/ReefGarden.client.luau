@@ -36,7 +36,8 @@ local function make(site,origin)
 			shelf.Parent=folder
 			continue
 		end
-		local kelp=(i%3==0)~=cool
+		-- The blue ribbons belong to the Moon Basin only.
+		local kelp=cool and i%3~=0
 		local plant=(if kelp then kit.RibbonKelp else kit.FanCoral):Clone()
 		plant:ScaleTo(plant:GetScale()*(0.73+0.22*math.sin(i*26))*(if kelp then 1.52 else 1))
 		local cf=CFrame.new(marker.WorldPosition-Vector3.yAxis*0.32)*CFrame.Angles(0,i*2.4,0)

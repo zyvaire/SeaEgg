@@ -1,8 +1,97 @@
 # Sea Egg | Handoff
 
-Current task: 09 — Coral Reef expansion. Built and tested in Studio. Awaiting owner review.
+Current task: 09B — Underwater environment polish. Built and tested in Studio. Awaiting owner review.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 09B | Underwater environment polish · 2026-12-22
+
+Branch `task/09b-environment-polish`, on top of `task/09-coral-reef-studio`. Place saved as version 84; **version 78 is the rollback point**. Not published, not merged.
+
+### What the player sees
+
+- **Seabed:** rolling dunes, ripples, hollows, worn limestone and eroded cliffs instead of flat white slabs. Five sand tones blend into each other and change colour towards each nest. 18 arranged beds of grass, pebbles, shells, starfish and coral line the route. The middle stays open.
+- **Water:** turquoise near home, deeper blue further out, blended for each player along the swim. Real water overhead, longer sun shafts, softer light strands that follow the dunes, a little haze.
+- **Golden Reef (King Puffer):** golden stone, tall yellow tube coral, orange fans, warm light.
+- **Ember Garden (Ember Lion):** dark volcanic rock, black spires, red and orange coral, red-brown sand, slow embers.
+- **Moon Basin (Moon Manta):** deep blue sand, pale crystals, blue kelp, violet coral, cool light.
+- **Life:** schools that bank through turns, small reef fish around each nest, distant shapes, bubbles from rocks, drifting specks, swaying fans and grass.
+- **Sound:** quiet ocean beds, rare distant calls, bubbles from the rocks, a different murmur at each nest. All use existing Roblox library sounds. Nothing was uploaded.
+
+Paths: new `ReefLifeConfig`, `ReefLife`, `ReefSound`, `tools/ReefTerrain09B`, `tools/ReefPolish09B`; changed `ReefAmbience`, `ReefGarden`. Everything new is drawn on each client or is non-colliding scenery. The dunes are solid Terrain. No server script, remote, guardian, egg, swim, economy or UI script changed.
+
+Rebuild in Edit mode: run a clone of `ReefTerrain09B`, then a clone of `ReefPolish09B`. Old sand and stone parts are kept but invisible, because guardians still steer by them. Original colours are kept in `Was09B` attributes.
+
+### Passed (observed in Studio)
+
+| Check | Result |
+|---|---|
+| Steal, chase, escape at each nest | King Puffer, Ember Lion, Moon Manta: egg reached the bag each time |
+| Guardians and the new ground | 3,213 samples while chasing, none inside the terrain |
+| Phone emulation, lowest graphics | Taken by touch, one catch, one escape. 60 fps, colours and route still clear |
+| Sounds | All looping beds load; the near ones play |
+| Clean Play from the saved place | 11 eggs, 3 guardians, Output empty |
+
+### Performance, same ten cameras, same PC, same day
+
+| | Task 09 | 09B | 09B, lowest graphics, phone size |
+|---|---:|---:|---:|
+| Frame time | 16.67 ms | 16.67 ms | 16.67 ms |
+| Worst frame | 19.4 ms | 19.2 ms | 18.6 ms |
+| GPU time | 2.24 ms | 3.07 ms | 1.04 ms |
+| Triangles, average / busiest | 303k / 503k | 424k / 635k | 372k / 496k |
+| Draw calls | 530 | 663 | 337 |
+| Memory (Studio) | 3,160 MB | 3,237 MB | 3,243 MB |
+
+60 fps is Studio's cap. The added triangles are about 40% and come mostly from the terrain; new planting is about 39k. Lowest graphics removes few triangles, so a real phone is the open question. The 09B column was measured just before one last change, which moved the drifting specks further from the camera.
+
+### Remaining visual issues
+
+- Reef fish and distant silhouettes are simple shapes. Up close, or against bright water, they look plain.
+- The supplied purple Ember shelves and green ribbon kelp cannot be recoloured, so the shelves stay purple in the Ember Garden.
+- Table corals and some old coral pieces are blocky next to the new ground.
+- A few bubbles can still pass close to the lens.
+- The sanctuary side keeps its flat floor. Only its water, light and edge changed.
+
+### Custom models needed from ChatGPT
+
+GLB, one mesh each unless noted, same clean low-poly style as the current creatures, soft bevels, matte base-colour texture, no glow, pivot at floor centre (fish: body centre, nose towards -Z).
+
+| Asset | Size in studs | Purpose | Budget |
+|---|---|---|---:|
+| Whale silhouette, body and tail separate | 60 long | Slow distant shape in deep water | 1,500 tris |
+| Large ray or shark silhouette, tail separate | 24 long | Second distant shape | 800 tris |
+| Three reef fish: tang, angelfish, slim dart | 1.2 to 2 long | Schools and nest fish; must not resemble a pet | 150 tris each |
+| Ember shelf, dark basalt with orange rim | 9 x 7 x 6 | Replaces the purple shelf in the Ember Garden | 1,200 tris |
+| Ember kelp, rust to orange | 3 x 12 x 3 | Warm kelp for the Ember Garden | 600 tris |
+| Moon crystal cluster, pale blue, matte | 8 x 12 x 8 | Main landmark behind Moon Manta | 900 tris |
+| Giant golden coral crown | 22 x 18 x 14 | Main landmark behind King Puffer | 2,500 tris |
+| Table coral, uneven organic edge | 18 x 9 x 18 | Replaces the disc-shaped table corals | 1,500 tris |
+
+### Pending, needs a person
+
+- A real phone and a gamepad.
+- Listening to the sound balance during a chase and a hatch.
+- The device's own Reduce Motion switch. The code holds the scenery still, but Studio cannot turn it on from a script.
+- Two or more players in the new scene. No shared system changed, but it was not run with two clients.
+- Hatching and placing were not replayed after this change. Their scripts are untouched.
+
+### Captures, `Captures/09b-environment-polish`
+
+`before-after-1.jpg` and `before-after-2.jpg` put all twelve matching cameras side by side; full-size stills are in `before/` and `after/`. After-stills 09 and 11 were taken on a simulated 1080p screen, so they show slightly less at the sides.
+
+| File | Shows |
+|---|---|
+| `swim-out.mp4` | Out of the sanctuary, into the reef, along the central route |
+| `king-approach.mp4`, `ember-approach.mp4`, `moon-approach.mp4` | Swimming up to each nest |
+| `king-escape.mp4`, `ember-escape.mp4`, `moon-escape.mp4` | Steal, chase, safe line |
+| `fish-and-plants.mp4`, `seabed-and-caustics.mp4` | Fish and plants; seabed close-up, light and shafts |
+| `overhead-map.mp4` | The reef from just under the surface |
+| `phone-lowest-graphics-escape.mp4`, `phone-lowest-graphics-caught.mp4` | Phone screen, lowest graphics |
+
+Eggs and swimming used real key and touch input; a script steered the camera.
+
+**Next task:** owner and ChatGPT review of 09B.
 
 ## 09 | Coral Reef expansion · 2026-12-22
 

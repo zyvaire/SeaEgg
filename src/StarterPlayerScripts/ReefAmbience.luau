@@ -70,13 +70,19 @@ local function moveFish(now: number, eye: Vector3, parts: { BasePart }, frames: 
 			if not fish:IsA("BasePart") then
 				continue
 			end
-			-- Loose offsets keep the school together without a grid.
-			local a = now * pace - i * 1.6 / reach.X * (1 + i % 3 * 0.25)
-			local wide = 1 + (i * 7 % 5 - 2) * 0.035
-			local at = Vector3.new(math.cos(a) * reach.X * wide, math.sin(now * 0.4 + i) * 0.8 + (i * 5 % 4 - 1.5) * 1.3, math.sin(a) * reach.Y * wide)
-			local ahead = Vector3.new(-math.sin(a) * reach.X, 0, math.cos(a) * reach.Y)
+			-- One uneven loop for the school. Each fish keeps its own place in it, a little early or late, and leans into the turns.
+			local a = now * pace - i * 1.6 / reach.X * (1 + i % 3 * 0.25) + math.sin(now * 0.23 + i * 1.9) * 0.05
+			local side, up = (i * 7 % 5 - 2) * 0.9 + math.sin(now * 0.41 + i) * 0.5, (i * 5 % 4 - 1.5) * 1.3 + math.sin(now * 0.4 + i) * 0.7
+			local function point(t: number): Vector3
+				local wide = 1 + 0.12 * math.sin(2 * t + centre.X) - 0.08
+				return centre + Vector3.new(math.cos(t) * reach.X * wide, math.sin(t * 2 + centre.Z) * 1.6, math.sin(t) * reach.Y * wide)
+			end
+			local back, here, next = point(a - 0.09), point(a), point(a + 0.09)
+			local ahead = (next - back).Unit
+			local right = ahead:Cross(Vector3.yAxis).Unit
+			local turn = ((next - here).Unit - (here - back).Unit):Dot(right)
 			table.insert(parts, fish)
-			table.insert(frames, CFrame.lookAlong(centre + at, ahead) * CFrame.Angles(0, math.sin(now * 5 + i) * 0.13, 0))
+			table.insert(frames, CFrame.lookAlong(here + right * side + Vector3.new(0, up, 0), ahead) * CFrame.Angles(0, math.sin(now * 5 + i * 1.7) * 0.13, -math.clamp(turn * 4, -0.6, 0.6)))
 		end
 	end
 end
@@ -107,32 +113,36 @@ local function inside(net: Net, p: Vector2): boolean
 	return net.down or (math.abs(p.X) < LANE_X and p.Y > HOME_Z and p.Y < FAR_Z)
 end
 
--- Sand rises are the top slice of a ball (see BuildCoralKit), so the light can follow them without raycasts.
-type Rise = { x: number, z: number, wide: number, long: number, tall: number }
-local rises: { [Instance]: Rise }, nearRises: { Rise } = {}, {}
-local function addRise(part: Instance)
-	if part:IsA("BasePart") then
-		rises[part] = { x = part.Position.X, z = part.Position.Z, wide = part.Size.X / 2, long = part.Size.Z / 2, tall = part.Size.Y }
+-- The seabed is terrain past the shell arch. Its height is read once for each square of a grid, when light first gets there.
+local GRID, LEVEL = 3, 60
+local seabed = RaycastParams.new()
+seabed.FilterType = Enum.RaycastFilterType.Include
+seabed.FilterDescendantsInstances = { workspace.Terrain }
+local heights: { [number]: number } = {}
+local function heightAt(column: number, row: number): number
+	local id = column * 4096 + row
+	local known = heights[id]
+	if known then
+		return known
 	end
-end
-CollectionService:GetInstanceAddedSignal("SeaEggDune"):Connect(addRise)
-CollectionService:GetInstanceRemovedSignal("SeaEggDune"):Connect(function(part)
-	rises[part] = nil
-end)
-for _, part in CollectionService:GetTagged("SeaEggDune") do
-	addRise(part)
-end
-
-local function riseAt(x: number, z: number): number
-	local high = 0
-	for _, rise in nearRises do
-		local u, v = (x - rise.x) / rise.wide, (z - rise.z) / rise.long
-		local r = u * u + v * v
-		if r < 1 then
-			high = math.max(high, rise.tall * (math.sqrt(100 - 51 * r) - 7) / 3 + 0.14)
-		end
+	local hit = workspace:Raycast(Vector3.new(column * GRID, 84, row * GRID), Vector3.new(0, -26, 0), seabed)
+	if not hit then
+		return 0 -- not streamed in yet, or the flat floor at home
 	end
+	local high = math.max(0, hit.Position.Y - LEVEL)
+	heights[id] = high
 	return high
+end
+local function riseAt(x: number, z: number): number
+	if z < 524 then
+		return 0
+	end
+	local c, r = x / GRID, z / GRID
+	local c0, r0 = math.floor(c), math.floor(r)
+	local u, v = c - c0, r - r0
+	local a = heightAt(c0, r0) * (1 - u) + heightAt(c0 + 1, r0) * u
+	local b = heightAt(c0, r0 + 1) * (1 - u) + heightAt(c0 + 1, r0 + 1) * u
+	return a * (1 - v) + b * v + 0.12
 end
 
 local function place(net: Net, p: Vector2, now: number): Vector3
@@ -170,12 +180,6 @@ local function updateNet(net: Net, eye: Vector3, now: number, reach: number)
 	local cw, rh = net.pitch * 0.87, net.pitch * 1.5
 	local c0, c1 = math.floor((eye.X - reach) / cw), math.ceil((eye.X + reach) / cw)
 	local r0, r1 = math.floor((eye.Z - reach) / rh), math.ceil((eye.Z + reach) / rh)
-	table.clear(nearRises)
-	for _, rise in rises do
-		if math.abs(rise.x - eye.X) < rise.wide + reach and math.abs(rise.z - eye.Z) < rise.long + reach then
-			table.insert(nearRises, rise)
-		end
-	end
 	local seen = {}
 	for column = c0, c1 do
 		for row = r0, r1 do
@@ -211,9 +215,11 @@ local function updateNet(net: Net, eye: Vector3, now: number, reach: number)
 					beam.CurveSize0, beam.CurveSize1 = length * 0.4, length * 0.4
 					local alpha = net.layers[l].alpha * (1 - fade) * (0.85 + pulse)
 					beam.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1 - alpha),
-						NumberSequenceKeypoint.new(0.5, 1 - alpha * (0.45 + seed * 0.4)),
-						NumberSequenceKeypoint.new(1, 1 - alpha),
+						-- Quiet where strands meet, so the corners do not add up to stars.
+						NumberSequenceKeypoint.new(0, 1 - alpha * 0.4),
+						NumberSequenceKeypoint.new(0.3, 1 - alpha * (0.7 + seed * 0.4)),
+						NumberSequenceKeypoint.new(0.7, 1 - alpha * (1.1 - seed * 0.4)),
+						NumberSequenceKeypoint.new(1, 1 - alpha * 0.4),
 					})
 				end
 			end
@@ -241,12 +247,12 @@ task.spawn(function()
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
 		y = sheet.Position.Y + 0.02, pitch = 6.6, reach = 74, wander = 1.1, speed = 0.8, down = false,
-		layers = { { width = 2.4, alpha = 0.2 }, { width = 0.85, alpha = 0.38 } },
+		layers = { { width = 2.6, alpha = 0.12 }, { width = 0.7, alpha = 0.24 } },
 		color = Color3.fromRGB(255, 226, 160), anchor = sheet, cells = {},
 	})
 	table.insert(nets, {
 		y = surface.Position.Y - 1.2, pitch = 44, reach = 400, wander = 6, speed = 0.6, down = true,
-		layers = { { width = 22, alpha = 0.4 }, { width = 6, alpha = 0.6 } },
+		layers = { { width = 24, alpha = 0.22 }, { width = 6, alpha = 0.3 } },
 		color = Color3.fromRGB(150, 238, 255), anchor = surface, cells = {},
 	})
 end)

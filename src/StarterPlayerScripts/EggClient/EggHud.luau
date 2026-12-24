@@ -249,7 +249,11 @@ local news = text(top, 18, CREAM)
 news.Name = "News"
 news.RichText = true
 news.AnchorPoint = Vector2.new(0.5, 0)
-news.Position = UDim2.new(0.5, 0, 0, 104)
+local function placeNews() -- at the very top, clear of the creature being shown; under the bar and note while escaping
+	news.Position = UDim2.new(0.5, 0, 0, if bar.Visible then 104 else 8)
+end
+placeNews()
+bar:GetPropertyChangedSignal("Visible"):Connect(placeNews)
 news.Size = UDim2.fromOffset(0, 36)
 news.AutomaticSize = Enum.AutomaticSize.X
 news.BackgroundColor3 = NAVY

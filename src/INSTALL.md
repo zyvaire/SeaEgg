@@ -48,6 +48,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/init.client.luau` | `StarterPlayer.StarterPlayerScripts.Collection` | LocalScript |
 | `src/StarterPlayerScripts/Collection/Hotbar.luau` | `...Collection.Hotbar` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Placement.luau` | `...Collection.Placement` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchSpectacle.luau` | `...Collection.HatchSpectacle` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchView.luau` | `...Collection.HatchView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/CreatureView.luau` | `...Collection.CreatureView` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/MutationFx.luau` | `...Collection.MutationFx` | ModuleScript |

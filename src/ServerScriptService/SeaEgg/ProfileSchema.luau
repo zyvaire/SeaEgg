@@ -10,6 +10,7 @@ local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
 local EggConfig = require(shared:WaitForChild("EggConfig"))
 local Items = require(shared:WaitForChild("Items"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
+local ReefConfig = require(shared:WaitForChild("ReefConfig"))
 local SizeConfig = require(shared:WaitForChild("SizeConfig"))
 
 export type Recovered = { why: string, at: number, item: any }
@@ -19,7 +20,8 @@ export type Data = {
 	accounted: number, -- everything up to here has been earned and counted
 	economy: { version: number, shells: number, owed: number },
 	income: { version: number, earned: { [string]: number } },
-	inventory: { version: number, items: { Items.Item } }, -- the order of the list is the order of the bag
+	-- The order of the list is the order of the bag. `hotbar` has an item id per slot, "" for an empty one.
+	inventory: { version: number, items: { Items.Item }, hotbar: { string }? },
 	index: { version: number, found: { [string]: { [string]: boolean } } }, -- species ever hatched, and with which mutations
 	recovery: { Recovered },
 	-- Later systems add their own sections beside these. A section this code does not know is kept as it is.
@@ -162,6 +164,10 @@ function ProfileSchema.read(saved: any, userId: number, now: number): (Data?, st
 	end
 	inventory.items = items
 	data.recovery = recovery
+	-- Saves from before the hotbar was kept have none, and get empty slots: the player's screen fills them in bag order.
+	inventory.hotbar = Items.arrangement(inventory.hotbar, ReefConfig.HotbarSlots, function(id)
+		return seen[id] == true
+	end)
 
 	-- Profiles from before there was an index have none; CollectionIndex fills it from what they own. A creature the game
 	-- does not know stays in it, like in `recovery`.

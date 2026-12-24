@@ -1,6 +1,6 @@
 # Recovering a player's saved reef
 
-For the owner only. Nothing in the game can do any of this: there is no remote, command or button for it. The snippets run in Studio's command bar and need **Game Settings → Security → Enable Studio Access to API Services**. Switch it off again afterwards. They follow Roblox's documentation but have not been run yet, because that setting is off.
+For the owner only. Nothing in the game can do any of this: there is no remote, command or button for it. The snippets run in Studio's command bar and need **Game Settings → Security → Enable Studio Access to API Services**. Switch it off again afterwards. The setting is on in SeaEggDev since 11F.3. These snippets follow Roblox's documentation but have not been run yet.
 
 Stores: `SeaEggPlayers_Dev_v1` for testing, `SeaEggPlayers_v1` for the live place once its PlaceId is in `DataConfig.LivePlaces`. Key: `User_<UserId>`. **Check the store name before every write.**
 

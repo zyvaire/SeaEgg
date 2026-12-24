@@ -33,6 +33,9 @@ Hotbar.onSelect = function(id)
 		inventory:FireServer(id)
 	end
 end
+Hotbar.onArranged = function(slots)
+	inventory:FireServer("Arrange", slots)
+end
 Placement.onRefused = EggHud.note
 CreatureView.onRefused = EggHud.note
 Placement.onPlaced = function(item, at)

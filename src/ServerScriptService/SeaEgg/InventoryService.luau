@@ -1,7 +1,7 @@
 --!strict
 -- What every player owns: secured eggs, stored creatures and placed creatures. It belongs to the player, not the
 -- character, so a reset loses nothing. A player is unknown here until PlayerDataService has imported their profile.
--- Clients only ever receive copies, and can only ask to equip.
+-- Clients only ever receive copies, and can only ask to equip, or to arrange their hotbar with what they own.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,11 +15,12 @@ type Profile = {
 	order: { string }, -- oldest first
 	secret: { [string]: boolean }, -- hatched, but still being revealed
 	equipped: string?,
+	hotbar: { string }, -- an item id per slot, as the player's screen last arranged it
 	shown: Model?,
 	capacity: number, -- creatures living in the base
 	queued: boolean,
 }
-export type Saved = { version: number, items: { Items.Item } }
+export type Saved = { version: number, items: { Items.Item }, hotbar: { string }? }
 
 local InventoryService = {}
 local profiles: { [Player]: Profile } = {}
@@ -78,6 +79,7 @@ local function push(player: Player)
 		remote:FireClient(player, {
 			items = list,
 			equipped = profile.equipped,
+			hotbar = profile.hotbar, -- read once, when the screen starts
 			slots = ReefConfig.InventorySlots,
 			capacity = profile.capacity,
 		})
@@ -219,6 +221,23 @@ function InventoryService.setPlacement(player: Player, id: string, placement: It
 	return true
 end
 
+-- The slots as this player's screen shows them. Ids that are not in their bag are left out, so nothing is gained by
+-- sending others.
+local function arrange(player: Player, wanted: unknown)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local slots = Items.arrangement(wanted, ReefConfig.HotbarSlots, function(id)
+		local item = InventoryService.get(player, id)
+		return item ~= nil and inBag(item)
+	end)
+	if table.concat(slots, "\n") ~= table.concat(profile.hotbar, "\n") then
+		profile.hotbar = slots
+		touched(player)
+	end
+end
+
 ------------------------------------------------------------------ saving
 function InventoryService.export(player: Player): Saved
 	local list = {}
@@ -227,7 +246,12 @@ function InventoryService.export(player: Player): Saved
 		copy.placement = if copy.placement then table.clone(copy.placement) else nil
 		table.insert(list, copy)
 	end
-	return { version = 1, items = list }
+	local profile = profiles[player]
+	local slots = Items.arrangement(profile and profile.hotbar, ReefConfig.HotbarSlots, function(id)
+		local item = profile.items[id]
+		return item ~= nil and inBag(item)
+	end)
+	return { version = 1, items = list, hotbar = slots }
 end
 
 -- Opens the inventory of a player who has just been loaded, with items ProfileSchema has checked. Works once per
@@ -241,6 +265,7 @@ function InventoryService.import(player: Player, saved: Saved)
 		order = {},
 		secret = {},
 		equipped = nil,
+		hotbar = {},
 		shown = nil,
 		capacity = ReefConfig.ActiveCreatures,
 		queued = false,
@@ -248,6 +273,10 @@ function InventoryService.import(player: Player, saved: Saved)
 	for _, item in saved.items do
 		InventoryService.add(player, item)
 	end
+	profiles[player].hotbar = Items.arrangement(saved.hotbar, ReefConfig.HotbarSlots, function(id)
+		local item = profiles[player].items[id]
+		return item ~= nil and inBag(item)
+	end)
 	push(player)
 end
 
@@ -256,9 +285,11 @@ function InventoryService.start(remotes: Instance)
 	remote = Instance.new("RemoteEvent")
 	remote.Name = "Inventory"
 	remote.Parent = remotes
-	remote.OnServerEvent:Connect(function(player, id: unknown)
+	remote.OnServerEvent:Connect(function(player, id: unknown, slots: unknown)
 		if id == "Ready" then
 			push(player)
+		elseif id == "Arrange" then
+			arrange(player, slots)
 		elseif id == nil or type(id) == "string" then
 			InventoryService.equip(player, id :: string?)
 		end

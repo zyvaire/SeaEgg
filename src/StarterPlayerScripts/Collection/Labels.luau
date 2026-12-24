@@ -12,7 +12,7 @@ local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local UiKit = require(shared:WaitForChild("UiKit"))
 local ShellIcon = require(script.Parent.ShellIcon)
 
-type Line = { frame: GuiObject, text: TextLabel, edge: UIStroke, height: number, from: number, open: number, extra: { GuiObject } }
+type Line = { frame: GuiObject, text: TextLabel, edge: UIStroke, height: number, from: number, open: number, beside: number, extra: { GuiObject } }
 export type Label = {
 	gui: BillboardGui,
 	level: number, -- 0 nothing, 1 the name, 2 with the waiting Shells, 3 everything, 4 with how to collect
@@ -23,6 +23,10 @@ export type Label = {
 	setEarned: (amount: number) -> (),
 	pop: () -> (), -- a small bounce when it is collected
 	update: (dt: number, scale: number, calm: boolean) -> (),
+	size: () -> (number, number), -- in pixels, as it is drawn now
+	at: () -> (number, number), -- pixels sideways and up from its usual place, on its way to `slide` and `lift`
+	move: (slide: number, lift: number) -> (), -- there at once
+	hide: () -> (), -- at once; it folds open again when it gets a level
 }
 export type Info = { species: string, rarity: string, mutation: string, size: string, income: number, own: boolean }
 
@@ -53,6 +57,7 @@ local GOLD = Color3.fromRGB(255, 214, 92)
 local WIDE, TALL = 360, 130
 local BIG, SMALL = 24, 17 -- the two sizes of lettering, and their outlines
 local BIG_EDGE, SMALL_EDGE = 3, 2.5
+local MARGIN = 14 -- outlines and a little air, both sides together
 
 -- Dark colours, such as Abyssal's purple, are lifted until they stand out from the water.
 local function clear(colour: Color3): Color3
@@ -90,7 +95,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 		local text = UiKit.text(all, size, colour, outline)
 		text.AnchorPoint = Vector2.new(0.5, 1)
 		text.Size = UDim2.new(1, 0, 0, size + 2)
-		table.insert(lines, { frame = text, text = text, edge = text:FindFirstChildOfClass("UIStroke") :: UIStroke, height = size + 2, from = from, open = 0, extra = {} })
+		table.insert(lines, { frame = text, text = text, edge = text:FindFirstChildOfClass("UIStroke") :: UIStroke, height = size + 2, from = from, open = 0, beside = 0, extra = {} })
 		return text
 	end
 	local earned: TextLabel? = nil
@@ -105,6 +110,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 		icon.AnchorPoint = Vector2.new(1, 0.5)
 		icon.Position = UDim2.new(0, -5, 0.5, 0)
 		table.insert(lines[2].extra, icon)
+		lines[2].beside = BIG + 8
 		earned = text
 	end
 	line(SMALL, UiKit.Green, SMALL_EDGE, 3).Text = `+{amountText(info.income)} Shells/s`
@@ -127,9 +133,9 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 		width = function(level)
 			local widest = 110
 			for _, l in lines do
-				widest = if level >= l.from then math.max(widest, l.text.TextBounds.X / zoom.Scale) else widest
+				widest = if level >= l.from then math.max(widest, l.text.TextBounds.X / zoom.Scale + l.beside) else widest
 			end
-			return widest + 14
+			return widest + MARGIN
 		end,
 		height = function(level)
 			local total = 0
@@ -158,7 +164,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 				if math.abs(label.lift - raised) < 0.5 and math.abs(label.slide - slid) < 0.5 then
 					raised, slid = label.lift, label.slide
 				end
-				gui.SizeOffset = Vector2.new(slid / WIDE, 0.5 + raised / TALL)
+				label.move(slid, raised)
 			end
 			if settled == label.level then
 				return
@@ -180,6 +186,33 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 			end
 			gui.Enabled = y > 0
 			settled = if moving then -1 else label.level
+		end,
+		size = function()
+			local widest, y, top = 0, 0, 0
+			for _, l in lines do
+				if l.frame.Visible then
+					widest = math.max(widest, l.text.TextBounds.X + (l.beside + MARGIN) * zoom.Scale)
+					top = math.max(top, y + l.height) -- letters are full height from the start, however faint
+					y += l.height * l.open * l.open * (3 - 2 * l.open)
+				end
+			end
+			return widest, top * zoom.Scale
+		end,
+		at = function()
+			return slid, raised
+		end,
+		move = function(slide, lift)
+			slid, raised = slide, lift
+			gui.SizeOffset = Vector2.new(slid / WIDE, 0.5 + raised / TALL)
+		end,
+		hide = function()
+			label.level = 0
+			for _, l in lines do
+				l.open = 0
+				l.frame.Visible = false
+			end
+			gui.Enabled = false
+			settled = 0
 		end,
 	}
 	return label

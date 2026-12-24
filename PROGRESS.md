@@ -1,8 +1,96 @@
 # Sea Egg | Handoff
 
-Current task: 11 — Permanent saving and offline earnings. Built and tested on mock storage. The real data store is untested. Awaiting owner review.
+Current task: 11B — Lunara, premium creature showcase. Built and tested in Studio. Awaiting owner and ChatGPT review. Still outstanding from Task 11: saving against the real data store.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 11B | Lunara, premium creature showcase · 2026-12-23
+
+Branch `task/11b-lunara-studio`, on top of `task/11b-lunara-kit`. Place saved as **version 118**. **Version 111 is the rollback point.** Not published, not merged.
+
+A display prototype. It is not an egg result, a species or a size anyone can own. Odds, income, ownership, saves and the Moon Manta guardian were not touched. **Task 11's check against the real data store is still outstanding.**
+
+### What is there
+
+- One 90-stud Abyssal Lunara above Plot 8, the last plot to be given out. The server only holds one invisible part tagged `LunaraStage`; every client draws the creature itself.
+- Attributes on that part: `Width` (10 to 120), `Look` (a mutation name), `Path` (`Hover` or `Glide`), `Radius`. Changing one rebuilds it live.
+- All three supplied models, unchanged: 10,586 + 780 + 240 triangles, eight separate body sections. No stand-in parts.
+
+| Path | Job |
+|---|---|
+| `LunaraPose` | ChatGPT's swimming pose, exact copy |
+| `LunaraConfig` | Every number and colour |
+| `LunaraShowcase` | One shared update for all of them, distance levels, removal |
+| `LunaraShowcase.LunaraBody` | Body, stroke speed, lean, tail, wing flare |
+| `LunaraShowcase.LunaraAura` | Halo, crystals, currents, wakes, ripples, stars, bubbles, surge |
+| `LunaraShowcase.LunaraArt` | Picture ids |
+| `tools/PlaceLunara.luau` | Builds models, skins and stage in Edit. Safe to run again |
+| `tools/MakeLunaraTextures.pl` | Draws the 14 pictures in `Models/Lunara/Textures` |
+
+### Movement
+
+- Bigger is slower: about 4 s a stroke at 30 studs, 7 s at 90. Tips follow late, the tail in three steps.
+- Every 15 to 29 s the wings gather, open flat, and the aura surges with them. All clients work out the same times.
+- Joints: bending up opened a dark gap under the wingtip. The tip now turns about its belly. Looked at from front, below, above and behind at the strongest poses. **A hairline can still show under the tip at the deepest bend.**
+
+### Looks
+
+| Look | What sets it apart |
+|---|---|
+| Normal | Supplied colours, white crescent, one thin ring, no crystals |
+| Silver | Pale steel plates, white currents, four crystals |
+| Golden | Gold plates, white bracelets, two crossed sets of gold rings |
+| Diamond | Ice blue plates, ring of long crystals |
+| Rainbow | Colours flow through body, wings and tail, six-colour band |
+| Abyssal | Violet plates, magenta crescent, braided cyan and violet currents, six crystals, turning vortex on the sand |
+
+### Tested in Studio
+
+| Check | Result |
+|---|---|
+| 30, 60, 90 studs with a diver | Pass, pictures taken from one spot |
+| Largest stays inside the 112-stud plot | Pass: 56.0 of 56 from the middle, crystals included, over 60 s. Before a fix it was 59.8 |
+| Lowest point | 4.9 studs above the plot's origin |
+| Swimming | Pass: a diver swam straight through at full speed |
+| Camera | Pass: distance stayed 12.6 to 13.1 on the way through |
+| Reduced Motion (temporary switch, taken out) | Body and crystals still, no particles. Currents kept flowing at first; fixed, and their speed read back as zero |
+| Phone, simulated | Pass: touch gets the middle level, 60 beams instead of 83 |
+| Removal | Six creatures 1,156 objects, one 192, none 0. After 10 off/on and 12 look changes still 192 |
+| Objects made while running | 0 in 25 s with six |
+| Install tool run twice | Pass: 9,939 objects both times |
+
+Not tested: pressing an incubator or upgrade prompt beside it (its parts ignore queries and touches), two real clients side by side, a real phone.
+
+### Speed
+
+Same view over the arch, all six plots in sight, 1523×764, desktop.
+
+| Graphics | Creatures | Frame | 99th percentile | GPU | Triangles | Draw calls |
+|---|---|---|---|---|---|---|
+| Automatic | 0 | 16.67 ms | 17.95 | 2.88 ms | 236,382 | 339 |
+| Automatic | 1 | 16.67 ms | 18.11 | 3.11 ms | 250,107 | 436 |
+| Automatic | 6 | 16.66 ms | 18.44 | 3.49 ms | 315,618 | 817 |
+| Level 1 | 0 | 16.67 ms | 18.38 | 0.49 ms | 144,554 | 142 |
+| Level 1 | 1 | 16.67 ms | 18.38 | 0.70 ms | 157,552 | 210 |
+| Level 1 | 6 | 16.66 ms | 18.09 | 0.78 ms | 223,497 | 583 |
+
+Frames are capped at 60 a second, so only the GPU time shows the difference. Draw calls are the real cost: about 80 each. "Level 1" changed Studio's drawing level only; the script's own low-graphics rule was seen working on the simulated phone.
+
+### Against the Blender picture
+
+Matched: face, diadem, bracelets, plates, crescent, braided currents and six tilted crystals. Refined after comparing: violet instead of blue plates, thicker currents, larger crystals, more light round the crescent, gentler wing fold.
+
+Still different:
+
+- Studio's light is flatter. The render has softer shading between plates.
+- The sea tints everything blue, and the bright sand makes the aura paler than on the render's dark background.
+- The glow is strongest close up. From across the lobby (about 260 studs) it is clear and colourful but not overwhelming. The plot, not the model, limits its width.
+- The crystals pass in front of the face now and then.
+- Silver and Golden look painted more than mirror-like: there is little around them to reflect.
+
+Captures: `Captures/11b-lunara/`. The six look pictures, the size pictures and the two swimming videos were taken before the last joint and skin rebuild; colours did not change. The aura video, close-up, view from behind and phone are from the final version.
+
+**Next task:** owner and ChatGPT review of 11B.
 
 ## 11 | Permanent saving and offline earnings · 2026-12-22
 

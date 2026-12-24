@@ -382,13 +382,13 @@ task.spawn(function()
 	HOME_Z = sheet.Position.Z - sheet.Size.Z / 2 + 2
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
-		y = sheet.Position.Y + 0.02, pitch = 8.4, reach = 96, wander = 1.4, speed = 0.8, down = false,
-		fine = { { width = 4.2, alpha = 0.2 }, { width = 1.15, alpha = 0.55 } }, plain = { { width = 2, alpha = 0.5 } },
-		color = Color3.fromRGB(255, 226, 140), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		y = sheet.Position.Y + 0.02, pitch = 8.4, reach = 98, wander = 1.4, speed = 0.8, down = false,
+		fine = { { width = 4, alpha = 0.24 }, { width = 1.06, alpha = 0.8 } }, plain = { { width = 1.85, alpha = 0.61 } },
+		color = Color3.fromRGB(255, 219, 121), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
-		y = surface.Position.Y - 1.2, pitch = 44, reach = 400, wander = 6, speed = 0.6, down = true,
-		fine = { { width = 16, alpha = 0.16 }, { width = 5, alpha = 0.26 } }, plain = { { width = 9, alpha = 0.34 } },
+		y = surface.Position.Y - 1.2, pitch = 38, reach = 310, wander = 6, speed = 0.6, down = true,
+		fine = { { width = 15, alpha = 0.17 }, { width = 3.6, alpha = 0.42 } }, plain = { { width = 9, alpha = 0.34 } },
 		color = Color3.fromRGB(180, 250, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 end)

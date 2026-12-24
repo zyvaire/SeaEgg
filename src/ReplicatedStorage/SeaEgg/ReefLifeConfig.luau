@@ -4,18 +4,18 @@ local rgb, V, V2 = Color3.fromRGB, Vector3.new, Vector2.new
 
 export type Mood = { air: Color3, decay: Color3, density: number, ambient: Color3, outdoor: Color3, tint: Color3, bright: number, water: Color3 }
 -- water: the surface seen from below. It is Neon, so it shows brighter than it is written here.
-local home: Mood = { air = rgb(84, 222, 250), decay = rgb(38, 160, 224), density = 0.32, ambient = rgb(156, 154, 162), outdoor = rgb(174, 172, 180), tint = rgb(255, 253, 248), bright = 2.3, water = rgb(46, 134, 150) }
-local reef: Mood = { air = rgb(78, 218, 252), decay = rgb(32, 146, 220), density = 0.34, ambient = rgb(154, 152, 164), outdoor = rgb(172, 170, 182), tint = rgb(255, 253, 249), bright = 2.4, water = rgb(44, 128, 146) }
-local deep: Mood = { air = rgb(56, 178, 234), decay = rgb(20, 96, 184), density = 0.37, ambient = rgb(132, 138, 164), outdoor = rgb(152, 156, 184), tint = rgb(250, 251, 255), bright = 2.4, water = rgb(32, 102, 134) }
+local home: Mood = { air = rgb(30, 136, 186), decay = rgb(8, 70, 148), density = 0.32, ambient = rgb(98, 108, 142), outdoor = rgb(126, 130, 162), tint = rgb(255, 247, 232), bright = 2.8, water = rgb(14, 90, 116) }
+local reef: Mood = { air = rgb(36, 146, 194), decay = rgb(12, 82, 154), density = 0.34, ambient = rgb(98, 108, 144), outdoor = rgb(126, 130, 164), tint = rgb(255, 248, 234), bright = 2.9, water = rgb(18, 104, 128) }
+local deep: Mood = { air = rgb(30, 118, 186), decay = rgb(10, 56, 138), density = 0.37, ambient = rgb(98, 110, 154), outdoor = rgb(124, 132, 174), tint = rgb(250, 249, 252), bright = 2.8, water = rgb(16, 80, 118) }
 
 return {
 	-- Along the route. The mood between two rows is a blend of both.
 	Route = { { z = 380, mood = home }, { z = 600, mood = reef }, { z = 900, mood = deep } } :: { { z: number, mood: Mood } },
 	-- Around the nests: full inside `inner`, gone at `outer`.
 	Nests = {
-		{ at = V(-60, 68, 726), inner = 18, outer = 62, mood = { air = rgb(94, 216, 242), decay = rgb(30, 114, 184), density = 0.31, ambient = rgb(154, 146, 150), outdoor = rgb(174, 166, 168), tint = rgb(255, 251, 240), bright = 2.4, water = rgb(46, 128, 144) } },
-		{ at = V(68, 70, 684), inner = 18, outer = 58, mood = { air = rgb(98, 192, 226), decay = rgb(48, 78, 150), density = 0.31, ambient = rgb(152, 134, 142), outdoor = rgb(172, 152, 156), tint = rgb(255, 247, 236), bright = 2.5, water = rgb(42, 112, 136) } },
-		{ at = V(80, 70, 796), inner = 18, outer = 60, mood = { air = rgb(72, 164, 236), decay = rgb(28, 52, 150), density = 0.37, ambient = rgb(116, 122, 170), outdoor = rgb(134, 140, 188), tint = rgb(244, 246, 255), bright = 2.3, water = rgb(30, 88, 132) } },
+		{ at = V(-60, 68, 726), inner = 18, outer = 62, mood = { air = rgb(56, 152, 186), decay = rgb(18, 76, 146), density = 0.33, ambient = rgb(118, 114, 134), outdoor = rgb(146, 142, 156), tint = rgb(255, 247, 226), bright = 2.9, water = rgb(26, 102, 124) } },
+		{ at = V(68, 70, 684), inner = 18, outer = 58, mood = { air = rgb(74, 104, 160), decay = rgb(44, 40, 104), density = 0.34, ambient = rgb(118, 92, 112), outdoor = rgb(146, 118, 132), tint = rgb(255, 236, 218), bright = 2.6, water = rgb(26, 74, 108) } },
+		{ at = V(80, 70, 796), inner = 18, outer = 60, mood = { air = rgb(42, 104, 196), decay = rgb(20, 34, 124), density = 0.37, ambient = rgb(92, 104, 164), outdoor = rgb(112, 122, 184), tint = rgb(240, 244, 255), bright = 2.4, water = rgb(18, 62, 114) } },
 	} :: { { at: Vector3, inner: number, outer: number, mood: Mood } },
 	MoodSeconds = 1.1, -- how long the water takes to turn
 
@@ -42,21 +42,21 @@ return {
 	-- off every egg and 17 off the spots from where eggs are picked up. Phones and low graphics keep half of each school.
 	Loops = {
 		-- Over the lane behind the gate, round the stone arch and home through it
-		{ species = "FlashDart", count = 12, points = { V(-30, 92, 566), V(0, 97, 578), V(32, 92, 584), V(55, 93, 605), V(49, 97, 635), V(24, 86, 652), V(0, 79, 640), V(-2, 79, 612), V(-18, 83, 594), V(-40, 88, 578) } },
+		{ species = "FlashDart", count = 12, points = { V(-24, 92, 564), V(0, 97, 578), V(32, 92, 584), V(55, 93, 605), V(49, 97, 635), V(24, 86, 652), V(0, 79, 640), V(-2, 79, 612), V(-18, 83, 594), V(-31, 93, 578) } },
 		-- Table corals on the way to King Puffer
 		{ species = "ReefTang", count = 8, points = { V(-45.6, 80.6, 636.1), V(-58.6, 95.7, 632.5), V(-82.1, 99.2, 635.6), V(-99, 102, 647), V(-90.2, 111.5, 667.3), V(-78.4, 90.8, 681.6), V(-64, 80, 676), V(-49, 79, 660) } },
 		-- Round King Puffer's golden crown
-		{ species = "SunAngel", count = 7, points = { V(-65.6, 79.7, 700.2), V(-77.7, 85.8, 692.1), V(-98, 85.9, 692), V(-103, 86.8, 708.1), V(-97.8, 88.4, 725.2), V(-93.6, 90.5, 746.8), V(-80, 89.7, 748.7), V(-74.8, 89.9, 734.5), V(-72.8, 83.1, 716.7) } },
+		{ species = "SunAngel", count = 7, points = { V(-65.6, 79.7, 700.2), V(-77.7, 85.8, 692.1), V(-91, 85.9, 693), V(-94, 86.8, 708), V(-93, 88.4, 725), V(-90, 90.5, 744), V(-80, 89.7, 748.7), V(-74.8, 89.9, 734.5), V(-72.8, 83.1, 716.7) } },
 		-- Over the lane between King Puffer and Moon Manta
 		{ species = "FlashDart", count = 10, points = { V(-60, 97, 751), V(-40, 90, 752), V(-12, 93, 738), V(16, 95, 735), V(34, 93, 724), V(24, 93, 708), V(0, 93, 704), V(-22, 90, 712), V(-40, 89, 726), V(-58, 95, 735) } },
 		-- Spires behind Ember Lion
 		{ species = "FlashDart", count = 9, points = { V(47.6, 78.9, 688.4), V(39.8, 80.5, 705.3), V(59.7, 86, 715.1), V(77.8, 88.7, 712), V(92, 92.3, 702.6), V(93.2, 89.3, 691.5), V(83, 86.2, 685.8), V(69.8, 85.5, 697.6) } },
-		-- Table corals on the way to Ember Lion
-		{ species = "SunAngel", count = 5, points = { V(50, 84, 621.9), V(67, 79.5, 615.3), V(87.1, 80.9, 622.6), V(96.5, 84.1, 641.6), V(91.6, 84.1, 659.3), V(77.7, 82.9, 653.6), V(59.4, 85.7, 651.9), V(49, 85, 636.4) } },
+		-- Sponges at the edge of the lane, on the way to Ember Lion
+		{ species = "SunAngel", count = 5, points = { V(20, 74, 646), V(34, 82, 643), V(43, 85, 650), V(44, 86, 660), V(35, 82, 668), V(22, 77, 666), V(15, 73, 656) } },
 		-- Moon Manta's crystals
-		{ species = "ReefTang", count = 8, points = { V(58, 83, 809), V(59, 83, 824), V(74, 88, 834), V(94.4, 86, 835.1), V(111.6, 82.9, 818.4), V(105.1, 86.1, 804), V(95, 85.7, 800.5), V(87.9, 93.5, 810.6), V(69.9, 88.2, 805) } },
+		{ species = "ReefTang", count = 8, points = { V(58, 83, 809), V(59, 83, 824), V(74, 88, 827), V(91, 87, 826), V(103, 85, 815), V(101, 87, 804), V(95, 85.7, 800.5), V(87.9, 93.5, 810.6), V(69.9, 88.2, 805) } },
 		-- First coral on the left behind the gate
-		{ species = "ReefTang", count = 6, points = { V(34, 72, 555), V(48.3, 79.7, 540.2), V(76.6, 85, 544.6), V(97.2, 90.5, 566.4), V(69.6, 100.4, 600.7), V(35.7, 89.1, 592.7), V(35.4, 75, 577.9) } },
+		{ species = "ReefTang", count = 6, points = { V(20, 73, 548), V(26, 81, 541), V(22, 85, 562), V(22, 81, 580), V(22, 77, 594), V(15, 73, 590), V(13, 72, 570) } },
 	},
 	-- The whale and the shark, each on its own loop. size: times the model. start: studs along it at the beginning. The whale first passes the deep
 	-- end after 55 seconds, about when a new player gets to the reef. rest: tail beat left over while it glides. push: studs

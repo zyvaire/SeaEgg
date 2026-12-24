@@ -550,6 +550,47 @@ bubbles.EmissionDirection = Enum.NormalId.Top
 bubbles.Enabled = false
 bubbles.Parent = vent
 
+-- The Ember Lion's vents: amber bubbles that wobble upward and lean with the current. Fewer on phones and low graphics.
+local chimneys: { [Instance]: { ParticleEmitter } } = {}
+local AMBER = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 176, 60)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 112, 30)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 150, 96)),
+})
+local function addChimney(mouth: Instance)
+	if not mouth:IsA("Attachment") or chimneys[mouth] then
+		return
+	end
+	local stream = bubbles:Clone()
+	stream.Name, stream.Color = "Stream", AMBER
+	stream.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1.1) })
+	stream.Lifetime, stream.Speed, stream.SpreadAngle = NumberRange.new(5, 8), NumberRange.new(4, 6.5), Vector2.new(8, 8)
+	stream.Acceleration, stream.LightEmission, stream.LightInfluence = Vector3.new(-0.35, 0.1, -0.2), 0.1, 0
+	stream.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	stream.Parent = mouth
+	-- Slow warm haze over the opening.
+	local haze = bubbles:Clone()
+	haze.Name, haze.Texture = "Haze", "rbxasset://textures/particles/smoke_main.dds"
+	haze.Color, haze.Size = ColorSequence.new(Color3.fromRGB(255, 150, 70), Color3.fromRGB(120, 110, 170)), NumberSequence.new(3, 10)
+	haze.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.86), NumberSequenceKeypoint.new(1, 1) })
+	haze.Lifetime, haze.Speed, haze.RotSpeed, haze.Rotation = NumberRange.new(5, 7), NumberRange.new(2, 3), NumberRange.new(-12, 12), NumberRange.new(0, 360)
+	haze.Acceleration, haze.LightEmission, haze.LightInfluence = Vector3.new(-0.5, 0, -0.3), 0.35, 0.3
+	haze.Parent = mouth
+	chimneys[mouth] = { stream, haze }
+end
+CollectionService:GetInstanceAddedSignal("SeaEggVent"):Connect(addChimney)
+CollectionService:GetInstanceRemovedSignal("SeaEggVent"):Connect(function(mouth)
+	chimneys[mouth] = nil
+end)
+for _, mouth in CollectionService:GetTagged("SeaEggVent") do
+	addChimney(mouth)
+end
+local function updateChimneys(eye: Vector3, still: boolean)
+	for mouth, pair in chimneys do
+		local near = not still and ((mouth :: Attachment).WorldPosition - eye).Magnitude < (if few then 90 else 170)
+		pair[1].Enabled, pair[1].Rate = near, if few then 4 else 11
+		pair[2].Enabled, pair[2].Rate = near and not few, 2.2
+	end
+end
+
 local bubbleIn = 2
 local function updateBubbles(eye: Vector3, dt: number)
 	bubbleIn -= dt
@@ -597,6 +638,7 @@ RunService.PreRender:Connect(function(dt)
 			specks.Position = eye + camera.CFrame.LookVector * 48
 			drift.Enabled = not still
 			glimmer.Enabled = not still and (eye - moon).Magnitude < 170
+			updateChimneys(eye, still)
 			flecks.Enabled = not still and (eye - ember.Position).Magnitude < 150
 		end
 		if not still then

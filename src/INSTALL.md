@@ -451,3 +451,22 @@ Changed only in Studio:
 - **Lighting:** Brightness 2.3, Ambient (154,152,164), OutdoorAmbient (172,170,182), ColorShift_Top (60,40,10). Atmosphere (78,218,252), decay (32,146,220), density 0.34, haze 1.6. SeaEggTint saturation 0.12, contrast 0.03, tint (255,252,246).
 - **Colours:** OuterSeabed (36,150,196), SandFloor (255,206,138), terrain Sand (236,196,136). Shell gate pinks are stronger.
 - **Terrain:** hills trimmed behind the new cliffs.
+
+## Habitats and light (Task 12F)
+
+| Local file | Studio path | Type |
+|---|---|---|
+| `src/StarterPlayerScripts/ReefSunlight.client.luau` | `StarterPlayer.StarterPlayerScripts.ReefSunlight` | LocalScript (new) |
+| `tools/HabitatShape.luau`, `tools/BuildHabitats.luau` | `ServerStorage.ReefTools.*` | ModuleScripts, run by hand in Edit |
+
+Rebuild, in Edit, always from a fresh clone of `ServerStorage.ReefTools`:
+
+1. `BuildHabitats.install(ServerStorage.SeaEggHabitats03)` makes the templates.
+2. `BuildHabitats.homes()` changes fences, clams and the shell gate on the live reefs. What players use stays.
+3. `BuildHabitats.look()` sets the light and sand colours. **These replace the Lighting and SandFloor values listed under 12B.2 to 12E.**
+4. `BuildReefArt.build({{-60,726,36},{66,690,32},{78,802,34}})` builds the world.
+
+- `ServerStorage.SeaEggOldHome` holds the old fences, clams and gate. `SeaEggOldReef` holds the older sun shafts, crystals and gold.
+- Terrain slot 26 (Ember sand) is (214,132,80).
+- `Art/Habitats-03/Stage03.luau`, `Lighting.patch` and `Sunshafts.client.luau` were read and used as a guide, not run as supplied.
+- Rollback: place version 219. Saved as version 231.

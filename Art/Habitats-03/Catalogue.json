@@ -1,0 +1,282 @@
+{
+  "Caldera1": {
+    "dimensions": [
+      12.1587,
+      5.6226,
+      7.5265
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Caldera1_Basalt": 5596,
+      "Caldera1_Lava": 1260
+    }
+  },
+  "Caldera2": {
+    "dimensions": [
+      12.208,
+      5.6354,
+      7.5326
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Caldera2_Basalt": 5112,
+      "Caldera2_Lava": 1260
+    }
+  },
+  "Vent1": {
+    "dimensions": [
+      2.9121,
+      2.3505,
+      1.72
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Vent1_Stone": 516,
+      "Vent1_Lava": 672
+    }
+  },
+  "Vent2": {
+    "dimensions": [
+      2.635,
+      2.3597,
+      1.72
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Vent2_Stone": 344,
+      "Vent2_Lava": 448
+    }
+  },
+  "Vent3": {
+    "dimensions": [
+      2.2363,
+      2.2459,
+      1.72
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Vent3_Stone": 172,
+      "Vent3_Lava": 224
+    }
+  },
+  "Bluff1": {
+    "dimensions": [
+      11.9616,
+      4.0147,
+      8.3231
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Bluff1_Rock": 9430
+    }
+  },
+  "Bluff2": {
+    "dimensions": [
+      11.8907,
+      4.0485,
+      6.9931
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Bluff2_Rock": 8108
+    }
+  },
+  "Bluff3": {
+    "dimensions": [
+      11.9589,
+      3.9878,
+      7.2931
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Bluff3_Rock": 8108
+    }
+  },
+  "Moon1": {
+    "dimensions": [
+      4.2821,
+      2.9425,
+      3.14
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Moon1_Ice": 1096
+    }
+  },
+  "Moon2": {
+    "dimensions": [
+      4.1869,
+      2.8622,
+      2.47
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Moon2_Ice": 1096
+    }
+  },
+  "Moon3": {
+    "dimensions": [
+      4.154,
+      2.8171,
+      3.93
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Moon3_Ice": 1096
+    }
+  },
+  "Crown1": {
+    "dimensions": [
+      4.1267,
+      1.9472,
+      2.3975
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Crown1_Gold": 2866
+    }
+  },
+  "Crown2": {
+    "dimensions": [
+      4.1267,
+      1.9041,
+      2.8432
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Crown2_Gold": 2866
+    }
+  },
+  "Bed1": {
+    "dimensions": [
+      4.8624,
+      1.8808,
+      2.6332
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Bed1_Coral": 2816
+    }
+  },
+  "Bed2": {
+    "dimensions": [
+      4.3936,
+      1.9373,
+      2.6761
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Bed2_Coral": 2498
+    }
+  },
+  "Blossom": {
+    "dimensions": [
+      3.0185,
+      1.6041,
+      2.5185
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Blossom_Body": 1474
+    }
+  },
+  "ShellGate": {
+    "dimensions": [
+      9.3052,
+      1.8755,
+      8.0526
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "ShellGate_Body": 3644
+    }
+  },
+  "Clam": {
+    "dimensions": [
+      2.0504,
+      1.6102,
+      1.4078
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Clam_Body": 1212
+    }
+  },
+  "Scallop": {
+    "dimensions": [
+      0.929,
+      0.6622,
+      0.1996
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Scallop_Body": 484
+    }
+  },
+  "Star": {
+    "dimensions": [
+      1.0421,
+      1.0548,
+      0.2478
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Star_Body": 456
+    }
+  },
+  "Grass": {
+    "dimensions": [
+      1.7993,
+      1.3136,
+      0.9552
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Grass_Body": 650
+    }
+  },
+  "Post": {
+    "dimensions": [
+      0.5357,
+      0.5426,
+      1.6492
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Post_Body": 436
+    }
+  },
+  "Rail": {
+    "dimensions": [
+      3.0281,
+      0.2622,
+      0.8504
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rail_Body": 120
+    }
+  },
+  "Station": {
+    "dimensions": [
+      2.4,
+      2.4,
+      1.704
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Station_Body": 1630
+    }
+  },
+  "ArchLite": {
+    "dimensions": [
+      11.1515,
+      2.5257,
+      8.5285
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "ArchLite_Body": 2536
+    }
+  }
+}

@@ -14,7 +14,7 @@ local X0, X1, Z0, Z1, Y0, Y1 = -288, 288, 512, 1008, 40, 176
 local M = Enum.Material
 local SLOTS = {
 	pale = { 23, M.Sand, rgb(236, 184, 126) }, gold = { 24, M.Sand, rgb(226, 160, 88) }, damp = { 25, M.Sand, rgb(218, 168, 114) },
-	emberSand = { 26, M.Sand, rgb(178, 104, 72) }, moonSand = { 27, M.Sand, rgb(88, 108, 156) },
+	emberSand = { 26, M.Sand, rgb(214, 132, 80) }, moonSand = { 27, M.Sand, rgb(88, 108, 156) },
 	rockA = { 28, M.Limestone, rgb(96, 118, 136) }, rockB = { 29, M.Slate, rgb(70, 94, 122) },
 	kingA = { 30, M.Limestone, rgb(182, 144, 94) }, kingB = { 31, M.Slate, rgb(152, 118, 92) },
 	emberA = { 32, M.Slate, rgb(110, 62, 66) }, emberB = { 33, M.Basalt, rgb(66, 42, 58) },

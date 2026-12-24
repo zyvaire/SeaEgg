@@ -13,6 +13,10 @@ local BAND = 2 -- a shape goes this much later than it comes, so nothing flicker
 local PER_FRAME = 400
 local SWAPS = 60 -- at most this many in one frame: a respawn or a new tier is spread over several
 local LINGER = 3 -- frames the old shape stays while the new one gets ready
+-- Scenery at home gives way sooner while the diver is out in the reef: at LEAST of its distance once DEEP studs behind the shell
+-- gate, or down to its own attribute Deep, in studs. It shrinks little by little on the way, so things change one by one and never
+-- all at once.
+local LEAST, DEEP = 0.6, 150
 
 -- near: the share of FarAt at which detail gives way, never closer than `soonest`. gone: a simple shape is no longer drawn
 -- at this many times its own size (24 is about 10 pixels tall on a phone), but always up to `least` studs, and `past` studs
@@ -34,6 +38,8 @@ local tier = FULL
 type Item = {
 	near: BasePart?, far: BasePart?, spot: Vector3, at: number, size: number, key: string?, gate: boolean, shared: boolean,
 	limit: number, gone: number, across: number, shape: number, list: { any }, i: number,
+	soonest: number?, -- never swapped nearer than this, whatever the graphics level
+	deep: number?,
 }
 local still: { Item }, moving: { Item } = {}, {} -- fish swim about, everything else stays where it is
 local owner: { [Instance]: Item } = {}
@@ -44,7 +50,7 @@ local frame = 0
 local archAt: Vector3? = nil
 
 local function measure(item: Item)
-	local limit = math.max(item.at * tier.near, math.min(item.at, tier.soonest))
+	local limit = math.max(item.at * tier.near, math.min(item.at, item.soonest or tier.soonest))
 	if item.near and not item.far and not item.shared then
 		limit = math.max(limit, math.min(item.at, item.size * tier.gone)) -- nothing takes its place, so big ones stay
 	end
@@ -54,6 +60,10 @@ local function measure(item: Item)
 	local far = if item.gate then FULL else tier -- the shell gate is a landmark on low graphics too
 	item.limit = limit
 	item.gone = math.max(limit + far.past, item.size * far.gone, far.least)
+	local ends = item.far and item.far:GetAttribute("Gone") :: number? -- a simple shape that is not needed for longer than this
+	if ends then
+		item.gone = math.max(limit, math.min(item.gone, ends))
+	end
 	item.across = far.across
 end
 
@@ -79,7 +89,8 @@ local function add(part: Instance, near: boolean)
 			size = math.max(part.Size.X, part.Size.Y, part.Size.Z), key = key, gate = part:FindFirstAncestor("ExitArch") ~= nil,
 			-- A fence is one detailed mesh with its simple rails beside it in the same model.
 			shared = model ~= nil and model:IsA("Model") and model.PrimaryPart == part,
-			limit = 0, gone = 0, across = 1, shape = -1, list = list, i = #list + 1,
+			limit = 0, gone = 0, across = 1, shape = -1, list = list, i = #list + 1, soonest = part:GetAttribute("Soonest") :: number?,
+				deep = part:GetAttribute("Deep") :: number?,
 		}
 		list[new.i] = new
 		if key then
@@ -175,6 +186,7 @@ end
 -- Looks at the next `count` items and returns where it got to and how many it did not reach.
 local function sweep(list: { Item }, cursor: number, count: number, eye: Vector3): (number, number)
 	local line = if archAt then archAt.Z else math.huge
+	local out = math.clamp((eye.Z - line) / DEEP, 0, 1)
 	local swaps = 0
 	while count > 0 and swaps < SWAPS do
 		cursor = cursor % #list + 1
@@ -184,8 +196,12 @@ local function sweep(list: { Item }, cursor: number, count: number, eye: Vector3
 		local spot = if near and list == moving then near.Position else item.spot
 		local away = (spot - eye).Magnitude
 		local gone = if (spot.Z > line) ~= (eye.Z > line) then item.gone * item.across else item.gone
+		local limit = item.limit
+		if out > 0 and (item.deep or spot.Z < line and not item.gate) then
+			limit += (math.min(limit, item.deep or limit * LEAST) - limit) * out
+		end
 		local shape = 0
-		if near and away < item.limit + (if was == 1 then BAND else 0) then
+		if near and away < limit + (if was == 1 then BAND else 0) then
 			shape = 1
 		elseif item.far and away < gone + (if was == 2 then BAND else 0) then
 			-- With no detailed partner here, the simple shape has to know by itself when it is too close.

@@ -171,14 +171,15 @@ end
 -- A drifting net of curved light strands, kept around the camera and fixed to the world.
 -- Nodes sit on a loose honeycomb, wander slowly, and pull the strands between them.
 -- Strands that drop out of reach are kept for the next ones that come in, so swimming makes no new instances.
-type Look = { width: number, alpha: number }
+type Look = { width: number, alpha: number, color: Color3? }
 type Node = { home: Vector2, spot: Vector3, step: number, sun: number }
 type Strand = { a: Attachment, b: Attachment, beams: { Beam }, alpha: { number }, curve: number, step: number }
 type Net = {
 	y: number, pitch: number, reach: number, wander: number, speed: number, fine: { Look }, plain: { Look },
-	color: Color3, anchor: BasePart, down: boolean, patchy: number, looks: { Look }, tier: Tier?,
+	color: Color3, anchor: BasePart, down: boolean, patchy: number, clear: number, knot: number, looks: { Look }, tier: Tier?,
 	nodes: { [number]: Node }, strands: { [number]: Strand }, spare: { Strand },
 }
+local MOON = Vector2.new(80, 800)
 local LANE_X, HOME_Z, FAR_Z = 0, 0, 0 -- read from CausticSheet
 
 local function hash(x: number, y: number): number
@@ -228,6 +229,7 @@ local function riseAt(x: number, z: number): number
 	return a * (1 - v) + b * v + 0.35
 end
 
+local SUN = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("ReefLifeConfig")).SunSpots
 -- Under an arch or a cliff the sand gets less light. One look toward the sun for each corner, the first time it is used.
 local shade = RaycastParams.new()
 shade.FilterType = Enum.RaycastFilterType.Include
@@ -237,7 +239,16 @@ local function sunAt(p: Vector2): number
 		return 1
 	end
 	shade.FilterDescendantsInstances = { reef }
-	return if workspace:Raycast(Vector3.new(p.X, 64, p.Y), Lighting:GetSunDirection() * 130, shade) then 0.3 else 1
+	if workspace:Raycast(Vector3.new(p.X, 64, p.Y), Lighting:GetSunDirection() * 130, shade) then
+		return 0.22
+	end
+	-- Stronger where a shaft of sunlight comes down.
+	local more = 0
+	for _, spot in SUN do
+		local away = (p - Vector2.new(spot.x, spot.z)).Magnitude / (spot.wide * 1.1)
+		more = math.max(more, spot.power * math.exp(-away * away))
+	end
+	return 0.88 + 0.5 * more
 end
 
 local function nodeAt(net: Net, column: number, row: number): Node
@@ -279,7 +290,7 @@ local function newStrand(net: Net, bends: number): Strand
 		beam.TextureLength = 0.02
 		beam.TextureSpeed = 0
 		beam:SetTextureOffset(0.5)
-		beam.Color = ColorSequence.new(net.color)
+		beam.Color = ColorSequence.new(net.looks[l].color or net.color)
 		beam.Parent = net.anchor
 		strand.beams[l] = beam
 	end
@@ -315,6 +326,11 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 			local wide = net.looks[l].width
 			beam.Width0, beam.Width1 = wide * (0.5 + seed * 1.1), wide * (1.6 - seed)
 			strand.alpha[l] = -1
+			if not net.down then
+				-- Golden everywhere, and cold in the Moon Manta's nest.
+				local cold = math.clamp((62 - (from.home - MOON).Magnitude) / 26, 0, 1)
+				beam.Color = ColorSequence.new((net.looks[l].color or net.color):Lerp(Color3.fromRGB(96, 190, 255), cold * 0.9))
+			end
 		end
 		strand.a.Parent, strand.b.Parent = net.anchor, net.anchor
 		net.strands[id] = strand
@@ -339,7 +355,7 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 	if bent then
 		strand.curve = curve
 	end
-	local fade = math.clamp((away / reach - 0.45) / 0.55, 0, 1)
+	local fade = math.clamp((away / reach - net.clear) / (1 - net.clear), 0, 1)
 	local pulse = 0.12 * math.sin(now * net.speed * 1.7 + seed * 40)
 	-- Light gathers in some places and thins out in others, and those places wander. Less of it gets to the deep end.
 	local pool = math.clamp(math.noise(p.X / 52, p.Z / 52, now * 0.02) * 1.5 + 0.5, 0, 1)
@@ -356,11 +372,11 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 		if math.abs(alpha - strand.alpha[l]) > 0.008 then
 			strand.alpha[l] = alpha
 			beam.Transparency = NumberSequence.new({
-				-- Quiet where strands meet, so the corners do not add up to stars.
-				NumberSequenceKeypoint.new(0, 1 - alpha * 0.4),
-				NumberSequenceKeypoint.new(0.3, 1 - alpha * (0.7 + seed * 0.4)),
-				NumberSequenceKeypoint.new(0.7, 1 - alpha * (1.1 - seed * 0.4)),
-				NumberSequenceKeypoint.new(1, 1 - alpha * 0.4),
+				-- On the sand the light gathers where strands meet, overhead it is quiet there.
+				NumberSequenceKeypoint.new(0, math.max(0, 1 - alpha * net.knot)),
+				NumberSequenceKeypoint.new(0.3, math.max(0, 1 - alpha * (0.7 + seed * 0.4))),
+				NumberSequenceKeypoint.new(0.7, math.max(0, 1 - alpha * (1.1 - seed * 0.4))),
+				NumberSequenceKeypoint.new(1, math.max(0, 1 - alpha * net.knot)),
 			})
 		end
 	end
@@ -413,18 +429,19 @@ task.spawn(function()
 	HOME_Z = sheet.Position.Z - sheet.Size.Z / 2 + 2
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
-		y = sheet.Position.Y + 0.02, pitch = 8.4, reach = 98, wander = 1.4, speed = 0.8, down = false,
-		fine = { { width = 4.2, alpha = 0.15 }, { width = 1.1, alpha = 0.4 } }, plain = { { width = 1.9, alpha = 0.38 } },
-		color = Color3.fromRGB(255, 222, 138), anchor = sheet, patchy = 0.72, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		y = sheet.Position.Y + 0.02, pitch = 7.2, reach = 108, wander = 1.5, speed = 0.8, down = false, clear = 0.55, knot = 0.95,
+		-- An amber glow round a pale golden line.
+		fine = { { width = 3.4, alpha = 0.27, color = Color3.fromRGB(255, 158, 48) }, { width = 0.95, alpha = 0.7 } }, plain = { { width = 1.5, alpha = 0.6 } },
+		color = Color3.fromRGB(255, 208, 104), anchor = sheet, patchy = 0.45, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
-		y = surface.Position.Y - 1.2, pitch = 34, reach = 300, wander = 7, speed = 0.5, down = true,
+		y = surface.Position.Y - 1.2, pitch = 34, reach = 300, wander = 7, speed = 0.5, down = true, clear = 0.45, knot = 0.4,
 		fine = { { width = 17, alpha = 0.13 }, { width = 4.5, alpha = 0.13 } }, plain = { { width = 13, alpha = 0.16 } },
 		color = Color3.fromRGB(150, 240, 255), anchor = surface, patchy = 0.8, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	-- Broad soft patches: the sky through the crests of the waves.
 	table.insert(nets, {
-		y = surface.Position.Y - 2, pitch = 88, reach = 430, wander = 16, speed = 0.22, down = true,
+		y = surface.Position.Y - 2, pitch = 88, reach = 430, wander = 16, speed = 0.22, down = true, clear = 0.45, knot = 0.4,
 		fine = { { width = 96, alpha = 0.15 } }, plain = { { width = 96, alpha = 0.15 } },
 		color = Color3.fromRGB(110, 226, 255), anchor = surface, patchy = 0.95, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})

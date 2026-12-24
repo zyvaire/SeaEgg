@@ -114,7 +114,7 @@ local function clam(plot: Instance, keep: Instance)
 		end
 	end
 	local at = anchor.WorldCFrame
-	Tool.put("Station", CFrame.new(at.X, FLOOR - 0.2, at.Z) * at.Rotation * CFrame.Angles(0, 0, 0), 5.6, old)
+	Tool.put("Station", CFrame.new(at.X, FLOOR - 0.2, at.Z) * at.Rotation * CFrame.Angles(0, 0, 0), 5.6, old, 470)
 end
 -- The shell gate. Its opening keeps the old width, and the old walls to swim against stay.
 local GATE = 9.1
@@ -167,7 +167,7 @@ function Tool.look(): string
 	tint.TintColor, tint.Brightness, tint.Contrast, tint.Saturation = rgb(244, 249, 255), -0.015, 0.11, 0.055
 	local bloom = L:FindFirstChildWhichIsA("BloomEffect") :: BloomEffect
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 24, 1.15
-	reef.Ground.SandFloor.Color, reef.Water.Surface.Color = rgb(244, 176, 100), rgb(10, 73, 104)
+	reef.Ground.SandFloor.Color, reef.Water.Surface.Color = rgb(255, 172, 102), rgb(10, 73, 104)
 	-- The surface is higher than before, so that the Heartbloom fits under it. How high anyone can swim has not changed.
 	local water = reef.Water
 	local top = water.Surface :: BasePart

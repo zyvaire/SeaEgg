@@ -1,8 +1,119 @@
 # Sea Egg | Handoff
 
-Current task: 12H, reef cliff colours. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12I, environment completion. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12I | Environment completion, speed and polish · 2026-12-23
+
+Branch `task/12i-environment-completion`. Pull request base: `task/12h-reef-cliffs`. Started from **version 245**, which is also the **rollback point**. Saved as **version 261**. Not published, not merged. The look awaits the owner's approval, and **it does not match the references yet**.
+
+### What changed
+
+- **Colours.** The approved slate, terracotta and purple now also dress the 39 older cliffs, the arches, 329 boulders and 8 hanging islands. Shared pictures were not changed and nothing was uploaded. `Tool.Stone = false` builds the old rock.
+- **Swim home.** Each far cliff turns into a simple shape in its own colours, one cliff at a time. Small growth is drawn less far. Heartbloom is always drawn.
+- **Sunlight on the sand** is back, in warm colours, and fades with distance.
+- **Home:** closed corners, coral in groups of different heights along walls, fences and gate, low rock beside the gate.
+- **Route:** coral and vines on bare rock, coral at the feet of the arch, no more white shelves like snow.
+- **Nests:** red coral and dark stones for Ember; small crystals, darker stones and slow sparks for the Moon Manta; higher gold and seaweed for King Puffer. Guardians, eggs and their rules are the same.
+- **For the artist:** [Heartbloom 04B](Docs/ArtDirection/Heartbloom-04B-Requirements.md), [Collection 04](Docs/ArtDirection/Collection-04-Asset-Audit.md), and squares 44, 48 and 52 in [Cliff-Request](Docs/ArtDirection/Cliff-Request.md). Heartbloom itself is unchanged.
+
+Changed: `tools/BuildReefArt.luau`, `tools/BuildHabitats.luau`, `ReefDetail`, `ReefAmbience`, `ReefSunlight`, `ReefLifeConfig`. The reef has 1,923 parts (1,360 before). The new ones are not solid, not inside a player's reef and not in the free lane.
+
+### Observed: swimming home
+
+Same camera on the lane, looking home, Medium (10), 1920 x 1080. Thousands of triangles:
+
+| Distance along the route (z) | 860 | 830 | 800 | 770 | 740 | 720 | 700 | 660 | 620 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Version 245 | 991 | 1,008 | 992 | 931 | 773 | 725 | 642 | 486 | 557 |
+| Version 261 | 604 | 621 | 640 | 624 | 515 | 487 | 444 | 390 | 406 |
+
+- Highest found: **647,000** standing still (z 785) and **653,000** while swimming. The limit of 660,000 is met on Medium. The stretch target of 600,000 is met only from about z 760 onward.
+- With **six creatures at home**, among them a Large Veilwing and a Golden Tidecrown, one swim showed a peak of 768,000 at its very start, just after a jump to that place. This was before the last trim, and it was not measured again.
+- Frames while swimming: half within 16.7 ms, 99% within 18.2 ms, worst 19.0 ms.
+
+### Observed: speed
+
+CPU / GPU ms, draw calls, triangles in thousands. GPU time differs between sessions, so small differences mean nothing.
+
+| View | Graphics | Version 245 | Version 261 |
+|---|---|---|---|
+| Home | Medium | 5.95 / 4.01, 537, 550 | 6.31 / 2.43, 613, 552 |
+| Spawn | Medium | 5.66 / 4.10, 399, 432 | 6.13 / 2.33, 548, 480 |
+| Entrance | Medium | 5.29 / 4.81, 530, 602 | 6.30 / 2.55, 651, 576 |
+| Swim out | Medium | 5.13 / 4.79, 491, 489 | 6.33 / 2.70, 583, 481 |
+| Under the arch | Medium | 5.46 / 5.07, 373, 488 | 6.88 / 2.76, 438, 388 |
+| Swim home | Medium | 5.65 / 5.11, 478, 683 | 6.96 / 2.92, 585, 474 |
+| Swim home, further out | Medium | 5.80 / 5.77, 576, 883 | 7.15 / 3.48, 682, 567 |
+| Ember Lion | Medium | 5.44 / 5.29, 459, 397 | 6.41 / 3.08, 593, 395 |
+| Moon Manta | Medium | 5.10 / 3.00, 327, 188 | 6.04 / 2.74, 429, 182 |
+| King Puffer | Medium | 5.08 / 3.80, 393, 410 | 6.31 / 2.68, 509, 397 |
+| Home | Lowest | not kept, 252, 353 | 4.80 / 1.06, 215, 351 |
+| Swim home | Lowest | not kept, 241, 529 | 5.53 / 1.23, 273, 409 |
+| Swim home, further out | Lowest | not kept, 305, 678 | 5.24 / 1.13, 338, 506 |
+| Home | Highest | 7.06 / 6.38, 820, 759 | 8.97 / 5.02, 1,035, 743 |
+| Swim home, further out | Highest | 7.08 / 7.06, 856, 1,048 | 9.35 / 5.13, 1,107, 744 |
+
+- All views ran at 60 frames a second. The slowest 1% of frames stayed under 20 ms.
+- **Draw calls rose by 14 to 37% on Medium**, and processor time by 0.4 to 1.4 ms, because there are more pieces.
+- **Highest graphics** still draws up to 744,000 triangles on the way home. The limit was set for normal play.
+- Phone emulation (Galaxy A16), before the last trim: 422,000 swimming home (613,000 before), 555,000 further out (788,000).
+
+### Observed: memory
+
+- The part that belongs to the reef, `BaseParts`, rose from **132 to 196 MB**. Meshes and textures stayed the same (41 and 80 MB).
+- The total is not a fair comparison: 2,960 to 3,436 MB for version 245, 4,071 to 4,090 MB late in the same Studio session, 4,626 MB right after opening version 260 again. Most of it is not in any group we can tie to the reef. **The rise in the total is not explained.** It should be measured in the Roblox app.
+
+### Observed: light
+
+Average brightness over 14 views is 0.3% below version 245. Largest differences: under the arch 8% darker, Moon Manta 5% darker, because white stone and pale rock became darker. The sky, fog and water were not changed.
+
+### Tests
+
+The automatic checks and play tests ran before the last trim of drawing distances. That trim changes no part, position or script used in play.
+
+| Check | Result |
+|---|---|
+| `CheckReefRoutes` on a Play server | PASS, 14,400 samples |
+| `TestPlayerData` | 51 of 51 |
+| `TestReefLayouts`, 3 x 1,000 reefs | PASS |
+| Steal and return from Ember, Puffer and Moon | Egg saved at home each time |
+| Titanic Riftfang egg, carried slower | Home in 16.7 s, saved |
+| Caught by the guardian | Egg lost, bag unchanged, diver back home |
+| Hatch, pick up, put back, collect shells | Pass. Worst frame in a hatch 20 ms |
+| Two players: same egg, other's eggs, two hatches, one leaves | Pass, 0 errors, no camera taken over |
+| Four repaired Veilwing skins | Shown correctly |
+| Keyboard, and touch buttons in the phone emulator | Work |
+| Script errors in one-player sessions | 0 |
+| Economy, prices, rarity, chances, guardians, speeds, saved data | Not touched |
+
+Saving was tested with test storage only.
+
+### Three looks at the pictures
+
+1. Open corners at home, magenta coral at Ember, bright mounds. Repaired.
+2. White shelves, thin lines of coral at the fences, lumps, orange coral. Repaired.
+3. Lowest, highest and phone: a bare blue mound beside the gate. Repaired.
+
+[19 comparison boards](Captures/12i-environment-completion/boards) and [5 recordings](Captures/12i-environment-completion/recordings). Left is concept art, not the game. The phone board was taken before the last trim. In the populated board the creatures stand in different places.
+
+### Still different from the references
+
+- Heartbloom: flat canopy, thick trunk, small heart, blue ledge. Waits for the new model.
+- The light is darker and bluer than in the art, on purpose.
+- One blue band stays in the older rock until square 44 is delivered.
+- Far trees make the skyline mostly pink.
+- The red coral at Ember looks lumpy close up.
+- Trainer tubes, gate posts, signs and planters are still the old ones.
+- The middle of each home reef is open sand, which players need for creatures.
+- On the lowest graphics the light on the sand ends visibly near the player, and the corners of the water walls show.
+
+### Not tested
+
+A real phone, sound by ear, leaving and rejoining on this build, a full server of eight.
+
+**Next task:** the owner and ChatGPT review the boards and approve this look or name what to change.
 
 ## 12H | Reef cliffs in slate, terracotta and purple · 2026-12-23
 
@@ -77,7 +188,7 @@ A first run of the three checks in Edit mode failed, because Edit keeps old copi
 
 Physical phones, sound by ear, leaving and rejoining on this build. Phone emulators were not run again.
 
-**Next task:** the artist adds square 44 to the three palettes, so that the 26 older cliffs can match.
+The older cliffs were given these palettes in 12I. Square 44 is still open.
 
 ## 12G | Ocean and atmosphere overhaul · 2026-12-23
 

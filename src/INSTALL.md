@@ -488,3 +488,12 @@ Changed: `ServerStorage.ReefTools.BuildReefArt`. Rebuild as under 12F. The repor
 - Rollback: place version 241. Saved as version 243; version 245 adds the skin packs.
 - Run `CheckReefRoutes`, `TestPlayerData` and `TestReefLayouts` on a Play server, not in Edit.
 - Skin packs: running `PlaceVeilwing` again sets the skins' pictures again, so Studio may have to make their packs again. If a two-player test then logs `Failed to upload TexturePack`, set the `ColorMap` of the skin without a pack to empty and back in Edit mode, one skin at a time, and save. This uploads a file, so ask the owner first.
+
+## Environment completion (Task 12I)
+
+No new scripts. Changed: `ReefDetail`, `ReefAmbience`, `ReefSunlight`, `ReefLifeConfig`, `ReefTools.BuildReefArt` and `ReefTools.BuildHabitats`. Rebuild as under 12F, step 4. The report must begin with `1923 parts`.
+
+- New folders in `Workspace.SeaEggHeartbloom`: `CornerCliffs`, `HomeStands`, `RouteLedges`, `NestFrames`.
+- `Tool.Stone = false` on the clone before `build` gives the older rock its first colours.
+- Attributes on parts: `FarAt` (drawn up to), `Deep` (the same, once the diver is deep in the reef), `Soonest` (never hidden nearer than this on low graphics), `Gone`, `FirstColor`.
+- Rollback: place version 245. Saved as version 261.

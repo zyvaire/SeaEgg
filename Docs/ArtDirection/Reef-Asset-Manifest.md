@@ -145,3 +145,7 @@ Wanted from Blender, most useful first:
 | First picture, still on everything else | 102258033700938 | |
 
 **Next from the artist:** recolour square 44 (row 6 from the bottom, column 5, now #7480EC) in all three palettes. `Cliff1` to `Cliff8` use 41 to 45, 50 and 51 for rock, so they can then wear the same pictures. The bluffs do not use square 44.
+
+## Copies after Task 12I
+
+No new assets. Cliff1 to 8: 39. Boulders: 329. Islands: 8. Sand shelves: 4. Bluffs: 71 (32 slate, 22 terracotta, 17 purple), each with a simple far shape made in Studio. What is still missing: `Collection-04-Asset-Audit.md` and `Heartbloom-04B-Requirements.md`.

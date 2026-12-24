@@ -73,6 +73,47 @@ local function box(at: CFrame, size: Vector3)
 	p.Anchored, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency = true, false, true, false, 1
 	p.Parent = group
 end
+-- The rock in three colours: Art/Cliffs-04. Only the picture is exchanged; coral and trees on the rock look the same in all three.
+-- Tool.Cliffs = false builds the blue rock of version 241 again, Tool.Stone = false keeps it only on everything but the bluffs.
+Tool.Cliffs, Tool.Stone = true, true
+local ROCK: { [string]: { any } } = {
+	S = { "Slate", "rbxassetid://95167332517069" },
+	T = { "Terracotta", "rbxassetid://84480342509124" },
+	P = { "Purple", "rbxassetid://125522873827764" },
+}
+local loaded: { [string]: boolean } = {}
+local function tint(rock: MeshPart, letter: string, wanted: boolean)
+	local kind = ROCK[letter]
+	rock:SetAttribute("FirstTexture", rock.TextureID) -- the way back
+	if wanted and loaded[kind[2]] then
+		rock.TextureID = kind[2]
+		rock:SetAttribute("Rock", kind[1])
+	end
+end
+-- Everything smaller than a bluff: slate, with a few warm stones by the way out and by King Puffer, and shaded purple in the deep end
+-- and under the hanging reef. Picked by place, so every build is the same and no two rows repeat. The older cliffs never take
+-- terracotta: a blue band in their mesh (square 44) has the same blue in all three pictures, and it clashes with red rock.
+local function stone(name: string, at: Vector3): string
+	local pick = math.floor(math.abs(at.X) * 3.7 + at.Z * 1.9) % 12
+	if name:find("^Cliff") then
+		return if at.Z > 800 and pick % 3 == 0 then "P" else "S"
+	elseif name:find("^Island") then
+		return if pick < 5 then "S" elseif at.Z > 760 or at.X > 90 then "P" elseif pick < 9 then "T" else "S"
+	elseif name:find("^Rock") then
+		return if at.Z > 770 then (if pick < 6 then "P" else "S") elseif pick < 4 then "T" else "S"
+	end
+	return "S"
+end
+local STONE = { Reef = true, Blue = true, Stone = true, Coral = true, GardenFar = true }
+local function dress(name: string, model: Instance)
+	if name:find("^Cliff") or name:find("^Island") or name:find("^Rock%d") or name:find("^Arch") or name:find("^Bed%d") then
+		for _, p in model:GetChildren() do
+			if p:IsA("MeshPart") and (STONE[p.Name] or name == "ArchLite") and p.Name ~= "Fronds" then
+				tint(p, stone(name, p.Position), Tool.Cliffs and Tool.Stone)
+			end
+		end
+	end
+end
 -- Sets one asset down whole. solid: divers and guardians cannot swim through its rock.
 local function make(name: string, at: CFrame, size: number, solid: boolean?): Model
 	local template = ServerStorage.SeaEggReefArt:FindFirstChild(name)
@@ -119,6 +160,7 @@ local function make(name: string, at: CFrame, size: number, solid: boolean?): Mo
 			box(at * CFrame.new(-b[1] * size, b[3] * size, b[2] * size), V(b[4], b[6], b[5]) * size)
 		end
 	end
+	dress(name, model)
 	model:SetAttribute("Size", size)
 	model.Parent = group
 	return model
@@ -155,7 +197,9 @@ local function row(x0: number, z0: number, x1: number, z1: number, gap: number, 
 end
 local function sands(list: { { number } }, solid: boolean?)
 	for i, s in list do
-		make("Sand" .. (i % 6 + 1), facing(s[1], FLOOR - 1.2, s[2], s[4]), s[3], solid)
+		-- The pale shelves suit King Puffer's gold. Further on they looked like snow, so small cliffs stand there.
+		local deep = s[2] > 780
+		make(if deep then "Cliff" .. (i * 3 % 8 + 1) else "Sand" .. (i % 6 + 1), facing(s[1], FLOOR - 1.2, s[2], s[4]), if deep then s[3] * 0.88 else s[3], solid)
 	end
 end
 -- Corals that grow together: one large, a rock it leans on, smaller ones round the edge.
@@ -194,7 +238,9 @@ end
 
 -- One of the habitat pieces. turn as in facing(). far: no longer drawn past this many studs.
 local function piece(name: string, x: number, y: number, z: number, size: number, turn: number, far: number?): Model
-	return Habitats.put(name, facing(x, y, z, turn), size, group, far)
+	local model = Habitats.put(name, facing(x, y, z, turn), size, group, far)
+	dress(name, model)
+	return model
 end
 -- On the sand and out of the nests.
 local function lay(name: string, x: number, z: number, size: number, turn: number, far: number?): Model?
@@ -203,15 +249,6 @@ local function lay(name: string, x: number, z: number, size: number, turn: numbe
 	end
 	return nil
 end
--- The rock of the bluffs in three colours: Art/Cliffs-04. Only the picture is exchanged; the coral and the trees on it look the same
--- in all three. Tool.Cliffs = false builds the blue rock of version 241 again.
-Tool.Cliffs = true
-local ROCK: { [string]: { any } } = {
-	S = { "Slate", "rbxassetid://95167332517069" },
-	T = { "Terracotta", "rbxassetid://84480342509124" },
-	P = { "Purple", "rbxassetid://125522873827764" },
-}
-local loaded: { [string]: boolean } = {}
 -- One letter for each bluff, in the order they are built, so that every build gives the same rock. No two next to each other in
 -- a row are alike. In all 26 slate, 17 terracotta, 15 purple.
 local tones, tone = "", 0
@@ -221,13 +258,58 @@ local function rocks(letters: string)
 end
 local function paint(rock: MeshPart)
 	tone += 1
-	local kind = ROCK[tones:sub(tone, tone)]
-	assert(kind, "No rock colour for this bluff")
-	rock:SetAttribute("FirstTexture", rock.TextureID) -- the way back
-	if Tool.Cliffs and loaded[kind[2]] then
-		rock.TextureID = kind[2]
-		rock:SetAttribute("Rock", kind[1])
+	assert(ROCK[tones:sub(tone, tone)], "No rock colour for this bluff")
+	tint(rock, tones:sub(tone, tone), Tool.Cliffs)
+end
+-- A bluff from far away: twelve plain columns with cut front corners where the boxes that already follow its rock stand, in the colours of
+-- its palette, joined into one shape and used for every bluff of that kind. A fraction of the triangles, and through that much
+-- water it looks the same.
+local SHADES: { [string]: { Color3 } } = {
+	S = { rgb(41, 45, 75), rgb(80, 80, 109), rgb(236, 181, 115) },
+	T = { rgb(53, 45, 72), rgb(110, 74, 95), rgb(239, 169, 97) },
+	P = { rgb(50, 38, 77), rgb(97, 70, 126), rgb(238, 191, 136) },
+}
+local BANDS = { 0, 0.4, 0.945, 1 } -- where one colour gives way to the next, as a share of the height of each step
+local MOULD = 8
+local shapes: { [string]: PartOperation } = {}
+local function farShape(n: number, letter: string): PartOperation
+	local key = n .. letter
+	if not shapes[key] then
+		local boxes: { PartOperation } = {}
+		local square = Instance.new("Part")
+		square.Size, square.Material, square.Anchored, square.Parent = V(8, 8, 8), Enum.Material.SmoothPlastic, true, root
+		local turned = square:Clone()
+		-- The front of the model is −Z. Large enough to leave the two corners at the back alone.
+		turned.Size, turned.CFrame, turned.Parent = V(12, 8, 12), CFrame.new(0, 0, 2.2) * CFrame.Angles(0, math.pi / 4, 0), root
+		local column = square:IntersectAsync({ turned }) :: PartOperation
+		square:Destroy()
+		turned:Destroy()
+		for _, b in HabitatShape.Solids["Bluff" .. n] do
+			for i, colour in SHADES[letter] do
+				local low, high = BANDS[i] * b[6], BANDS[i + 1] * b[6]
+				local p = column:Clone()
+				local lip = if i == 3 then 0.14 else 0
+				-- The front row is as deep as it is wide, half of it inside the row behind.
+				local back = if b[5] < 1.5 then 0.4 else 0
+				p.Size = V(b[4] + lip, high - low, b[5] + back * 2 + lip) * MOULD
+				p.CFrame = CFrame.new(V(-b[1], (low + high) / 2, b[2] + back) * MOULD)
+				p.UsePartColor, p.Color, p.Anchored = true, colour, true
+				p.Parent = root
+				table.insert(boxes, p)
+			end
+		end
+		column:Destroy()
+		local first = table.remove(boxes, 1) :: PartOperation
+		local whole = first:UnionAsync(boxes, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Performance) :: PartOperation
+		first:Destroy()
+		for _, p in boxes do
+			p:Destroy()
+		end
+		whole.UsePartColor, whole.Name = false, "RockFar"
+		whole.Anchored, whole.CanCollide, whole.CanTouch, whole.CanQuery, whole.CastShadow = true, false, false, false, false
+		shapes[key] = whole
 	end
+	return shapes[key]:Clone()
 end
 local TREES = { 0.82, 1.05, 0.68, 0.94, 0.75 } -- small trees next to each other are never the same height
 -- A bluff with small pink trees on its flat tops. trees: how many of the three places are used.
@@ -242,6 +324,14 @@ local function bluff(n: number, x: number, z: number, size: number, turn: number
 	end
 	local rock = model:FindFirstChild("Rock") :: MeshPart
 	paint(rock)
+	local far = farShape(n, tones:sub(tone, tone))
+	local rest = far.CFrame
+	far.Size *= size / MOULD
+	far.CFrame = at * CFrame.new(rest.Position * size / MOULD) * rest.Rotation
+	far.Transparency = 1 -- ReefDetail shows it when the rock itself is left out
+	far:SetAttribute("Spot", rock.Position)
+	far:AddTag("SeaEggFar")
+	far.Parent = model
 	if solid then
 		for _, b in HabitatShape.Solids[name] do
 			box(at * CFrame.new(-b[1] * size, b[3] * size, b[2] * size), V(b[4], b[6], b[5]) * size)
@@ -332,6 +422,7 @@ local function archway(at: CFrame, k: number, solid: boolean)
 	local arch = make("Arch1", at, k, solid)
 	local garden = arch:FindFirstChild("Garden") :: BasePart
 	local lite = Habitats.put("ArchLite", at, k, arch)
+	dress("ArchLite", lite)
 	local far = lite:FindFirstChild("Body") :: BasePart
 	far.Name, far.Transparency, far.Parent = "GardenFar", 1, arch
 	lite:Destroy()
@@ -361,7 +452,8 @@ function Tool.route()
 		end
 		for i, z in { 566, 588, 642, 662 } do
 			if not (s > 0 and i == 4) then
-				make("Sand" .. ((i + (s + 1) * 2) % 6 + 1), facing(s * between(45, 49), FLOOR - 1.2, z, s * 90 + between(-30, 30)), between(5, 6), true)
+				-- Small slate cliffs. The sand shelves that stood here have white tops, and their picture has no other colour for them.
+				make("Cliff" .. ((i * 3 + (s + 1) * 2) % 8 + 1), facing(s * between(45, 49), FLOOR - 1.5, z, s * 90 + between(-30, 30)), between(5, 6) * 0.88, true)
 			end
 		end
 	end
@@ -601,9 +693,222 @@ function Tool.plots()
 	piece("Clam", 0, FLOOR - 0.2, -12, 6.4, 180)
 end
 
+-- The last layer: groups set by hand, each at another height, where the picture was empty or ran in a straight line. All of it stands
+-- outside the plots, the nests and the middle of the lane, and none of it stops anybody.
+-- far: no longer drawn past this many studs.
+local function grow(name: string, x: number, y: number, z: number, size: number, turn: number, far: number?)
+	local model = if name:find("^Rock") or PLANTS[name] or name:find("^Vine") then make(name, facing(x, y, z, turn), size) else piece(name, x, y, z, size, turn)
+	for _, p in model:GetChildren() do
+		if far and p:IsA("BasePart") then
+			p:SetAttribute("FarAt", far)
+			p:AddTag("SeaEggNear")
+		end
+	end
+	return model
+end
+-- name, across, up, along, size, turn. Across and along are turned with the group, up is above the sand.
+local STANDS: { [string]: { { any } } } = {
+	-- Table coral on a boulder, over a smaller one
+	tables = { { "Rock01", 0, -1, 0, 8, 20 }, { "PlateCoral", 0.5, 5, 0.5, 8, 0 }, { "Rock05", 7, -0.6, 2, 5, 80 }, { "PlateCoral", 7, 1.8, 3, 4.6, 40 }, { "Kelp", -7, -0.3, 1, 8, 10 } },
+	-- Tall sponges behind low stones
+	pipes = { { "TubeSponge", 0, -0.5, 0, 12.5, 15 }, { "TubeSponge", 6, -0.4, 3, 7.5, 70 }, { "Rock03", -6, -0.8, 3, 6.5, 40 }, { "Rock06", 2, -0.5, 6, 4, 10 }, { "Rock09", -9, -0.4, 6, 3, 0 } },
+	-- A thicket of kelp
+	weeds = { { "Kelp", 0, -0.4, 0, 14, 0 }, { "Kelp", 4, -0.4, 3, 10.5, 60 }, { "Kelp", -5, -0.4, 2, 8.5, 130 }, { "Rock07", 2, -0.8, 5, 6, 30 }, { "Rock10", -5, -0.6, 6, 4, 75 } },
+	-- One large branching coral with a foot of rock
+	branch = { { "Staghorn", 0, 1.5, 0, 12.5, 0 }, { "Rock02", 1, -1.4, 1, 8, 50 }, { "Rock08", -6, -0.6, 3, 5, 15 }, { "TubeSponge", 6, -0.3, 4, 4.6, 0 } },
+	-- Only stones: where rock meets sand
+	stones = { { "Rock04", 0, -1.4, 0, 9, 10 }, { "Rock11", 8, -1, 1, 6.5, 65 }, { "Rock12", -7, -0.9, 2, 5, 120 }, { "Rock06", 3, -0.5, 6, 3.4, 40 } },
+}
+local function stand(kind: string, x: number, z: number, turn: number, k: number?, far: number?)
+	local s, a = k or 1, math.rad(turn)
+	local ground = Old.floorAt(x, z)
+	for _, item in STANDS[kind] do
+		local ox, oz = item[2] * s, -item[4] * s
+		grow(item[1], x + ox * math.cos(a) + oz * math.sin(a), ground + item[3] * s, z - ox * math.sin(a) + oz * math.cos(a), item[5] * s, item[6] + turn, far)
+	end
+end
+-- On top of the rock at this place, found by its boxes. A little over the edge looks best.
+local seen = RaycastParams.new()
+seen.FilterType = Enum.RaycastFilterType.Include
+local function ledge(name: string, x: number, z: number, size: number, turn: number, far: number?)
+	seen.FilterDescendantsInstances = { root }
+	local hit = workspace:Raycast(V(x, 118, z), V(0, -62, 0), seen)
+	if hit then
+		grow(name, x, hit.Position.Y - 0.12 * size, z, size, turn, far)
+	end
+end
+-- The Ember Lion's own red coral, grown tall. The branching coral of the kit is magenta, and turns pink in that light.
+local function redCoral(x: number, z: number, size: number, turn: number)
+	local garden = workspace.SeaEggCoralReef.EmberGarden
+	local from = garden:FindFirstChild("StaghornFar", true) :: BasePart -- the lighter of its two shapes, plenty at this size
+	local p = from:Clone() :: PartOperation
+	p:ClearAllChildren()
+	for _, tag in p:GetTags() do
+		p:RemoveTag(tag)
+	end
+	for name in p:GetAttributes() do
+		p:SetAttribute(name, nil)
+	end
+	local k = size / math.max(from.Size.X, from.Size.Y, from.Size.Z)
+	p.Name, p.Transparency, p.CastShadow = "RedCoral", 0, true
+	p.UsePartColor, p.Color = true, rgb(204, 36, 54)
+	p.Size *= k
+	p.CFrame = facing(x, Old.floorAt(x, z) - 0.05 * size + p.Size.Y / 2, z, turn)
+	p:SetAttribute("FarAt", 170)
+	p:AddTag("SeaEggNear")
+	p.Parent = group
+end
+-- Another colour for old parts, which keep their first one in an attribute.
+local function shade(where: Instance, name: string, colour: Color3)
+	for _, p in where:GetDescendants() do
+		if p:IsA("BasePart") and p.Name:gsub("%d+$", "") == name then
+			if not p:GetAttribute("FirstColor") then
+				p:SetAttribute("FirstColor", p.Color)
+			end
+			local first = p:GetAttribute("FirstColor") :: Color3
+			local _, _, light = first:ToHSV()
+			p.Color = colour:Lerp(Color3.new(), (1 - light) * 0.5)
+		end
+	end
+end
+function Tool.finish()
+	-- The two far corners of home, where open water showed between the walls of rock.
+	folder("CornerCliffs")
+	rocks("STSPSTTSPSTTS")
+	for _, s in { -1, 1 } do
+		bluff(if s < 0 then 1 else 3, s * 214, -44, 7.4, s * 135, 2)
+		bluff(if s < 0 then 3 else 2, s * 252, -66, 11.6, s * 128, 2)
+		bluff(2, s * 207, -20, 3.4, s * 118, 1)
+	end
+	-- A low step behind the first two plots, over the end of the sand.
+	for i, c in { { 1, -104, 3.8 }, { 3, -2, 4.3 }, { 2, 98, 3.6 } } do
+		bluff(c[1], c[2], -47, c[3], 180 + (i - 2) * 6, 1)
+	end
+	-- A low step in front of the bare mound on both sides of the gate.
+	for _, s in { -1, 1 } do
+		bluff(if s < 0 then 2 else 1, s * 158, 556, 4.4, s * 14, 0)
+		bluff(if s < 0 then 1 else 3, s * 196, 551, 5, s * 40, 1)
+	end
+	folder("HomeStands")
+	-- Along both long sides: never the same thing twice in a row, never the same distance apart, never opposite each other.
+	for _, g in {
+		{ "branch", -207, 40, -90 }, { "stones", -211, 66, -80, 1.1 }, { "pipes", -207, 100, -96 }, { "weeds", -206, 149, -90, 0.9 }, { "tables", -209, 196, -84, 1.1 }, { "stones", -212, 224, -100 },
+		{ "stones", -211, 338, -70, 1.1 }, { "pipes", -207, 358, -90, 0.85 }, { "branch", -208, 396, -98, 1.1 }, { "weeds", -207, 440, -90 }, { "stones", -211, 468, -85, 1.2 }, { "tables", -206, 500, -76, 0.95 },
+		{ "pipes", 206, 26, 90, 0.9 }, { "stones", 211, 52, 84, 1.2 }, { "tables", 208, 88, 98 }, { "branch", 207, 134, 90, 1.1 }, { "stones", 212, 158, 100 }, { "weeds", 206, 206, 90, 1.05 }, { "pipes", 208, 262, 84, 1.05 }, { "stones", 211, 290, 80, 1.1 },
+		{ "branch", 206, 322, 96, 0.9 }, { "tables", 209, 380, 86, 1.15 }, { "stones", 212, 412, 100 }, { "weeds", 206, 446, 90, 0.95 }, { "pipes", 208, 498, 90 },
+		-- The end of home, behind the wall nobody passes
+		{ "stones", -172, -31, 180, 1.2 }, { "tables", -128, -30, 172 }, { "weeds", -92, -32, 180, 1.1 }, { "stones", -48, -31, 186 }, { "branch", -30, -29, 180 }, { "pipes", 32, -30, 188, 1.05 }, { "stones", 62, -32, 175, 1.2 }, { "tables", 100, -30, 184, 1.1 }, { "weeds", 138, -31, 180 }, { "branch", 176, -30, 178, 1.1 },
+	} do
+		stand(g[1], g[2], g[3], g[4], g[5], 360)
+	end
+	-- Between two fences, in the strip that belongs to no plot: a few taller groups, each line different, with quiet stretches between.
+	for _, g in {
+		{ "weeds", -47, 149, 0, 0.62 }, { "tables", -88, 149, 0, 0.55 }, { "branch", -148, 149, 180, 0.56 }, { "pipes", -186, 149, 0, 0.6 },
+		{ "branch", 48, 149, 0, 0.6 }, { "stones", 82, 149, 180, 0.6 }, { "weeds", 126, 149, 0, 0.6 }, { "tables", 178, 149, 180, 0.62 },
+		{ "tables", -49, 267, 180, 0.6 }, { "pipes", -106, 267, 0, 0.55 }, { "stones", -132, 267, 0, 0.6 }, { "weeds", -176, 267, 180, 0.66 },
+		{ "pipes", 47, 267, 0, 0.56 }, { "weeds", 96, 267, 180, 0.6 }, { "branch", 158, 267, 0, 0.58 }, { "stones", 190, 267, 0, 0.66 },
+		{ "stones", -48, 385, 0, 0.66 }, { "branch", -80, 385, 180, 0.55 }, { "weeds", -138, 385, 0, 0.62 }, { "tables", -184, 385, 0, 0.62 },
+		{ "tables", 48, 385, 0, 0.6 }, { "pipes", 114, 385, 180, 0.58 }, { "stones", 142, 385, 0, 0.6 }, { "branch", 182, 385, 0, 0.62 },
+	} do
+		stand(g[1], g[2], g[3], g[4], g[5], 210)
+	end
+	-- Both sides of the shell gate: rock and tall coral that belong to its pillars, one side higher than the other.
+	stand("branch", -38, 530, -12, 0.95, 330)
+	stand("stones", -48, 524, 8, 0.8, 330)
+	stand("pipes", 39, 530, 14, 0.95, 330)
+	stand("tables", 50, 526, -6, 0.8, 330)
+	stand("weeds", -82, 527, 0, 0.95, 330)
+	stand("stones", 78, 528, 0, 1, 330)
+	stand("tables", -118, 526, 6, 0.9, 330)
+	stand("branch", 122, 527, -8, 0.95, 330)
+	stand("stones", -156, 531, 0, 1.6, 330)
+	stand("branch", -174, 532, 10, 1.1, 330)
+	stand("weeds", -140, 530, 0, 0.9, 330)
+	stand("stones", 158, 531, 0, 1.4, 330)
+	stand("tables", 178, 530, -8, 1.1, 330)
+
+	folder("RouteLedges")
+	-- Coral on the rock itself, over its edges, so that the walls of the lane are grown over and no step runs on in a straight line.
+	for _, p in {
+		{ "PlateCoral", 38, 566, 5.6, 80 }, { "Staghorn", 45, 570, 5.4, 60 }, { "Kelp", 47, 560, 7, 0 }, { "PlateCoral", -38, 588, 6, -96 }, { "Kelp", -46, 570, 8, 0 }, { "TubeSponge", -44, 562, 5, 0 }, { "Staghorn", -45, 592, 6, -70 },
+		{ "TubeSponge", 45, 589, 5.4, 0 }, { "PlateCoral", 42, 602, 6.4, 100 }, { "Staghorn", 50, 606, 7, 80 }, { "PlateCoral", -42, 602, 7, -80 }, { "Kelp", -50, 604, 9, 0 },
+		{ "Staghorn", 45, 642, 6.4, 110 }, { "PlateCoral", 39, 645, 5, 90 }, { "PlateCoral", -39, 642, 5.6, -110 }, { "Staghorn", -47, 646, 7, -90 }, { "TubeSponge", -45, 662, 6, 0 }, { "Kelp", -48, 666, 8, 0 },
+		{ "PlateCoral", 58, 613, 7, 90 }, { "Staghorn", 64, 616, 8, 90 }, { "PlateCoral", -58, 612, 7, -90 }, { "Staghorn", -63, 650, 8, -90 },
+	} do
+		ledge(p[1], p[2], p[3], p[4], p[5], 150)
+	end
+	for i, v in { { 37, 588, 2.6 }, { -37, 567, 2.4 }, { 40, 601, 3 }, { -40, 599, 3.2 }, { 38, 643, 2.4 }, { -38, 645, 2.8 } } do
+		seen.FilterDescendantsInstances = { root }
+		local hit = workspace:Raycast(V(v[1] * 1.12, 118, v[2]), V(0, -62, 0), seen)
+		if hit then
+			grow("Vine" .. (i % 5 + 1), v[1], hit.Position.Y + 0.3, v[2], v[3], i * 70, 190)
+		end
+	end
+	-- At the feet of the stone arch
+	stand("tables", -36, 618, -100, 0.72, 165)
+	stand("branch", 37, 620, 84, 0.62, 165)
+	stand("stones", 35, 632, 96, 0.66, 165)
+	stand("weeds", -37, 634, -80, 0.66, 165)
+	-- Between the arch and the nests
+	stand("stones", -38, 688, -90, 0.8, 165)
+	stand("pipes", -40, 762, -120, 0.7, 165)
+	stand("tables", 32, 752, 100, 0.75, 165)
+
+	folder("NestFrames")
+	-- Ember Lion: tall red coral against the basalt, orange sponges and dark rock with glowing cracks round the edge of the nest.
+	for _, p in {
+		{ "TubeSponge", 101, 672, 9.5, 0 }, { "TubeSponge", 82, 727, 8.4, 0 }, { "TubeSponge", 52, 727, 7.6, 0 }, { "TubeSponge", 32, 688, 7, 0 }, { "PlateCoral", 100, 712, 9, 100 }, { "PlateCoral", 44, 727, 7.4, 200 }, { "PlateCoral", 74, 653, 7, 10 },
+	} do
+		if open(p[2], p[3], 2) then
+			grow(p[1], p[2], Old.floorAt(p[2], p[3]) - 0.05 * p[4], p[3], p[4], p[5], 165)
+		end
+	end
+	for _, p in { { 102, 697, 19, 84 }, { 91, 727, 16, 130 }, { 66, 732, 13, 178 }, { 95, 655, 14, 40 }, { 103, 678, 12, 70 }, { 47, 731, 13, 200 } } do
+		if open(p[1], p[2], 3) then
+			redCoral(p[1], p[2], p[3], p[4])
+		end
+	end
+	for i, e in { { 32, 668, 1.9, 300 }, { 34, 706, 2.1, 240 }, { 56, 651, 1.8, 350 }, { 99, 664, 2.3, 62 }, { 74, 729, 2.2, 176 } } do
+		if open(e[1], e[2], 1) then
+			make("Ember" .. (i % 5 + 1), facing(e[1], FLOOR - 0.7, e[2], e[4]), e[3])
+		end
+	end
+	shade(workspace.SeaEggCoralReef.MoonBasin, "NestRim", rgb(70, 78, 134))
+	shade(workspace.SeaEggCoralReef.MoonBasin, "Limestone", rgb(62, 68, 124))
+	-- Moon Manta: shaded rock under the ice, small crystals where it runs out into the sand.
+	for _, g in { { 44, 822, -40, 1 }, { 112, 822, 50, 1.1 }, { 118, 794, 90, 1 }, { 88, 841, 10, 0.9 }, { 64, 842, -6, 1 }, { 42, 786, -80, 0.7 } } do
+		stand("stones", g[1], g[2], g[3], g[4], 165)
+	end
+	for i, m in { { 50, 830, 3, -30 }, { 74, 839, 2.6, 0 }, { 104, 832, 3.4, 36 }, { 114, 806, 2.8, 80 }, { 40, 800, 2.4, -78 }, { 46, 776, 2, -100 }, { 112, 784, 2.6, 100 } } do
+		if open(m[1], m[2], 1) then
+			local ice = grow("Moon" .. (i % 3 + 1), m[1], Old.floorAt(m[1], m[2]) - 0.1, m[2], m[3], m[4], 200)
+			;(ice:FindFirstChild("Ice") :: BasePart):AddTag("SeaEggCrystal")
+		end
+	end
+	-- A few slow sparks of cold light over the nest.
+	local air = Instance.new("Part")
+	air.Name, air.Size, air.CFrame, air.Transparency = "MoonAir", V(64, 16, 56), CFrame.new(78, 74, 806), 1
+	air.Anchored, air.CanCollide, air.CanTouch, air.CanQuery, air.CastShadow, air.Parent = true, false, false, false, false, group
+	local sparks = Instance.new("ParticleEmitter")
+	local key = NumberSequenceKeypoint.new
+	sparks.Name, sparks.Texture, sparks.Color = "MoonSparks", "rbxasset://textures/whiteCircle.png", ColorSequence.new(rgb(150, 236, 255), rgb(130, 160, 255))
+	sparks.Size, sparks.Transparency = NumberSequence.new({ key(0, 0.05), key(0.5, 0.2), key(1, 0.05) }), NumberSequence.new({ key(0, 1), key(0.3, 0.25), key(0.7, 0.35), key(1, 1) })
+	sparks.LightEmission, sparks.LightInfluence, sparks.Rate, sparks.Lifetime, sparks.Speed = 1, 0, 9, NumberRange.new(5, 9), NumberRange.new(0.2, 0.7)
+	sparks.SpreadAngle, sparks.Parent = Vector2.new(180, 180), air
+	-- King Puffer: gold higher up behind him, turquoise kelp between, warm stones in front.
+	for _, p in { { "Crown1", -121, 708, 7.5, -90 }, { "Crown2", -121, 752, 7, -70 }, { "PlateCoral", -114, 720, 7, -90 }, { "PlateCoral", -108, 774, 6.4, -50 } } do
+		ledge(p[1], p[2], p[3], p[4], p[5], 165)
+	end
+	for _, g in { { "weeds", -103, 712, -95, 0.9 }, { "weeds", -88, 768, -40, 0.85 }, { "stones", -101, 742, -84, 0.75 }, { "stones", -72, 767, -12, 0.7 }, { "pipes", -99, 692, -110, 0.7 }, { "weeds", -42, 772, 20, 0.7 } } do
+		stand(g[1], g[2], g[3], g[4], g[5], 165)
+	end
+end
+
 -- What is far away costs less. The skyline uses Roblox's lighter version of each mesh. What stands deep in the reef is not drawn
 -- from the other end of home, and the other way round: the water hides it there. The big trees and both arches always stay.
-local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true }
+-- Bluffs give way to their far shape 300 studs away. The ones at home and by the gate only do so while the diver is out in the reef: ReefDetail
+-- brings their distance down from FarAt to Deep, little by little. Soonest: never nearer than this on low graphics.
+local LIGHT = { FarReef = true, HomeCliffs = true, GateCliffs = true, ReefCliffs = true, HangingReef = true, Gilded = true, CornerCliffs = true }
 local function thrift(model: Instance)
 	for _, f in model:GetChildren() do
 		for _, d in f:GetDescendants() do
@@ -612,14 +917,76 @@ local function thrift(model: Instance)
 			end
 			local whole = d:FindFirstAncestorWhichIsA("Model")
 			local name = if whole then whole.Name else ""
-			if LIGHT[f.Name] or name == "Blossom" then
+			if LIGHT[f.Name] or name == "Blossom" or name:find("^Caldera") or name:find("^Sand%d") or name:find("^Cliff") then
 				d.RenderFidelity = Enum.RenderFidelity.Performance
+			end
+			if name:find("^Island") or f.Name:find("Cliffs$") and name == "Blossom" or name == "Heartbloom" and d.Name == "Reef" and d.Position.Z < 600 then
+				d.CastShadow = false -- high up or behind the walls: nobody misses these shadows
+			end
+			if f.Name == "GateCliffs" and name == "Blossom" then
+				d:SetAttribute("FarAt", 470)
+				d:SetAttribute("Deep", 215)
+				d:AddTag("SeaEggNear")
+				continue
+			elseif f.Name == "HangingReef" and (name:find("^Vine") or name:find("^Island")) and d.Name ~= "Rock" then
+				d:SetAttribute("FarAt", 210) -- the greenery under the islands; their rock stays
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name:find("^Bluff") then
+				local home = f.Name ~= "ReefCliffs" -- seen from home, the gate cliffs too
+				local far = d.Parent:FindFirstChild("RockFar") :: BasePart
+				if f.Name == "FarReef" and d.Position.Z > 600 then
+					far:Destroy() -- behind the deep end: a plain wall of haze looks better there
+					d:SetAttribute("FarAt", 390)
+					d:AddTag("SeaEggNear")
+					continue
+				end
+				for _, shape in { d, far } do
+					shape:SetAttribute("FarAt", if home then 1100 else 300)
+					shape:SetAttribute("Deep", if f.Name == "GateCliffs" then 195 elseif home then 300 else nil)
+					shape:SetAttribute("Soonest", if home then 700 else 220)
+				end
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name == "Arch3" and d.Name == "Garden" then
+				d:SetAttribute("FarAt", 185)
+				d:AddTag("SeaEggNear")
+				continue
+			elseif name == "Heartbloom" and d.Name == "Reef" and d.Position.Z < 600 then
+				-- The ledge under the big tree is behind the cliffs for anyone out in the reef. The tree itself always stays.
+				d:SetAttribute("FarAt", 700)
+				d:SetAttribute("Soonest", 700)
+				d:AddTag("SeaEggNear")
+				continue
 			end
 			if name == "Arch1" or d:HasTag("SeaEggNear") or d:HasTag("SeaEggFar") or name == "Heartbloom" and d.Position.Z < 600 then
 				continue
 			end
-			d:SetAttribute("FarAt", if name == "Heartbloom" then 480 elseif name:find("^Bluff") and d.Size.Y < 42 then 400 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 else 470)
+			-- Small growth along the lane: what covers the low rocks goes first, the rocks themselves stay.
+			local small = f.Name == "Route" and (name:find("^Bed") or name:find("^Cliff") and d.Name == "Reef")
+			d:SetAttribute("FarAt", if small then 190 elseif name == "Heartbloom" then 480 elseif d.Position.Z > 636 then 390 elseif LIGHT[f.Name] and name ~= "Blossom" then 1100 elseif name:find("^Bed") then 260 else 470)
 			d:AddTag("SeaEggNear")
+		end
+	end
+end
+
+-- The same for older scenery that other tools built. May run any number of times.
+local function thriftOld()
+	for _, d in workspace.SeaEggSanctuary.Plots:GetDescendants() do
+		if d:IsA("BasePart") and (d.Name == "PlanterRock" or d.Name == "Body" and (d.Parent :: Instance).Name == "Station") then
+			d:SetAttribute("FarAt", 470)
+			d:AddTag("SeaEggNear")
+		end
+	end
+	-- The coral rim of King Puffer's nest: the lighter shape sooner, and from outside the nest every second piece is enough.
+	local i = 0
+	for _, d in workspace.SeaEggCoralReef.GuardianNest:GetChildren() do
+		if d.Name == "Staghorn" or d.Name == "StaghornFar" then
+			d:SetAttribute("FarAt", 60)
+		end
+		if d.Name == "StaghornFar" then
+			i += 1
+			d:SetAttribute("Gone", if i % 2 == 0 then 90 else nil)
 		end
 	end
 end
@@ -636,7 +1003,7 @@ function Tool.build(keep: { any }?): string
 	model.Name = "SeaEggHeartbloom" -- EggService looks for the rock under this name
 	model.Parent = workspace
 	root = model
-	tones, tone, loaded = "", 0, {}
+	tones, tone, loaded, shapes = "", 0, {}, {}
 	-- A picture that cannot be loaded is left out, and that rock keeps the one it came with. Asked for through a Decal: a bare id
 	-- can report a failure for a picture that is fine.
 	for _, kind in ROCK do
@@ -646,12 +1013,16 @@ function Tool.build(keep: { any }?): string
 			loaded[kind[2]] = status == Enum.AssetFetchStatus.Success
 		end)
 	end
-	for _, part in { "home", "heartblooms", "route", "reef", "volcano", "habitats", "gardens", "plots" } do
+	for _, part in { "home", "heartblooms", "route", "reef", "volcano", "habitats", "gardens", "plots", "finish" } do
 		Tool[part]()
 		task.wait()
 	end
 	rocks("")
+	for _, shape in shapes do
+		shape:Destroy()
+	end
 	thrift(model)
+	thriftOld()
 	local n, solids = 0, 0
 	local count: { [string]: number } = {}
 	for _, d in model:GetDescendants() do
@@ -659,7 +1030,7 @@ function Tool.build(keep: { any }?): string
 			n += 1
 			solids += if d.Name == "Solid" then 1 else 0
 			if d:GetAttribute("FirstTexture") then
-				local kind = d:GetAttribute("Rock") or "first picture"
+				local kind = `{d:GetAttribute("Rock") or "first picture"} {if d.Name == "Rock" then "bluffs" else "other rock"}`
 				count[kind] = (count[kind] or 0) + 1
 			end
 		end
@@ -669,6 +1040,6 @@ function Tool.build(keep: { any }?): string
 		table.insert(cliffs, `{k} {kind}`)
 	end
 	table.sort(cliffs)
-	return `{n} parts, {solids} of them plain boxes. Bluffs: {table.concat(cliffs, ", ")}`
+	return `{n} parts, {solids} of them plain boxes. {table.concat(cliffs, ", ")}`
 end
 return Tool

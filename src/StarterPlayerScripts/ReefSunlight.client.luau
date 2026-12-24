@@ -3,8 +3,7 @@
 -- in each place one broad soft shaft and a few narrow ones of different lengths. They brighten and fade very slowly and fade out
 -- before the camera swims through them. Phones and low graphics get the broad shafts only, over a shorter distance.
 local GuiService = game:GetService("GuiService")
-local UserInputService = game:GetService("UserInputService")
-local settings = UserSettings():GetService("UserGameSettings")
+local GraphicsLevel = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("GraphicsLevel"))
 
 type Spot = { x: number, z: number, wide: number, power: number, foot: number?, far: number?, colour: string? }
 local SPOTS: { Spot } = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("ReefLifeConfig")).SunSpots
@@ -77,8 +76,7 @@ local function smooth(t: number): number
 end
 local clock = 0
 while true do
-	local level = settings.SavedQualityLevel.Value
-	local few = UserInputService.TouchEnabled or (level > 0 and level <= 3)
+	local few = GraphicsLevel.low()
 	local still = GuiService.ReducedMotionEnabled
 	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, g in groups do

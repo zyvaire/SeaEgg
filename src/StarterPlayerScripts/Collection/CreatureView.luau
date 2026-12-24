@@ -1,6 +1,6 @@
 --!strict
 -- Draws and moves every creature living in a base. The server only says what it is and where it belongs; the
--- swimming is made up on each client. Far creatures are updated less often, and very far ones not at all.
+-- swimming is made up on each client. How much of a far one is drawn is up to CreatureDetail.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local Items = require(shared:WaitForChild("Items"))
 local PlacementRules = require(shared:WaitForChild("PlacementRules"))
 local UiKit = require(shared:WaitForChild("UiKit"))
 local ExoticView = require(script.Parent:WaitForChild("Exotics"):WaitForChild("ExoticView"))
+local CreatureDetail = require(script.Parent:WaitForChild("CreatureDetail"))
 local FilmSet = require(script.Parent:WaitForChild("FilmSet"))
 local Labels = require(script.Parent.Labels)
 local MutationFx = require(script.Parent.MutationFx)
@@ -22,8 +23,10 @@ local Shells = require(script.Parent.Shells)
 local player = Players.LocalPlayer
 local pickRemote = shared:WaitForChild("Remotes"):WaitForChild("PickUpCreature") :: RemoteFunction
 
-local FULL_WITHIN = 130 -- moved every frame
-local SEEN_WITHIN = 320 -- moved every third frame; farther ones wait
+local EVERY = { 1, 2, 4 } -- frames between two moves, by stage
+local UNSEEN = 8 -- the same while it is out of the picture
+local JUDGE = 0.2 -- seconds between two looks at who is drawn
+local GONE_IN, BACK_IN = 0.6, 0.45 -- seconds a creature takes to fade away and to come back
 local DETAIL_WITHIN = 46 -- the whole label
 local EARNED_WITHIN = 75 -- the name and what is waiting; farther out only the name
 local NAME_WITHIN = 110
@@ -58,6 +61,13 @@ type Living = {
 	cheered: number, -- when it was last collected from
 	veil: number, -- 1 while it is faded out of the way of a hatch camera
 	giant: boolean,
+	contents: Instance?, -- of the reef it lives in
+	solid: BasePart?, -- its body, when that is all there is of it: then it can be moved together with the others
+	stage: number, -- 1 Near, 2 Medium, 3 Far; see CreatureDetail
+	gone: number, -- how far it has faded for being Very far: 0 there, 1 not drawn
+	clear: number, -- how see-through its parts were made last
+	sparkles: number, -- its full rate
+	view: CreatureDetail.Candidate,
 	resting: number, -- its label found no room; not before then
 }
 
@@ -163,15 +173,27 @@ local function add(part: Instance)
 		prompt = pick
 	end
 
+	local sparks = if giant then nil else MutationFx.apply(model, read("Mutation"), 1)
+	local pieces = 0
+	for _, piece in model:GetDescendants() do
+		pieces += if piece:IsA("BasePart") then 1 else 0
+	end
 	living[part] = {
 		part = part,
+		contents = part.Parent,
+		solid = if pieces == 1 and not giant then body else nil,
+		stage = 0,
+		gone = 0,
+		clear = 0,
+		sparkles = if sparks then sparks.Rate else 0,
+		view = { away = 0, long = math.max(body.Size.X, body.Size.Y, body.Size.Z), giant = false, own = read("Owner") == player.UserId, inView = true, drawn = true, rank = 0 },
 		model = model,
 		label = Labels.creature(body, {
 			species = read("Species"), rarity = read("Rarity"), mutation = read("Mutation"),
 			size = read("Size"), income = read("Income"), own = read("Owner") == player.UserId,
 		}, body.Size.Y / 2 + 0.6, NAME_WITHIN),
 		bubbles = bubbles,
-		sparks = if giant then nil else MutationFx.apply(model, read("Mutation"), 1),
+		sparks = sparks,
 		prompt = prompt,
 		motion = motion,
 		home = home,
@@ -198,17 +220,15 @@ local function remove(part: Instance)
 		living[part] = nil
 		creature.label.gui:Destroy()
 		creature.model:Destroy()
-		for other in living do -- whoever is left gets the space
-			local contents = other.Parent
-			if contents then
-				task.defer(shareSpace, contents)
-				break
-			end
+		if creature.contents then -- its neighbours get the space
+			task.defer(shareSpace, creature.contents)
 		end
 	end
 end
 
 ------------------------------------------------------------------ swimming
+-- Bodies made of one part are moved all together at the end of the frame. The lists are reused.
+local moving: { BasePart }, places: { CFrame } = {}, {}
 local function swim(creature: Living, dt: number, now: number, calm: boolean)
 	local motion = creature.motion
 	local flying = motion.pattern
@@ -257,11 +277,80 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 		sway += math.sin(joy * 26) * math.rad(13) * fade
 		nose += math.sin(joy * math.pi * 2) * 0.2 * fade
 	end
-	creature.model:PivotTo(
-		CFrame.new(creature.home.Position + creature.offset + Vector3.yAxis * bob)
-			* CFrame.Angles(0, creature.heading + sway, 0)
-			* CFrame.Angles(nose, 0, creature.bank - sway * 0.5)
-	)
+	local at = CFrame.new(creature.home.Position + creature.offset + Vector3.yAxis * bob)
+		* CFrame.Angles(0, creature.heading + sway, 0)
+		* CFrame.Angles(nose, 0, creature.bank - sway * 0.5)
+	if creature.solid then
+		table.insert(moving, creature.solid)
+		table.insert(places, at)
+	else
+		creature.model:PivotTo(at)
+	end
+end
+
+------------------------------------------------------------------ how much is drawn
+local function paint(creature: Living, clear: number)
+	creature.clear = clear
+	if creature.solid then
+		creature.solid.LocalTransparencyModifier = clear
+		return
+	end
+	for _, part in creature.model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = clear
+		end
+	end
+end
+
+local crowd: { CreatureDetail.Candidate } = {}
+local judged = 0
+local function judge(camera: Camera, filming: boolean)
+	local view = camera.CFrame
+	local edge = math.tan(math.rad(camera.FieldOfView / 2)) * camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
+	local level = CreatureDetail.level()
+	table.clear(crowd)
+	for _, creature in living do
+		local at, one = creature.home.Position + creature.offset, creature.view
+		one.away = (at - view.Position).Magnitude
+		one.inView = CreatureDetail.inView(view, edge, at, one.long)
+		local stage = CreatureDetail.stage(level, one.away, creature.stage)
+		if stage ~= creature.stage then
+			creature.stage = stage
+			if creature.solid then
+				creature.solid.CastShadow = stage < 3
+			end
+			if creature.sparks then
+				creature.sparks.Rate = creature.sparkles * (if stage == 1 then 1 else 0.5)
+			end
+		end
+		if not creature.giant then
+			CreatureDetail.rank(one)
+			table.insert(crowd, one)
+		end
+	end
+	CreatureDetail.choose(level, crowd)
+	if filming then
+		return
+	end
+	-- A hatch hides things on this screen and puts back what it found, which may be out of date by then.
+	for _, creature in living do
+		local body = creature.solid
+		if body and body.LocalTransparencyModifier ~= creature.clear then
+			creature.clear = body.LocalTransparencyModifier
+		end
+	end
+end
+
+-- For tests and reviews: how many creatures are at each stage now, and how many are not drawn.
+function CreatureView.census(): { near: number, medium: number, far: number, hidden: number }
+	local count = { near = 0, medium = 0, far = 0, hidden = 0 }
+	for _, creature in living do
+		if not creature.giant then
+			local key = if creature.gone >= 1 then "hidden" elseif creature.stage == 1 then "near" elseif creature.stage == 2 then "medium" else "far"
+			count[key] += 1
+		end
+	end
+	return count
 end
 
 -- A small one swimming across a hatch being filmed fades on this screen until the camera is done. ExoticView does the giants.
@@ -272,11 +361,6 @@ local function veil(creature: Living, dt: number, filming: boolean)
 		return
 	end
 	creature.veil += math.clamp(goal - creature.veil, -dt / 0.6, dt / 0.35)
-	for _, part in creature.model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.LocalTransparencyModifier = creature.veil
-		end
-	end
 	if goal == 1 then
 		creature.bubbles.Enabled = false
 		if creature.sparks then
@@ -403,7 +487,7 @@ local function keepApart(camera: Camera)
 		end
 	end
 	for _, creature in living do -- the ones folding away
-		if creature.label.level == 0 and creature.label.gui.Enabled then
+		if creature.label.level == 0 and creature.view.away < NAME_WITHIN + 30 and creature.label.gui.Enabled then
 			place(creature)
 		end
 	end
@@ -455,26 +539,49 @@ function CreatureView.update(dt: number)
 		rankLabels(camera, scale)
 	end
 	local now = os.clock()
+	if now - judged > JUDGE then
+		judged = now
+		judge(camera, filming)
+	end
+	table.clear(moving)
+	table.clear(places)
 	local calm = GuiService.ReducedMotionEnabled
 	local carrying = player:GetAttribute("CarriedEgg") ~= nil
 	local index = 0
 	for _, creature in living do
 		index += 1
-		creature.behind = math.min(creature.behind + dt, 0.1)
+		creature.behind = math.min(creature.behind + dt, 0.2)
 		local away = (creature.home.Position - eye).Magnitude
-		if away < FULL_WITHIN or (away < SEEN_WITHIN and (frame + index) % 3 == 0) then
-			swim(creature, creature.behind, now, calm)
-			creature.behind = 0
+		local seen = creature.view
+		if not creature.giant then
+			local goal = if seen.drawn then 0 else 1
+			if creature.gone ~= goal then
+				-- Out of the picture there is nothing to fade.
+				creature.gone = if seen.inView then creature.gone + math.clamp(goal - creature.gone, -dt / BACK_IN, dt / GONE_IN) else goal
+			end
+			if creature.gone < 1 and (frame + index) % (if seen.inView or away < 30 then EVERY[math.max(1, creature.stage)] else UNSEEN) == 0 then
+				swim(creature, creature.behind, now, calm)
+				creature.behind = 0
+			end
+			if filming or creature.veil > 0 then
+				veil(creature, dt, filming)
+			end
+			local clear = math.max(creature.gone, creature.veil)
+			if clear ~= creature.clear then
+				paint(creature, clear)
+			end
 		end
-		if filming or creature.veil > 0 then
-			veil(creature, dt, filming)
+		if away < NAME_WITHIN + 30 or creature.label.gui.Enabled then
+			creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
 		end
-		creature.label.update(dt, scale * CreatureView.labelScale(away), calm)
 		if (frame + index) % 10 == 0 and creature.veil == 0 then
-			local near = away < FULL_WITHIN
-			creature.bubbles.Enabled = near
-			if creature.sparks then
-				creature.sparks.Enabled = away < SEEN_WITHIN
+			local bubbling = creature.stage == 1 and creature.gone == 0 and not creature.giant
+			if creature.bubbles.Enabled ~= bubbling then
+				creature.bubbles.Enabled = bubbling
+			end
+			local sparks, sparkling = creature.sparks, creature.stage <= 2 and creature.gone == 0
+			if sparks and sparks.Enabled ~= sparkling then
+				sparks.Enabled = sparkling
 			end
 			local waiting = if creature.label.level > 0 then Shells.earned(creature.part:GetAttribute("ItemId") :: string) else nil
 			if waiting then
@@ -484,6 +591,9 @@ function CreatureView.update(dt: number)
 				creature.prompt.Enabled = not carrying
 			end
 		end
+	end
+	if #moving > 0 then
+		workspace:BulkMoveTo(moving, places, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	keepApart(camera)
 end

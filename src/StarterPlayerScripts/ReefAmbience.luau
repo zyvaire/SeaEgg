@@ -6,8 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local UserSettings = UserSettings():GetService("UserGameSettings")
+local GraphicsLevel = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaEgg"):WaitForChild("GraphicsLevel"))
 
 -- rate: steps a second. kelp: studs within which blades sway. fish: the share of its FarAt within which a fish swims. It has
 -- to match `near` in ReefDetail, or fish in view would hang still. net: share of the caustic nets' reach. fine: every strand
@@ -15,22 +14,12 @@ local UserSettings = UserSettings():GetService("UserGameSettings")
 -- rest: only fish close by move on every step, the rest on every other.
 type Tier = { rate: number, kelp: number, fish: number, net: number, fine: boolean, bends: number, rest: boolean }
 local FULL: Tier = { rate = 40, kelp = 170, fish = 1, net = 1, fine = true, bends = 7, rest = false }
--- Saved level 4 to 6: everything is there, over a shorter distance.
+-- Medium: everything is there, over a shorter distance.
 local MID: Tier = { rate = 30, kelp = 125, fish = 0.72, net = 0.8, fine = true, bends = 5, rest = true }
--- Saved level 9 and 10.
 local ULTRA: Tier = { rate = 45, kelp = 210, fish = 1, net = 1.18, fine = true, bends = 9, rest = false }
 local LOW: Tier = { rate = 30, kelp = 90, fish = 0.45, net = 0.6, fine = false, bends = 4, rest = true }
 
--- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
-local function lite(): boolean
-	local level = UserSettings.SavedQualityLevel.Value
-	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
-end
-
-local function middling(): boolean
-	local level = UserSettings.SavedQualityLevel.Value
-	return level > 3 and level <= 6
-end
+local TIERS: { [string]: Tier } = { Low = LOW, Medium = MID, High = FULL, Ultra = ULTRA }
 
 -- What moves this step. The two lists are reused, so a step makes no new tables.
 local parts: { BasePart }, frames: { CFrame } = {}, {}
@@ -171,9 +160,14 @@ end
 -- A drifting net of curved light strands, kept around the camera and fixed to the world.
 -- Nodes sit on a loose honeycomb, wander slowly, and pull the strands between them.
 -- Strands that drop out of reach are kept for the next ones that come in, so swimming makes no new instances.
+-- Every line of light is a draw call of its own, and the sand has hundreds. So on the sand the glow round a strand gives way to a
+-- wider core with distance (THIN), where the two can no longer be told apart, and a line too faint to see is not drawn at all.
+local THIN = NumberRange.new(38, 62) -- studs
+local WIDER = 1.1 -- how much wider the core gets by then
+local FAINT = 0.035
 type Look = { width: number, alpha: number, color: Color3? }
 type Node = { home: Vector2, spot: Vector3, step: number, sun: number }
-type Strand = { a: Attachment, b: Attachment, beams: { Beam }, alpha: { number }, curve: number, step: number }
+type Strand = { a: Attachment, b: Attachment, beams: { Beam }, alpha: { number }, curve: number, step: number, wide: number }
 type Net = {
 	y: number, pitch: number, reach: number, wander: number, speed: number, fine: { Look }, plain: { Look },
 	color: Color3, anchor: BasePart, down: boolean, patchy: number, clear: number, knot: number, looks: { Look }, tier: Tier?,
@@ -277,7 +271,7 @@ local function spotOf(net: Net, node: Node, now: number, step: number): Vector3
 end
 
 local function newStrand(net: Net, bends: number): Strand
-	local strand: Strand = { a = Instance.new("Attachment"), b = Instance.new("Attachment"), beams = {}, alpha = {}, curve = 0, step = 0 }
+	local strand: Strand = { a = Instance.new("Attachment"), b = Instance.new("Attachment"), beams = {}, alpha = {}, curve = 0, step = 0, wide = 0 }
 	for l in net.looks do
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = strand.a, strand.b
@@ -320,10 +314,11 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 	local seed = hash(column + k * 3, row)
 	local strand = net.strands[id]
 	local fresh = strand == nil
+	local thin = if net.down or #net.looks < 2 then 0 else math.clamp((away - THIN.Min) / (THIN.Max - THIN.Min), 0, 1)
 	if fresh then
 		strand = table.remove(net.spare) or newStrand(net, tier.bends)
 		for l, beam in strand.beams do
-			local wide = net.looks[l].width
+			local wide = net.looks[l].width * (if l == 2 then 1 + WIDER * thin else 1)
 			beam.Width0, beam.Width1 = wide * (0.5 + seed * 1.1), wide * (1.6 - seed)
 			strand.alpha[l] = -1
 			if not net.down then
@@ -332,8 +327,13 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 				beam.Color = ColorSequence.new((net.looks[l].color or net.color):Lerp(Color3.fromRGB(96, 190, 255), cold * 0.9))
 			end
 		end
+		strand.wide = thin
 		strand.a.Parent, strand.b.Parent = net.anchor, net.anchor
 		net.strands[id] = strand
+	elseif math.abs(thin - strand.wide) > 0.07 or thin ~= strand.wide and (thin == 0 or thin == 1) then
+		strand.wide = thin
+		local wide = net.looks[2].width * (1 + WIDER * thin)
+		strand.beams[2].Width0, strand.beams[2].Width1 = wide * (0.5 + seed * 1.1), wide * (1.6 - seed)
 	end
 	strand.step = step
 	-- What is behind the camera keeps its last shape. It has drifted a little by the time the camera turns round.
@@ -369,8 +369,22 @@ local function updateStrand(net: Net, tier: Tier, column: number, row: number, k
 		end
 		-- A new sequence only when the light has changed enough to see: this used to be most of the script's garbage.
 		local alpha = net.looks[l].alpha * (1 - fade) * (0.85 + pulse) * share
-		if math.abs(alpha - strand.alpha[l]) > 0.008 then
+		if not net.down then
+			alpha *= if l == 1 then 1 - thin else 1 - 0.15 * thin
+			alpha = if alpha < FAINT then 0 else alpha
+		end
+		if math.abs(alpha - strand.alpha[l]) > 0.008 or alpha == 0 and strand.alpha[l] ~= 0 then
 			strand.alpha[l] = alpha
+			local on = alpha > 0
+			if beam.Enabled ~= on then
+				beam.Enabled = on
+				if on then
+					beam:SetTextureOffset(0.5) -- forgotten while a beam is off: without this it shows the empty edge of the mask
+				end
+			end
+			if not on then
+				continue
+			end
 			beam.Transparency = NumberSequence.new({
 				-- On the sand the light gathers where strands meet, overhead it is quiet there.
 				NumberSequenceKeypoint.new(0, math.max(0, 1 - alpha * net.knot)),
@@ -451,7 +465,7 @@ end)
 local elapsed, clock, step = 0, 0, 0
 RunService.PreRender:Connect(function(dt)
 	elapsed += dt
-	local tier = if lite() then LOW elseif middling() then MID elseif UserSettings.SavedQualityLevel.Value >= 9 then ULTRA else FULL
+	local tier = TIERS[GraphicsLevel.current()]
 	if elapsed < 1 / tier.rate - 0.002 then
 		return
 	end

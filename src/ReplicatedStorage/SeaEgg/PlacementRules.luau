@@ -98,7 +98,7 @@ end
 
 PlacementRules.Reasons = {
 	Edge = "Too close to the edge of your reef",
-	Station = "Something else goes there",
+	Station = "Keep the gate and the stations clear",
 	Plant = "That spot is full of coral",
 	Creature = "Too close to another creature",
 	Outside = "Go to your own reef first",

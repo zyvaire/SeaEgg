@@ -234,6 +234,11 @@ function Placement.move(part: BasePart)
 	CreatureView.lift(id)
 end
 
+-- A preview is out.
+function Placement.showing(): boolean
+	return ghost ~= nil
+end
+
 function Placement.moving(): string?
 	return moving and moving.id
 end

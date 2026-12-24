@@ -89,6 +89,7 @@ local collections = 0
 local focused: Living? = nil -- the one its owner means now
 local holding = false -- its prompt is being held, so it must not change hands
 local lifted: string? = nil -- the one being moved
+CreatureView.placing = false -- a preview is out
 
 ------------------------------------------------------------------ room to move
 -- Neighbours share the space between them, so their paths can never cross. Out on a trip a creature turns every way, so its
@@ -180,7 +181,7 @@ local function add(part: Instance)
 		pick.ActionText = "Move"
 		pick.Enabled = false -- until it is the one its owner means
 		pick.HoldDuration = 0.3
-		pick.MaxActivationDistance = 12 + body.Size.X / 2
+		pick.MaxActivationDistance = 28 + body.Size.X / 2 -- only one prompt shows, so a long reach is no clutter
 		pick.RequiresLineOfSight = false
 		pick.KeyboardKeyCode = Enum.KeyCode.E
 		pick.GamepadKeyCode = Enum.KeyCode.ButtonY
@@ -460,7 +461,9 @@ local function focus(camera: Camera)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local best: Living?, least = nil, math.huge
-	if root and not lifted and not player:GetAttribute("CarriedEgg") then
+	-- A phone has no room for this prompt next to the buttons for placing.
+	local crowded = CreatureView.placing and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	if root and not lifted and not crowded and not player:GetAttribute("CarriedEgg") then
 		local ray = Ray.new(camera.CFrame.Position, camera.CFrame.LookVector)
 		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
 			local mouse = UserInputService:GetMouseLocation()
@@ -473,7 +476,7 @@ local function focus(camera: Camera)
 				local away = (at - root.Position).Magnitude
 				if away <= prompt.MaxActivationDistance then
 					local aside = math.acos(math.clamp(ray.Direction.Unit:Dot((at - ray.Origin).Unit), -1, 1))
-					local score = aside * 40 + away * 0.6 - (if creature == focused then 2.5 else 0)
+					local score = aside * 40 + away * 0.35 - (if creature == focused then 2.5 else 0)
 					if score < least then
 						best, least = creature, score
 					end

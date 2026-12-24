@@ -529,6 +529,8 @@ return function()
 	assert(game.PlaceId == 94619572429072, "the development place only")
 	local kept = workspace:GetAttribute("SeaEggStore")
 	workspace:SetAttribute("SeaEggStore", "Mock")
+	local limit = workspace:GetAttribute("SeaEggCapacity")
+	workspace:SetAttribute("SeaEggCapacity", 6) -- its reefs are counted for the limit every player has now
 	local server = Instance.new("Script")
 	server.Name = "ZZ_TwoPlayers"
 	server.Source = SERVER
@@ -543,5 +545,6 @@ return function()
 	server:Destroy()
 	client:Destroy()
 	workspace:SetAttribute("SeaEggStore", kept)
+	workspace:SetAttribute("SeaEggCapacity", limit)
 	return tostring(result), ok
 end

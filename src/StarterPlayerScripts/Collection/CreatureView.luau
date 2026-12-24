@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("SeaEgg")
 local CreatureConfig = require(shared:WaitForChild("CreatureConfig"))
@@ -21,7 +22,6 @@ local MutationFx = require(script.Parent.MutationFx)
 local Shells = require(script.Parent.Shells)
 
 local player = Players.LocalPlayer
-local pickRemote = shared:WaitForChild("Remotes"):WaitForChild("PickUpCreature") :: RemoteFunction
 
 local EVERY = { 1, 2, 4 } -- frames between two moves, by stage
 local UNSEEN = 8 -- the same while it is out of the picture
@@ -38,6 +38,8 @@ local LIFT_MOST = 110 -- pixels a name may move up to stay clear of its neighbou
 local CHEER_FOR = 0.9
 local EDGE = 4 -- pixels between a label and the edge of the screen, and between two labels
 local FOLLOW_MOST = 90 -- pixels a creature may be past the top or bottom of the screen and keep its label in sight
+local FOCUS = 0.1 -- seconds between two looks at which creature the player means
+local LIFTED = 0.7 -- how see-through a creature is while its owner looks for another spot for it
 local REST = 0.5 -- seconds before a label that found no room is tried again
 
 type Living = {
@@ -49,6 +51,7 @@ type Living = {
 	prompt: ProximityPrompt?,
 	motion: CreatureConfig.Motion,
 	home: CFrame, -- its middle, facing the way it was placed
+	homeFloor: number, -- the sand there
 	reach: number, -- how far it may stray without touching anything
 	offset: Vector3, -- flat, from home
 	velocity: Vector3,
@@ -57,12 +60,17 @@ type Living = {
 	target: Vector3,
 	nextTrip: number,
 	phase: number,
+	beat: number, -- its own pace and place in rising and sinking, so that neighbours never keep time
+	beatFrom: number,
 	behind: number, -- time not yet simulated
 	cheered: number, -- when it was last collected from
 	veil: number, -- 1 while it is faded out of the way of a hatch camera
 	giant: boolean,
 	contents: Instance?, -- of the reef it lives in
 	solid: BasePart?, -- its body, when that is all there is of it: then it can be moved together with the others
+	stand: BasePart?, -- its lighter art, drawn in place of `solid` from afar; see ItemModels.shape
+	stands: { [string]: BasePart },
+	shape: string, -- which art is drawn now
 	stage: number, -- 1 Near, 2 Medium, 3 Far; see CreatureDetail
 	gone: number, -- how far it has faded for being Very far: 0 there, 1 not drawn
 	clear: number, -- how see-through its parts were made last
@@ -72,16 +80,22 @@ type Living = {
 }
 
 local CreatureView = {}
-CreatureView.onRefused = nil :: ((message: string) -> ())?
-CreatureView.onPickedUp = nil :: ((at: Vector3) -> ())?
+CreatureView.onMove = nil :: ((part: BasePart) -> ())? -- its owner wants to move it
 
 local living: { [Instance]: Living } = {}
 local grounds: { [Instance]: PlacementRules.Ground } = {}
 local frame = 0
 local collections = 0
+local focused: Living? = nil -- the one its owner means now
+local holding = false -- its prompt is being held, so it must not change hands
+local lifted: string? = nil -- the one being moved
 
 ------------------------------------------------------------------ room to move
--- Neighbours share the space between them, so their paths can never cross.
+-- Neighbours share the space between them, so their paths can never cross. Out on a trip a creature turns every way, so its
+-- longer side counts here. One with close neighbours stays where it is.
+local function halfOf(part: BasePart): number
+	return math.max(Items.body("Creature", part:GetAttribute("Species") :: string, part:GetAttribute("Size") :: string))
+end
 local function shareSpace(contents: Instance)
 	local plot = contents.Parent
 	if not plot then
@@ -97,12 +111,12 @@ local function shareSpace(contents: Instance)
 	end
 	for _, creature in here do
 		local x, z = creature.part:GetAttribute("X") :: number, creature.part:GetAttribute("Z") :: number
-		local radius = creature.part:GetAttribute("Radius") :: number
+		local radius = halfOf(creature.part)
 		local reach = PlacementRules.clearance(ground, x, z, {}) - radius
 		for _, other in here do
 			if other ~= creature then
 				local gap = (other.home.Position - creature.home.Position) * Vector3.new(1, 0, 1)
-				reach = math.min(reach, (gap.Magnitude - radius - (other.part:GetAttribute("Radius") :: number)) / 2)
+				reach = math.min(reach, (gap.Magnitude - radius - halfOf(other.part)) / 2)
 			end
 		end
 		creature.reach = math.clamp(reach, 0, creature.motion.wander)
@@ -112,6 +126,19 @@ end
 ------------------------------------------------------------------ adding and removing
 local function yawOf(cf: CFrame): number
 	return math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
+end
+
+-- Its owner gave it another spot. It is there at once, where the preview was.
+local function rehome(creature: Living)
+	local home = creature.part.CFrame + Vector3.yAxis * (creature.home.Position.Y - creature.homeFloor)
+	creature.home, creature.homeFloor = home, creature.part.Position.Y
+	creature.offset, creature.velocity, creature.target = Vector3.zero, Vector3.zero, Vector3.zero
+	creature.heading = yawOf(home)
+	creature.nextTrip = os.clock() + 1 + math.random() * 2
+	creature.model:PivotTo(home)
+	if creature.contents then
+		shareSpace(creature.contents)
+	end
 end
 
 local function add(part: Instance)
@@ -150,7 +177,8 @@ local function add(part: Instance)
 	if read("Owner") == player.UserId then
 		local pick = Instance.new("ProximityPrompt")
 		pick.Name = "PickUp"
-		pick.ActionText = "Pick Up"
+		pick.ActionText = "Move"
+		pick.Enabled = false -- until it is the one its owner means
 		pick.HoldDuration = 0.3
 		pick.MaxActivationDistance = 12 + body.Size.X / 2
 		pick.RequiresLineOfSight = false
@@ -158,15 +186,15 @@ local function add(part: Instance)
 		pick.GamepadKeyCode = Enum.KeyCode.ButtonY
 		pick.ObjectText = Items.creatureName(read("Species"), read("Mutation"))
 		pick.Style = Enum.ProximityPromptStyle.Custom -- drawn by PromptView
+		pick.PromptButtonHoldBegan:Connect(function()
+			holding = true
+		end)
+		pick.PromptButtonHoldEnded:Connect(function()
+			holding = false
+		end)
 		pick.Triggered:Connect(function()
-			local at = body.Position
-			local called, ok, why = pcall(function()
-				return pickRemote:InvokeServer(read("ItemId"))
-			end)
-			if called and ok and CreatureView.onPickedUp then
-				CreatureView.onPickedUp(at)
-			elseif called and why and CreatureView.onRefused then
-				CreatureView.onRefused(if why == "Bag" then "Your bag is full" else PlacementRules.Reasons[why])
+			if CreatureView.onMove then
+				CreatureView.onMove(part)
 			end
 		end)
 		pick.Parent = body
@@ -182,6 +210,8 @@ local function add(part: Instance)
 		part = part,
 		contents = part.Parent,
 		solid = if pieces == 1 and not giant then body else nil,
+		stands = {},
+		shape = "",
 		stage = 0,
 		gone = 0,
 		clear = 0,
@@ -197,6 +227,7 @@ local function add(part: Instance)
 		prompt = prompt,
 		motion = motion,
 		home = home,
+		homeFloor = part.Position.Y,
 		reach = 0,
 		offset = Vector3.zero,
 		velocity = Vector3.zero,
@@ -205,12 +236,20 @@ local function add(part: Instance)
 		target = Vector3.zero,
 		nextTrip = os.clock() + 1 + math.random() * 2,
 		phase = math.random() * 10,
+		beat = 1.3 + math.random() * 0.4,
+		beatFrom = math.random() * 2 * math.pi,
 		behind = 0,
 		cheered = -10,
 		resting = 0,
 		veil = 0,
 		giant = giant,
 	}
+	local mine = living[part]
+	part:GetPropertyChangedSignal("CFrame"):Connect(function()
+		if living[part] == mine then
+			rehome(mine)
+		end
+	end)
 	shareSpace(part.Parent :: Instance)
 end
 
@@ -218,8 +257,14 @@ local function remove(part: Instance)
 	local creature = living[part]
 	if creature then
 		living[part] = nil
+		if creature == focused then
+			focused, holding = nil, false
+		end
 		creature.label.gui:Destroy()
 		creature.model:Destroy()
+		for _, stand in creature.stands do
+			stand:Destroy()
+		end
 		if creature.contents then -- its neighbours get the space
 			task.defer(shareSpace, creature.contents)
 		end
@@ -268,8 +313,9 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 	creature.phase += dt * (2.4 + 5 * effort)
 	-- The body itself does the finning: a sway from side to side, with a slight roll against it.
 	local sway = if calm then 0 else math.sin(creature.phase) * math.rad(motion.wiggle) * effort
-	local bob = if calm then 0 else math.sin(now * 1.5 + creature.home.X) * motion.bob
-	local nose = if calm then 0 else math.cos(now * 1.5 + creature.home.X) * 0.05
+	local wave = now * creature.beat + creature.beatFrom
+	local bob = if calm then 0 else math.sin(wave) * motion.bob
+	local nose = if calm then 0 else math.cos(wave) * 0.05
 	local joy = (now - creature.cheered) / CHEER_FOR
 	if joy < 1 and not calm then -- a little hop and a wriggle
 		local fade = (1 - joy) ^ 2
@@ -283,6 +329,10 @@ local function swim(creature: Living, dt: number, now: number, calm: boolean)
 	if creature.solid then
 		table.insert(moving, creature.solid)
 		table.insert(places, at)
+		if creature.stand then
+			table.insert(moving, creature.stand)
+			table.insert(places, at)
+		end
 	else
 		creature.model:PivotTo(at)
 	end
@@ -292,7 +342,11 @@ end
 local function paint(creature: Living, clear: number)
 	creature.clear = clear
 	if creature.solid then
-		creature.solid.LocalTransparencyModifier = clear
+		local stand = creature.stand
+		creature.solid.LocalTransparencyModifier = if stand then 1 else clear
+		if stand then
+			stand.LocalTransparencyModifier = clear
+		end
 		return
 	end
 	for _, part in creature.model:GetDescendants() do
@@ -300,6 +354,33 @@ local function paint(creature: Living, clear: number)
 			part.LocalTransparencyModifier = clear
 		end
 	end
+end
+
+-- Puts lighter art in the place of the usual one, or takes it away again. The usual body stays, unseen, for the label and prompt.
+local function reshape(creature: Living)
+	local species = creature.part:GetAttribute("Species") :: string
+	local solid, shape = creature.solid, ItemModels.shape(species, creature.stage)
+	if not solid or shape == creature.shape then
+		return
+	end
+	if creature.stand then
+		creature.stand.Parent = nil
+	end
+	creature.shape, creature.stand = shape, nil
+	if shape ~= "" then
+		local stand = creature.stands[shape]
+		if not stand then
+			local model = ItemModels.creature(species, creature.part:GetAttribute("Size") :: string, creature.part:GetAttribute("Mutation") :: string, shape)
+			stand = model.PrimaryPart :: BasePart
+			stand.Parent = nil
+			model:Destroy()
+			creature.stands[shape] = stand
+		end
+		stand.CFrame = solid.CFrame
+		stand.Parent = creature.model
+		creature.stand = stand
+	end
+	paint(creature, creature.clear)
 end
 
 local crowd: { CreatureDetail.Candidate } = {}
@@ -316,8 +397,10 @@ local function judge(camera: Camera, filming: boolean)
 		local stage = CreatureDetail.stage(level, one.away, creature.stage)
 		if stage ~= creature.stage then
 			creature.stage = stage
-			if creature.solid then
-				creature.solid.CastShadow = stage < 3
+			reshape(creature)
+			local drawn = creature.stand or creature.solid
+			if drawn then
+				drawn.CastShadow = stage < 3
 			end
 			if creature.sparks then
 				creature.sparks.Rate = creature.sparkles * (if stage == 1 then 1 else 0.5)
@@ -334,7 +417,7 @@ local function judge(camera: Camera, filming: boolean)
 	end
 	-- A hatch hides things on this screen and puts back what it found, which may be out of date by then.
 	for _, creature in living do
-		local body = creature.solid
+		local body = creature.stand or creature.solid
 		if body and body.LocalTransparencyModifier ~= creature.clear then
 			creature.clear = body.LocalTransparencyModifier
 		end
@@ -367,6 +450,57 @@ local function veil(creature: Living, dt: number, filming: boolean)
 			creature.sparks.Enabled = false
 		end
 	end
+end
+
+------------------------------------------------------------------ the one its owner means
+-- In a crowd many of the player's own creatures are in reach at once. Only one has a prompt: the one under the mouse, or in
+-- the middle of the view, among those near the diver.
+local looked = 0
+local function focus(camera: Camera)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local best: Living?, least = nil, math.huge
+	if root and not lifted and not player:GetAttribute("CarriedEgg") then
+		local ray = Ray.new(camera.CFrame.Position, camera.CFrame.LookVector)
+		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+			local mouse = UserInputService:GetMouseLocation()
+			ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+		end
+		for _, creature in living do
+			local prompt = creature.prompt
+			if prompt then
+				local at = creature.model:GetPivot().Position
+				local away = (at - root.Position).Magnitude
+				if away <= prompt.MaxActivationDistance then
+					local aside = math.acos(math.clamp(ray.Direction.Unit:Dot((at - ray.Origin).Unit), -1, 1))
+					local score = aside * 40 + away * 0.6 - (if creature == focused then 2.5 else 0)
+					if score < least then
+						best, least = creature, score
+					end
+				end
+			end
+		end
+	end
+	if best == focused or holding then
+		return
+	end
+	local before = focused
+	focused = best
+	if before and before.prompt then
+		before.prompt.Enabled = false
+	end
+	if best and best.prompt then
+		best.prompt.Enabled = true
+	end
+end
+
+-- While it is being moved the creature itself stays faintly in its old place. nil when that is over.
+function CreatureView.lift(id: string?)
+	lifted = id
+end
+
+function CreatureView.focused(): string?
+	return if focused then focused.part:GetAttribute("ItemId") :: string else nil
 end
 
 ------------------------------------------------------------------ labels
@@ -418,7 +552,7 @@ local function rankLabels(camera: Camera, scale: number)
 		local away = gap.Magnitude
 		local facing = if away > 1 then gap.Unit:Dot(eye.LookVector) else 1
 		if away < NAME_WITHIN and facing > 0.2 and os.clock() >= creature.resting then
-			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level >= 3 then 0.85 else 1)
+			local rank = away * (2.2 - 1.2 * facing) * (if creature.label.level >= 3 then 0.85 else 1) * (if creature == focused then 0.2 else 1)
 			table.insert(ranked, { creature = creature, rank = rank, away = away, at = body })
 		else
 			creature.label.level = 0
@@ -543,10 +677,13 @@ function CreatureView.update(dt: number)
 		judged = now
 		judge(camera, filming)
 	end
+	if now - looked > FOCUS then
+		looked = now
+		focus(camera)
+	end
 	table.clear(moving)
 	table.clear(places)
 	local calm = GuiService.ReducedMotionEnabled
-	local carrying = player:GetAttribute("CarriedEgg") ~= nil
 	local index = 0
 	for _, creature in living do
 		index += 1
@@ -566,7 +703,7 @@ function CreatureView.update(dt: number)
 			if filming or creature.veil > 0 then
 				veil(creature, dt, filming)
 			end
-			local clear = math.max(creature.gone, creature.veil)
+			local clear = math.max(creature.gone, creature.veil, if lifted and creature.part:GetAttribute("ItemId") == lifted then LIFTED else 0)
 			if clear ~= creature.clear then
 				paint(creature, clear)
 			end
@@ -586,9 +723,6 @@ function CreatureView.update(dt: number)
 			local waiting = if creature.label.level > 0 then Shells.earned(creature.part:GetAttribute("ItemId") :: string) else nil
 			if waiting then
 				creature.label.setEarned(waiting)
-			end
-			if creature.prompt then
-				creature.prompt.Enabled = not carrying
 			end
 		end
 	end

@@ -66,8 +66,8 @@ function api.clear(player)
 	return true
 end
 -- plots: how many reefs, the player's first. each: creatures in each. giants: how many of those may be giants. big: only these
--- sizes for giants.
-function api.fill(player, plots, each, giants, big)
+-- sizes for giants. fish: only these sizes for the others.
+function api.fill(player, plots, each, giants, big, fish)
 	api.clear(player)
 	local mine = Bases.getBase(player)
 	local list = { mine }
@@ -84,7 +84,7 @@ function api.fill(player, plots, each, giants, big)
 		for i = 1, each do
 			local wanted = i <= giants
 			local species = if wanted then GIANT[(i + p) % #GIANT + 1] else REEF[(i + p) % #REEF + 1]
-			local size = if wanted and big then big[(i + p) % #big + 1] elseif wanted then SIZE[(i * 3 + p) % 4 + 1] else SIZE[(i * 7 + p) % #SIZE + 1]
+			local size = if wanted and big then big[(i + p) % #big + 1] elseif wanted then SIZE[(i * 3 + p) % 4 + 1] elseif fish then fish[(i + p) % #fish + 1] else SIZE[(i * 7 + p) % #SIZE + 1]
 			local colour = COLOUR[(i * 3 + p * 2) % #COLOUR + 1]
 			local lane = if wanted then Route.find(species, size, swimmers) else nil
 			if wanted and not lane then
@@ -98,9 +98,11 @@ function api.fill(player, plots, each, giants, big)
 			local done = false
 			for _ = 1, 400 do
 				local x, z = random:NextNumber(-50, 50), random:NextNumber(5, 138)
-				if Rules.clearance(ground, x, z, circles) >= Items.radius(item) then
-					table.insert(circles, { x = x, z = z, r = Items.radius(item) })
-					local spot = { x = x, z = z, yaw = random:NextNumber(0, 360), lane = lane }
+				local yaw = random:NextNumber(0, 360)
+				local body = Rules.body("Creature", species, size, x, z, yaw)
+				if Rules.clearance(ground, x, z, circles, body.dx, body.dz) >= body.r then
+					table.insert(circles, body)
+					local spot = { x = x, z = z, yaw = yaw, lane = lane }
 					if lane then
 						table.insert(swimmers, { species = species, size = size, berth = lane })
 						giantsPlaced += 1
@@ -127,6 +129,16 @@ function api.egg(player, id, size, mutation)
 	local made = egg(player.UserId, id, size, mutation)
 	Bag.add(player, made)
 	return made.id
+end
+-- A creature in the bag, and in the player's hands.
+function api.give(player, species, size, mutation)
+	local made = creature(player.UserId, species, size, mutation)
+	Bag.add(player, made)
+	Bag.equip(player, made.id)
+	return made.id
+end
+function api.hold(player, id)
+	return Bag.equip(player, id)
 end
 function api.list(player)
 	return Bag.list(player)
@@ -394,6 +406,61 @@ function T.hatch(egg, size, mutation, x, z)
 	local ok, why = Storage.SeaEgg.Remotes.PlaceItem:InvokeServer(id, x, z, 0)
 	task.wait(9.5)
 	return ("hatch %s %s %s %s | "):format(egg, size, tostring(ok), tostring(why)) .. T.stop()
+end
+
+------------------------------------------------------------------ placing. Spots are measured as the game does, from the gate of the player's reef
+local function world(x, z, y)
+	return (T.origin() * CFrame.new(x, y or 0, -z)).Position
+end
+-- The diver there, looking at another spot, with the game's own camera. `down`: how steeply it looks.
+function T.stand(x, z, tx, tz, height, down)
+	T.free()
+	local from, to = world(x, z, height or 8), world(tx, tz, height or 8)
+	call:InvokeServer("to", CFrame.lookAt(from, to))
+	task.wait(0.4)
+	local way = CFrame.lookAt(from, to) * CFrame.Angles(-math.rad(down or 22), 0, 0)
+	for _ = 1, 3 do
+		camera.CFrame = CFrame.lookAlong(from - way.LookVector * 15, way.LookVector)
+		task.wait()
+	end
+	return true
+end
+function T.camera(x, z, y, tx, tz, ty)
+	T.free()
+	local eye, look = world(x, z, y), world(tx, tz, ty)
+	held = Run.PreRender:Connect(function()
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.FieldOfView = 70
+		camera.CFrame = CFrame.lookAt(eye, look)
+	end)
+	return true
+end
+-- Where a spot on the sand is on the screen.
+function T.screen(x, z, y)
+	local p = camera:WorldToViewportPoint(world(x, z, y))
+	return math.round(p.X), math.round(p.Y), p.Z > 0
+end
+-- The game's own requests, sent straight to the server.
+function T.ask(name, ...)
+	return Storage.SeaEgg.Remotes[name]:InvokeServer(...)
+end
+-- Scenario J: moves random creatures of the player's own to random spots as fast as the server allows.
+function T.shuffle(seconds)
+	local mine = {}
+	for _, item in call:InvokeServer("list") do
+		if item.placed then
+			table.insert(mine, item.id)
+		end
+	end
+	local moved, refused, from, random = 0, 0, os.clock(), Random.new(3)
+	T.start()
+	while os.clock() - from < seconds do
+		local ok = T.ask("MoveCreature", mine[random:NextInteger(1, #mine)], random:NextNumber(-45, 45), random:NextNumber(20, 110), random:NextNumber(0, 360))
+		moved += if ok then 1 else 0
+		refused += if ok then 0 else 1
+		task.wait(0.16)
+	end
+	return ("%d moved, %d refused | "):format(moved, refused) .. T.stop()
 end
 function T.call(...)
 	return call:InvokeServer(...)

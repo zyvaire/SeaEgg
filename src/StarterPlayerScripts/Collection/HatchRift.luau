@@ -22,7 +22,7 @@ local LOUD = Config.Hatch.Loud
 local HUSH = 0.36 -- how long it holds its breath before it bursts
 local TICKS = { 0.7, 1.35, 1.9, 2.35, 2.7 } -- when the shell is heard to crack
 local WATER = Color3.fromRGB(196, 238, 255)
-local smooth, out = HatchStage.smooth, HatchStage.out
+local smooth, out, sound, puffs = HatchStage.smooth, HatchStage.out, HatchStage.sound, HatchStage.puffs
 local sin, cos, exp = math.sin, math.cos, math.exp
 
 -- A crack up the shell: heights 0 to 1 and turns, on the surface its artist gave it.
@@ -36,35 +36,6 @@ end
 local function heart(t: number): number
 	local p = (0.8 * t + 0.3 * t * t) % 1
 	return math.min(1, exp(-p * 7) + 0.7 * (if p > 0.3 then exp(-(p - 0.3) * 8) else 0))
-end
-
-local function sound(stage: HatchStage.Stage, id: string, speed: number, volume: number, open: boolean?): AudioPlayer
-	local emitter = Instance.new("AudioEmitter")
-	emitter:SetDistanceAttenuation({ [0] = 1, [60] = 0.8, [150] = 0.25, [260] = 0 })
-	emitter.Parent = stage.root
-	local low = Instance.new("AudioEqualizer") -- through the water, only the depth of it is heard; more of a voice
-	low.LowGain, low.MidGain, low.HighGain = 4, if open then 0 else -4, if open then -9 else -18
-	low.Parent = stage.root
-	local player = Instance.new("AudioPlayer")
-	player.Asset, player.PlaybackSpeed, player.Volume = id, speed, volume
-	player.Parent = stage.root
-	for from, to in { [player] = low, [low] = emitter } :: { [Instance]: Instance } do
-		local wire = Instance.new("Wire")
-		wire.SourceInstance, wire.TargetInstance = from, to
-		wire.Parent = to
-	end
-	return player
-end
-
-local function puffs(base: BasePart, picture: string, colour: Color3, glow: number): ParticleEmitter
-	local new = Instance.new("ParticleEmitter")
-	new.Texture = picture
-	new.Color = ColorSequence.new(colour)
-	new.LightInfluence, new.LightEmission = 0, glow
-	new.EmissionDirection = Enum.NormalId.Top
-	new.Rate = 0
-	new.Parent = base
-	return new
 end
 
 function HatchRift.new(stage: HatchStage.Stage): HatchStage.Show

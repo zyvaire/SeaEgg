@@ -12,6 +12,7 @@ local Config = require(shared:WaitForChild("EggConfig"))
 local MutationConfig = require(shared:WaitForChild("MutationConfig"))
 local EggEffects = require(script.EggEffects)
 local EggHud = require(script.EggHud)
+local VeilEgg = require(script.VeilEgg)
 local WildEggView = require(script.WildEggView)
 local FilmSet = require(script.Parent:WaitForChild("Collection"):WaitForChild("FilmSet"))
 
@@ -27,6 +28,8 @@ end
 local WARN_WITHIN = 45 -- studs from the guardian when the edges start to glow
 local GATE_HALF = 21 -- the open width of the shell arch, each side of the middle
 local GATE_AT = Vector3.new(0, 84, Config.SafeZ)
+
+VeilEgg.start()
 
 ------------------------------------------------------------------ dropping
 local context = Instance.new("InputContext")

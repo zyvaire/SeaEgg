@@ -21,6 +21,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/EggClient/init.client.luau` | `StarterPlayer.StarterPlayerScripts.EggClient` | LocalScript |
 | `src/StarterPlayerScripts/EggClient/EggHud.luau` | `...EggClient.EggHud` | ModuleScript |
 | `src/StarterPlayerScripts/EggClient/EggEffects.luau` | `...EggClient.EggEffects` | ModuleScript |
+| `src/StarterPlayerScripts/EggClient/VeilEgg.luau` | `...EggClient.VeilEgg` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/EggConfig.luau` | `ReplicatedStorage.SeaEgg.EggConfig` (all egg and guardian tuning) | ModuleScript |
 | `src/ServerScriptService/SeaEgg/EggService.luau` | `ServerScriptService.SeaEgg.EggService` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/GuardianBrain.luau` | `ServerScriptService.SeaEgg.GuardianBrain` | ModuleScript |
@@ -36,6 +37,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/ReplicatedStorage/SeaEgg/TidecrownConfig.luau` | `ReplicatedStorage.SeaEgg.TidecrownConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/ExoticConfig.luau` | `ReplicatedStorage.SeaEgg.ExoticConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/RiftfangConfig.luau` | `ReplicatedStorage.SeaEgg.RiftfangConfig` | ModuleScript |
+| `src/ReplicatedStorage/SeaEgg/VeilwingConfig.luau` | `ReplicatedStorage.SeaEgg.VeilwingConfig` | ModuleScript |
 | `src/ReplicatedStorage/SeaEgg/ExoticRoute.luau` | `ReplicatedStorage.SeaEgg.ExoticRoute` | ModuleScript |
 | `src/ServerScriptService/SeaEgg/CollectionIndex.luau` | `ServerScriptService.SeaEgg.CollectionIndex` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchExotic.luau` | `...Collection.HatchExotic` | ModuleScript |
@@ -48,6 +50,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/Exotics/TidecrownSound.luau` | `...Collection.Exotics.TidecrownSound` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/Riftfang.luau` | `...Collection.Exotics.Riftfang` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/RiftAura.luau` | `...Collection.Exotics.RiftAura` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/Veilwing.luau` | `...Collection.Exotics.Veilwing` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/Exotics/VeilAura.luau` | `...Collection.Exotics.VeilAura` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/Lunara.luau` | `...Collection.Exotics.Lunara` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/LunaraBody.luau` | `...Collection.Exotics.LunaraBody` (Exotics is a Folder) | ModuleScript |
 | `src/StarterPlayerScripts/Collection/Exotics/LunaraAura.luau` | `...Collection.Exotics.LunaraAura` (Exotics is a Folder) | ModuleScript |
@@ -99,6 +103,8 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/HatchStage.luau` | `...Collection.HatchStage` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchRift.luau` | `...Collection.HatchRift` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/RiftFlight.luau` | `...Collection.RiftFlight` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchVeil.luau` | `...Collection.HatchVeil` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/VeilFlight.luau` | `...Collection.VeilFlight` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/FilmSet.luau` | `...Collection.FilmSet` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchDirector.luau` | `...Collection.HatchDirector` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchCollapse.luau` | `...Collection.HatchCollapse` | ModuleScript |
@@ -140,6 +146,7 @@ The seven builders are ModuleScripts that never run in game. Each returns a func
 | `tools/PlaceTidecrown.luau` | run as a command in Edit, not stored in the place | ModuleScript |
 | `tools/PlaceExotics.luau` | `ServerStorage.SeaEggTools.PlaceExotics` | ModuleScript |
 | `tools/PlaceRiftfang.luau` | `ServerStorage.SeaEggTools.PlaceRiftfang` | ModuleScript |
+| `tools/PlaceVeilwing.luau` | `ServerStorage.SeaEggTools.PlaceVeilwing` | ModuleScript |
 | `tools/CheckReefRoutes.luau` | `ServerStorage.SeaEggTools.CheckReefRoutes` | ModuleScript |
 | `tools/TestPlayerData.luau` | `ServerStorage.SeaEggTools.TestPlayerData` | ModuleScript |
 | `tools/TestReefLayouts.luau` | `ServerStorage.SeaEggTools.TestReefLayouts` | ModuleScript |
@@ -297,6 +304,27 @@ Sounds, all by Pro Sound Effects in Roblox's library: 9125842137, 9114630281 (gr
 
 Rollback: place version 162.
 
+## Veilwing (Task 12B.1)
+
+1. Import `Veilwing.glb` and `VeilwingEgg.glb` from `Art/12b-Veilwing/Exports` with Studio's 3D importer (one unit = one stud, "Keep Zero Influence Bones" and "Anchored" ticked). Put them in `ServerStorage.VeilwingImport` as `Creature` and `Egg`, with the three clips beside them.
+2. The clips need no correction. Each file arrives as three meshes, one per material; the creature's three share one skeleton.
+3. Install the scripts at the paths above. In Edit mode run `build()` of a required clone of `PlaceVeilwing`. It uploads nothing and is safe to run again.
+
+| Asset | Id | Asset | Id |
+|---|---|---|---|
+| Creature `Scales` | 125738617934159 | Egg `Shell` | 120442748605878 |
+| Creature `Stars` | 115105734672804 | Egg `Stars` | 91428430787271 |
+| Creature `Veil` | 111278600515542 | Egg `Veil` | 87103346491935 |
+| IdleSwim | 84768744908236 | Colour atlas | 139060494775444 |
+| ForwardSwim | 74190777084916 | Silver | 118732237836590 |
+| HatchReveal | 75739611739651 | Golden | 97854741882588 |
+| Rainbow | 85178201081028 | Diamond | 88508110627712 |
+| Abyssal | 133381831126190 | | |
+
+Sounds, all from Roblox's own library, are listed in `VeilwingConfig`.
+
+Rollback: place version 184.
+
 ## Giant owned creatures (Task 11F)
 
 1. The models of Tasks 11B and 11E must be in the place (`LunaraModels`, `TidecrownModel`).
@@ -311,7 +339,7 @@ Rollback: place version 162.
 | Tidecrown Rainbow | 123005614141388 | | |
 
 - Drawn by `tools/MakeExoticTextures.pl`, kept in `Models/Exotics/Textures`.
-- Studio switches, on Workspace: `SeaEggForceEgg` (`TidecrownEgg`, `LunaraEgg`, `RiftfangEgg`), `SeaEggForceSize`, `SeaEggForceMutation`. Unset in the saved place.
+- Studio switches, on Workspace: `SeaEggForceEgg` (`TidecrownEgg`, `LunaraEgg`, `RiftfangEgg`, `VeilwingEgg`), `SeaEggForceSize`, `SeaEggForceMutation`. Unset in the saved place.
 - New giants: `Docs/EXOTIC-CREATURES.md`.
 - Rollback: place version 127.
 

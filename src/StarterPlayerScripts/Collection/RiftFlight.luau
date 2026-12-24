@@ -102,6 +102,53 @@ local function swum(try: Try, studs: number, bend: number, s: number): CFrame
 	return CFrame.new(at) * risen(try.mouth, front, try.turn, studs, LEAVE + s).Rotation * CFrame.Angles(0.1 * smooth(s), 0, 0)
 end
 
+-- A place and a pose for Reduced Motion: where most of it, and above all its head, the first two points of `reach`, is in the
+-- view the diver has already. Close to a fence only its side fits, so it may turn further away; all of it stays over its own
+-- reef. `highs`: how high its middle may be, in its own lengths, the best first.
+function RiftFlight.rest(stage: HatchStage.Stage, reach: { Vector3 }, side: number, highs: { number }): CFrame
+	local studs, ground = stage.studs, stage.ground
+	local camera = workspace.CurrentCamera
+	local view = camera.ViewportSize
+	local cf = camera.CFrame
+	local ahead = level(cf.LookVector, Z)
+	local best, most = CFrame.new(ground + Y * studs * highs[1]), -math.huge
+	local function try(spot: Vector3, turn: number, cost: number)
+		local pose = CFrame.lookAlong(spot, CFrame.Angles(0, turn, 0):VectorToWorldSpace(level(cf.Position - spot, -ahead)))
+		local score, over = -cost, 0
+		for i, p in reach do
+			local at = pose * (p * studs)
+			over = math.max(over, stage.past(at))
+			local q = camera:WorldToViewportPoint(at)
+			local x, y = q.X / view.X, q.Y / view.Y
+			if q.Z > 0 and x > 0.03 and x < 0.86 and y > 0.05 and y < 0.8 then
+				score += if i <= 2 then 3 else 1
+			end
+		end
+		if score - over > most then
+			best, most = pose, score - over
+		end
+	end
+	for step = 0, 7 do
+		for sway = -1, 1 do
+			local way = CFrame.Angles(0, sway * 0.22, 0):VectorToWorldSpace(ahead)
+			for _, room in { 0.5, 0.25 } do
+				local at = stage.inside(cf.Position + way * studs * (0.6 + 0.28 * step), math.min(studs * room, 50))
+				for _, high in highs do
+					for turned = 0, 2 do
+						local cost = 0.24 * step + 0.1 * math.abs(sway) + 0.35 * turned + (if high < highs[1] then 0.3 else 0)
+						local spot = Vector3.new(at.X, ground.Y + studs * high, at.Z)
+						try(spot, side + turned * 0.45, cost)
+						try(spot, -side - turned * 0.45, cost)
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+RiftFlight.level, RiftFlight.within, RiftFlight.fit = level, within, fit
+
 function RiftFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Flight
 	local studs, ground, origin = stage.studs, stage.ground, stage.origin
 	local camera = workspace.CurrentCamera
@@ -244,44 +291,7 @@ function RiftFlight.new(stage: HatchStage.Stage, hit: number, shell: number): Fl
 			return Vector3.new(spot.X, math.max(spot.Y, 2.6), spot.Z) + quake, look, fov
 		end,
 		still = function()
-			-- Where most of it, and above all its head, is in the view the diver has already. Close to a fence only its side
-			-- fits, so it may turn further away; all of it stays over its own reef.
-			local cf = camera.CFrame
-			local ahead = level(cf.LookVector, Z)
-			local best, most = CFrame.new(ground + Y * studs * RISEN), -math.huge
-			local function try(spot: Vector3, turn: number, cost: number)
-				local pose = CFrame.lookAlong(spot, CFrame.Angles(0, turn, 0):VectorToWorldSpace(level(cf.Position - spot, -ahead)))
-				local score, over = -cost, 0
-				for i, p in REACH do
-					local at = pose * (p * studs)
-					over = math.max(over, stage.past(at))
-					local q = camera:WorldToViewportPoint(at)
-					local x, y = q.X / view.X, q.Y / view.Y
-					if q.Z > 0 and x > 0.03 and x < 0.86 and y > 0.05 and y < 0.8 then
-						score += if i <= 2 then 3 else 1
-					end
-				end
-				if score - over > most then
-					best, most = pose, score - over
-				end
-			end
-			for step = 0, 7 do
-				for sway = -1, 1 do
-					local way = CFrame.Angles(0, sway * 0.22, 0):VectorToWorldSpace(ahead)
-					for _, room in { 0.5, 0.25 } do
-						local at = stage.inside(cf.Position + way * studs * (0.6 + 0.28 * step), math.min(studs * room, 50))
-						for _, high in { 0.27, 0.2 } do
-							for turned = 0, 2 do
-								local cost = 0.24 * step + 0.1 * math.abs(sway) + 0.35 * turned + (if high < 0.25 then 0.3 else 0)
-								local spot = Vector3.new(at.X, ground.Y + studs * high, at.Z)
-								try(spot, SIDE + turned * 0.45, cost)
-								try(spot, -SIDE - turned * 0.45, cost)
-							end
-						end
-					end
-				end
-			end
-			return best
+			return RiftFlight.rest(stage, REACH, SIDE, { 0.27, 0.2 })
 		end,
 	}
 	return flight

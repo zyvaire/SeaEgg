@@ -1,8 +1,8 @@
 --!strict
 -- The hatching of a giant creature, where its owner put the egg. Tidecrown: water winds up round the egg, golden lightning
 -- strikes it, and the dragon itself pours up out of the sea bed and away round the reef. Lunara: a crescent and its stars
--- gather behind the egg, moonlight breaks it, and its light climbs to open water and unfolds. Riftfang: HatchRift. Everyone near sees the same
--- show; only the owner's camera follows it, by the same rules as the Supernova. Cosmetic: the server hatched it already.
+-- gather behind the egg, moonlight breaks it, and its light climbs to open water and unfolds. Riftfang: HatchRift. Veilwing: HatchVeil. Everyone
+-- near sees the same show; only the owner's camera follows it, by the same rules as the Supernova. Cosmetic: the server hatched it already.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
@@ -30,6 +30,7 @@ local HatchLines = require(script.Parent:WaitForChild("HatchLines"))
 local HatchRift = require(script.Parent:WaitForChild("HatchRift"))
 local HatchStage = require(script.Parent:WaitForChild("HatchStage"))
 local HatchSupernova = require(script.Parent:WaitForChild("HatchSupernova"))
+local HatchVeil = require(script.Parent:WaitForChild("HatchVeil"))
 
 type Hatch = HatchStage.Hatch
 type Piece = HatchSupernova.Piece
@@ -410,7 +411,7 @@ local function celestial(stage: Stage): Show
 	}
 end
 
-local STYLES: { [string]: (stage: Stage) -> Show } = { Tide = tide, Celestial = celestial, Rift = HatchRift.new }
+local STYLES: { [string]: (stage: Stage) -> Show } = { Tide = tide, Celestial = celestial, Rift = HatchRift.new, Veil = HatchVeil.new }
 
 ------------------------------------------------------------------ running a show
 local function plotAt(at: Vector3): Instance?

@@ -85,6 +85,18 @@ function ItemModels.mutate(model: Model, mutationId: string)
 	end
 end
 
+-- Puts a mutation's picture on a part. A folder of them has one for each part by name, which takes the place of its own.
+local function wear(part: MeshPart, skin: Instance)
+	local new = if skin:IsA("Folder") then skin:FindFirstChild(part.Name) else skin
+	if new then
+		local old = if new ~= skin then part:FindFirstChildOfClass("SurfaceAppearance") else nil
+		if old then
+			old:Destroy()
+		end
+		new:Clone().Parent = part
+	end
+end
+
 -- An exotic has its own colours for every mutation. The parts of a Rainbow one take a colour each under its picture.
 function ItemModels.dress(model: Model, species: string, mutationId: string)
 	local kind = ExoticConfig.Kinds[species]
@@ -106,9 +118,11 @@ function ItemModels.dress(model: Model, species: string, mutationId: string)
 		elseif part:IsA("MeshPart") then
 			i += 1
 			if skin then
-				skin:Clone().Parent = part
+				wear(part, skin)
 				if mutationId == "Rainbow" then
 					part.Color = Color3.fromHSV(i * 0.13 % 1, 0.7, 1)
+				elseif skin:IsA("Folder") then
+					part.Color = MutationConfig.ById[mutationId].body or part.Color -- until its picture has come
 				end
 			elseif picture then
 				part.TextureID = picture

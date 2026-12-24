@@ -301,15 +301,15 @@ return function()
 	s1 = store.session(1, "A")
 	l1 = store.load(s1, never, quiet)
 	local exoticEgg = egg("x3")
-	exoticEgg.egg, exoticEgg.species, exoticEgg.rarity = "RiftfangEgg", "Riftfang", "Mythical"
-	l1.data.inventory.items = { giant("x1", "Tidecrown", "Huge", "Abyssal", 0, 60), giant("x2", "Lunara", "Normal", "Rainbow", 30, 100), giant("x4", "Riftfang", "Titanic", "Diamond", 0, 80), exoticEgg }
-	l1.data.index.found = { Tidecrown = { Abyssal = true }, Lunara = { Rainbow = true, Normal = true }, SomeLaterFish = { Golden = true } }
+	exoticEgg.egg, exoticEgg.species, exoticEgg.rarity = "VeilwingEgg", "Veilwing", "Mythical"
+	l1.data.inventory.items = { giant("x1", "Tidecrown", "Huge", "Abyssal", 0, 60), giant("x2", "Lunara", "Normal", "Rainbow", 30, 100), giant("x4", "Riftfang", "Titanic", "Diamond", 0, 80), giant("x5", "Veilwing", "Huge", "Silver", -30, 100), exoticEgg }
+	l1.data.index.found = { Tidecrown = { Abyssal = true }, Lunara = { Rainbow = true, Normal = true }, Veilwing = { Silver = true }, SomeLaterFish = { Golden = true } }
 	local kept = Schema.copy(l1.data)
 	check("exotics and the index are saved", store.save(s1, l1.data, true, never))
 	back = store.load(store.session(1, "B"), never, quiet)
 	want = Schema.copy(kept.inventory.items)
 	want[1].income, want[2].income = Items.income("Tidecrown", "Huge", "Abyssal"), Items.income("Lunara", "Normal", "Rainbow")
-	want[3].income = Items.income("Riftfang", "Titanic", "Diamond")
+	want[3].income, want[4].income = Items.income("Riftfang", "Titanic", "Diamond"), Items.income("Veilwing", "Huge", "Silver")
 	check("exotic ids, sizes, mutations, spots and an unhatched exotic egg come back identical", same(back.data.inventory.items, want), #back.data.recovery .. " set aside")
 	check("the index comes back identical, with one the game does not know yet", same(back.data.index.found, kept.index.found))
 	d = readWith(function(p)
@@ -318,7 +318,7 @@ return function()
 	check("a broken page of the index is dropped, the rest and every item stay", d.index.found.Lunara == nil and d.index.found.Tidecrown.Golden and #d.inventory.items == 3)
 	list = {}
 	for i = 1, 12 do
-		list[i] = giant("big" .. i, ({ "Tidecrown", "Lunara", "Riftfang" })[i % 3 + 1], if i > 8 then "Huge" else "Normal", "Normal", (i % 4 - 1.5) * 24, 30 + (i // 4) * 26)
+		list[i] = giant("big" .. i, ({ "Tidecrown", "Lunara", "Riftfang", "Veilwing" })[i % 4 + 1], if i > 8 then "Huge" else "Normal", "Normal", (i % 4 - 1.5) * 24, 30 + (i // 4) * 26)
 	end
 	Placement.settle(nil, list)
 	local stay = {}

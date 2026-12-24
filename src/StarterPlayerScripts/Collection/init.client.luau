@@ -22,6 +22,7 @@ local MutationFx = require(script.MutationFx)
 local Placement = require(script.Placement)
 local ShellHud = require(script.ShellHud)
 local Shells = require(script.Shells)
+local WelcomeBack = require(script.WelcomeBack)
 
 Hotbar.onSelect = function(id)
 	if Players.LocalPlayer:GetAttribute("CarriedEgg") then
@@ -41,7 +42,18 @@ CreatureView.onPickedUp = function(at)
 	EggEffects.burst(at, 1.2, "Pickup")
 end
 
-inventory.OnClientEvent:Connect(Hotbar.update)
+-- The loading screen goes away once both have really arrived.
+local gotItems, gotShells = false, false
+local function arrived()
+	if gotItems and gotShells then
+		Players.LocalPlayer:SetAttribute("ScreenReady", true)
+	end
+end
+inventory.OnClientEvent:Connect(function(state)
+	Hotbar.update(state)
+	gotItems = true
+	arrived()
+end)
 shellEvents.OnClientEvent:Connect(function(kind: string, detail: any)
 	Shells.update(kind, detail)
 	if kind == "Income" then
@@ -50,6 +62,11 @@ shellEvents.OnClientEvent:Connect(function(kind: string, detail: any)
 		CollectEffects.collect(detail)
 	end
 	ShellHud.setBalance(detail.balance)
+	if kind == "Welcome" then
+		WelcomeBack.show(detail)
+	end
+	gotShells = true
+	arrived()
 end)
 eggEvents.OnClientEvent:Connect(function(kind: string, detail: any)
 	if kind == "Hatch" then
@@ -66,6 +83,7 @@ RunService:BindToRenderStep("SeaEggPlacement", Enum.RenderPriority.Camera.Value 
 	CreatureView.update(dt)
 	CollectRings.update(dt)
 	CollectEffects.update(dt)
+	WelcomeBack.update(dt)
 	ShellHud.setVisible(not HatchView.filming())
 	ShellHud.update(dt)
 end)

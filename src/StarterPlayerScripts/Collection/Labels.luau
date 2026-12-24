@@ -16,6 +16,7 @@ type Line = { frame: GuiObject, text: TextLabel, edge: UIStroke, height: number,
 export type Label = {
 	gui: BillboardGui,
 	level: number, -- 0 nothing, 1 name and waiting Shells, 2 everything
+	lift: number, -- pixels above its usual place, to clear a neighbour's label
 	width: () -> number,
 	height: (level: number) -> number, -- in pixels before scaling
 	setEarned: (amount: number) -> (),
@@ -47,6 +48,7 @@ function Labels.tint(label: TextLabel, rarity: string, mutation: string)
 end
 
 local GOLD = Color3.fromRGB(255, 214, 92)
+local TALL = 90
 local holder: ScreenGui? = nil
 
 function Labels.creature(part: BasePart, info: Info, height: number, distance: number): Label
@@ -54,7 +56,7 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "CreatureLabel"
 	gui.Adornee = part
-	gui.Size = UDim2.fromOffset(250, 90)
+	gui.Size = UDim2.fromOffset(250, TALL)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.SizeOffset = Vector2.new(0, 0.5)
 	gui.MaxDistance = distance
@@ -101,10 +103,11 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 	gui.Parent = holder
 
 	local label: Label
-	local settled, written = -1, ""
+	local settled, written, raised = -1, "", 0
 	label = {
 		gui = gui,
 		level = 0,
+		lift = 0,
 		width = function()
 			return math.max(110, title.TextBounds.X / zoom.Scale) + 14
 		end,
@@ -124,6 +127,13 @@ function Labels.creature(part: BasePart, info: Info, height: number, distance: n
 		end,
 		update = function(dt, scale, calm)
 			zoom.Scale = scale
+			if raised ~= label.lift then
+				raised += (label.lift - raised) * (if calm then 1 else 1 - math.exp(-9 * dt))
+				if math.abs(label.lift - raised) < 0.5 then
+					raised = label.lift
+				end
+				gui.SizeOffset = Vector2.new(0, 0.5 + raised / TALL)
+			end
 			if settled == label.level then
 				return
 			end

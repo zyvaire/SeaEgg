@@ -37,6 +37,44 @@ local function rootOf(player: Player): BasePart?
 	return if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then root else nil
 end
 
+local function groundOf(base: BaseService.Base): PlacementRules.Ground
+	local ground = grounds[base] or PlacementRules.survey(base.model)
+	grounds[base] = ground
+	return ground
+end
+
+------------------------------------------------------------------ coming back
+-- Checks saved spots before anything else sees the items. Every reef has the same layout, so any will do for a player who
+-- is still waiting for theirs. A creature whose spot no longer works goes to the bag, however full that is.
+function PlacementService.settle(player: Player, items: { Items.Item })
+	local base = BaseService.getBase(player) or BaseService.getBases()[1]
+	local ground = groundOf(base)
+	local circles: { PlacementRules.Circle } = {}
+	for _, item in items do
+		if item.kind == "Creature" and item.placed then
+			local spot = item.placement :: Items.Placement
+			local radius = Items.radius(item)
+			local free = PlacementRules.clearance(ground, spot.x, spot.z, circles)
+			if free < radius - 0.05 or #circles >= ReefConfig.ActiveCreatures then
+				item.placed, item.placement = false, nil
+			else
+				table.insert(circles, { x = spot.x, z = spot.z, r = radius })
+			end
+		end
+	end
+end
+
+-- Shows a player's placed creatures in their reef, whichever one it is this time. Safe to call again.
+function PlacementService.restore(player: Player)
+	local base = BaseService.getBase(player)
+	if base then
+		for _, creature in CreatureService.placed(player) do
+			CreatureService.show(base, creature)
+		end
+	end
+end
+
+------------------------------------------------------------------ requests
 -- Returns true, or false and a key of PlacementRules.Reasons (or nil when there is nothing useful to say).
 function PlacementService.place(player: Player, id: unknown, x: unknown, z: unknown, yaw: unknown): (boolean, string?)
 	if type(id) ~= "string" or not (finite(x) and finite(z) and finite(yaw)) or tooSoon(player) then
@@ -58,9 +96,7 @@ function PlacementService.place(player: Player, id: unknown, x: unknown, z: unkn
 	elseif math.sqrt((rx - px) ^ 2 + (rz - pz) ^ 2) > ReefConfig.PlaceReach + ReefConfig.ReachSlack then
 		return false, "Far"
 	end
-	local ground = grounds[base] or PlacementRules.survey(base.model)
-	grounds[base] = ground
-	local free, why = PlacementRules.clearance(ground, px, pz, CreatureService.circles(player))
+	local free, why = PlacementRules.clearance(groundOf(base), px, pz, CreatureService.circles(player))
 	if free < Items.radius(item) then
 		return false, why
 	end
@@ -108,6 +144,9 @@ function PlacementService.start(remotes: Instance)
 	pick.Name = "PickUpCreature"
 	pick.OnServerInvoke = PlacementService.pickUp
 	pick.Parent = remotes
+	BaseService.onClaimed(function(_, player)
+		PlacementService.restore(player) -- for a player who was loaded before a reef came free
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		actedAt[player] = nil
 	end)

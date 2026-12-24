@@ -1,17 +1,18 @@
 --!strict
 -- Every player's Shells. The only place a balance is stored or changed, always in whole Shells. Clients are told
 -- their own balance and nobody else's, and can ask for nothing except a fresh copy.
--- This lasts for the server session; `export` and `import` are ready for saving in Task 11.
+-- A player has no wallet until PlayerDataService has imported their profile.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("SeaEgg"):WaitForChild("CurrencyConfig"))
 
-export type Saved = { version: number, shells: number }
+export type Saved = { version: number, shells: number, owed: number }
 type Listener = (player: Player) -> ()
 
 local EconomyService = {}
 local wallets: { [Player]: number } = {}
+local owed: { [Player]: number } = {} -- earned, but not in the wallet: part of a Shell, or more than fits
 local ready: { Listener } = {}
 local remote: RemoteEvent
 
@@ -24,6 +25,24 @@ end
 
 function EconomyService.balance(player: Player): number
 	return wallets[player] or 0
+end
+
+function EconomyService.loaded(player: Player): boolean
+	return wallets[player] ~= nil
+end
+
+-- How many Shells still fit. Whoever pays a pile out takes no more than this from it, so the rest is not lost.
+function EconomyService.room(player: Player): number
+	return if wallets[player] then Config.MaxBalance - wallets[player] else 0
+end
+
+-- Moves what is owed into the wallet as far as it fits. For loading, and for anything that later spends Shells.
+function EconomyService.settle(player: Player)
+	local whole = math.min(math.floor((owed[player] or 0) + 1e-6), EconomyService.room(player))
+	if whole > 0 then
+		owed[player] = math.max(0, owed[player] - whole)
+		wallets[player] += whole
+	end
 end
 
 -- Tells one player something about their own Shells. The balance always goes along.
@@ -51,18 +70,20 @@ function EconomyService.onReady(listener: Listener)
 	table.insert(ready, listener)
 end
 
------------------------------------------------------------------- saving, for later
+------------------------------------------------------------------ saving
 function EconomyService.export(player: Player): Saved
-	return { version = 1, shells = EconomyService.balance(player) }
+	return { version = 1, shells = EconomyService.balance(player), owed = owed[player] or 0 }
 end
 
--- For loading a player's own save before they play. Replaces the balance.
+-- Opens the wallet of a player who has just been loaded. Works once per visit.
 function EconomyService.import(player: Player, saved: Saved)
-	local shells = whole(saved.shells)
-	if wallets[player] and shells then
-		wallets[player] = shells
-		EconomyService.tell(player, "Balance", {})
+	if wallets[player] then
+		return
 	end
+	wallets[player] = whole(saved.shells) or 0
+	owed[player] = math.max(0, saved.owed) + math.max(0, saved.shells - wallets[player])
+	EconomyService.settle(player)
+	EconomyService.tell(player, "Balance", {})
 end
 
 ------------------------------------------------------------------ setup
@@ -81,19 +102,13 @@ function EconomyService.start(remotes: Instance)
 			listener(player)
 		end
 	end)
-	local function onPlayer(player: Player)
-		wallets[player] = wallets[player] or 0
-	end
-	Players.PlayerAdded:Connect(onPlayer)
 	Players.PlayerRemoving:Connect(function(player)
 		task.defer(function() -- other services finish with the player first
 			wallets[player] = nil
+			owed[player] = nil
 			askedAt[player] = nil
 		end)
 	end)
-	for _, player in Players:GetPlayers() do
-		onPlayer(player)
-	end
 end
 
 return EconomyService

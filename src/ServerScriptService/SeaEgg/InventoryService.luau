@@ -1,7 +1,7 @@
 --!strict
 -- What every player owns: secured eggs, stored creatures and placed creatures. It belongs to the player, not the
--- character, so a reset loses nothing. This lasts for the server session; `export` and `import` are ready for
--- saving under a User_<UserId> key. Clients only ever receive copies, and can only ask to equip.
+-- character, so a reset loses nothing. A player is unknown here until PlayerDataService has imported their profile.
+-- Clients only ever receive copies, and can only ask to equip.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,9 +29,25 @@ local remote: RemoteEvent
 -- `owned` is false once the item no longer belongs to the player.
 type Listener = (player: Player, creature: Items.Creature, owned: boolean) -> ()
 local placing: { Listener } = {}
+local changed: { (player: Player) -> () } = {}
 
 function InventoryService.onPlacement(listener: Listener)
 	table.insert(placing, listener)
+end
+
+-- Runs when a player gains, loses or moves an item.
+function InventoryService.onChanged(listener: (player: Player) -> ())
+	table.insert(changed, listener)
+end
+
+local function touched(player: Player)
+	for _, listener in changed do
+		listener(player)
+	end
+end
+
+function InventoryService.loaded(player: Player): boolean
+	return profiles[player] ~= nil
 end
 
 local function announce(player: Player, item: Items.Item, owned: boolean)
@@ -95,7 +111,7 @@ function InventoryService.count(player: Player): number
 end
 
 function InventoryService.hasRoom(player: Player): boolean
-	return InventoryService.count(player) < ReefConfig.InventorySlots
+	return profiles[player] ~= nil and InventoryService.count(player) < ReefConfig.InventorySlots
 end
 
 function InventoryService.capacity(player: Player): number
@@ -152,6 +168,7 @@ function InventoryService.add(player: Player, item: Items.Item, secret: boolean?
 	if item.kind == "Creature" and item.placed then
 		announce(player, item, true)
 	end
+	touched(player)
 	push(player)
 	return true
 end
@@ -180,6 +197,7 @@ function InventoryService.take(player: Player, id: string): Items.Item?
 	if item.kind == "Creature" and item.placed then
 		announce(player, item, false)
 	end
+	touched(player)
 	push(player)
 	return item
 end
@@ -196,11 +214,12 @@ function InventoryService.setPlacement(player: Player, id: string, placement: It
 	if placement and profiles[player].equipped == id then
 		InventoryService.equip(player, nil)
 	end
+	touched(player)
 	push(player)
 	return true
 end
 
------------------------------------------------------------------- saving, for later
+------------------------------------------------------------------ saving
 function InventoryService.export(player: Player): Saved
 	local list = {}
 	for _, item in InventoryService.list(player) do
@@ -211,13 +230,25 @@ function InventoryService.export(player: Player): Saved
 	return { version = 1, items = list }
 end
 
--- For loading a player's own save before they play. Items that no longer exist in the config are skipped.
+-- Opens the inventory of a player who has just been loaded, with items ProfileSchema has checked. Works once per
+-- visit. A bag with more than its slots is fine: everything stays, there is just no room for more.
 function InventoryService.import(player: Player, saved: Saved)
-	for _, item in saved.items do
-		if pcall(Items.name, item) then
-			InventoryService.add(player, item)
-		end
+	if profiles[player] then
+		return
 	end
+	profiles[player] = {
+		items = {},
+		order = {},
+		secret = {},
+		equipped = nil,
+		shown = nil,
+		capacity = ReefConfig.ActiveCreatures,
+		queued = false,
+	}
+	for _, item in saved.items do
+		InventoryService.add(player, item)
+	end
+	push(player)
 end
 
 ------------------------------------------------------------------ setup
@@ -233,18 +264,6 @@ function InventoryService.start(remotes: Instance)
 		end
 	end)
 	local function onPlayer(player: Player)
-		if profiles[player] then
-			return
-		end
-		profiles[player] = {
-			items = {},
-			order = {},
-			secret = {},
-			equipped = nil,
-			shown = nil,
-			capacity = ReefConfig.ActiveCreatures,
-			queued = false,
-		}
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("UpperTorso", 10)
 			task.wait() -- after the avatar has been assembled and scaled

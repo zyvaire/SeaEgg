@@ -41,10 +41,19 @@ local function new(spec: Exotic.Spec): Exotic.Art
 	end
 	local aura = if spec.rich then Aura.new(socket, scale, Config.Looks[spec.mutation] or Config.Looks.Normal, skins, spec.folder) else nil
 	local voice = if spec.rich then Voice.new(root, spec.studs, Config.Sound) else nil
-	local loud = false
+	local loud, near = false, false
 	local tracks: { [string]: AnimationTrack } = {}
 	local shares: { [string]: number } = {}
 	local lean, before = 0, 0
+	-- Its tail comes round a bend after it, one bone later than the next.
+	local tail: { { bone: Bone, rest: CFrame, axis: Vector3, now: number } } = {}
+	for i, name in { "Spine3", "Spine4", "Spine5" } do
+		local bone = model:FindFirstChild(name, true)
+		if bone and bone:IsA("Bone") then
+			tail[i] = { bone = bone, rest = bone.CFrame, axis = bone.WorldCFrame:VectorToObjectSpace(model:GetPivot().UpVector), now = 0 }
+		end
+	end
+	local swayed = false
 
 	-- How much of one movement there is. Written only when it has changed enough to be seen.
 	local function share(name: string, wanted: number, fade: number)
@@ -79,8 +88,17 @@ local function new(spec: Exotic.Spec): Exotic.Art
 			local at, bend = spec.path(along)
 			local passed = math.clamp(t - before, 0, 0.1)
 			before = t
-			local wanted = if calm then 0 else math.clamp(bend * speed * 0.7, -0.12, 0.12)
-			lean += (wanted - lean) * (1 - math.exp(-passed * 3)) -- it rolls into a bend; it never snaps
+			local wanted = if calm then 0 else math.clamp(bend * speed * 0.9, -0.16, 0.16)
+			lean += (wanted - lean) * (1 - math.exp(-passed * 2.4)) -- it rolls into a bend; it never snaps
+			if near or swayed then
+				local ahead = if near then lean / 0.16 else 0
+				for i, link in tail do
+					link.now += (ahead - link.now) * (1 - math.exp(-passed * (3.4 - 0.7 * i)))
+					ahead = link.now
+					link.bone.CFrame = link.rest * CFrame.fromAxisAngle(link.axis, -Config.Sway * link.now)
+				end
+				swayed = near
+			end
 			model:PivotTo(at * CFrame.Angles(0, 0, lean))
 			local clock = t + spec.shift
 			local opening = tracks.Reveal
@@ -117,6 +135,7 @@ local function new(spec: Exotic.Spec): Exotic.Art
 			end
 		end,
 		detail = function(level, shadows)
+			near = level >= 2
 			if aura then
 				Aura.setDetail(aura, level)
 			end

@@ -24,6 +24,14 @@ local SKINS = { -- the artist's atlases, all with the same UVs
 }
 local STAR, GLOW = "rbxassetid://82610478246309", "rbxasset://textures/particles/smoke_main.dds" -- the star was drawn for Lunara
 local PLAIN = { Scales = rgb(118, 98, 214), Veil = rgb(72, 58, 184), Stars = rgb(190, 240, 255) }
+-- The picture is painted for a dark studio with narrow lights. In a bright reef the same paint comes out as pale lavender, so
+-- each colour is held back by this much, body first and wings after, until it matches the artist's own pictures.
+local rgb01 = Color3.new
+local DEPTH = {
+	Normal = { rgb01(0.64, 0.63, 0.8), rgb01(0.68, 0.68, 0.9) }, Silver = { rgb01(0.72, 0.77, 0.88), rgb01(0.78, 0.84, 0.94) },
+	Golden = { rgb01(0.96, 0.76, 0.5), rgb01(1, 0.84, 0.62) }, Diamond = { rgb01(0.6, 0.8, 0.95), rgb01(0.7, 0.88, 1) },
+	Rainbow = { rgb01(0.8, 0.74, 0.86), rgb01(0.86, 0.8, 0.92) }, Abyssal = { rgb01(0.62, 0.5, 0.72), rgb01(0.72, 0.58, 0.84) },
+}
 local CRYSTALS = 4
 local LAVENDER, CYAN, WHITE = rgb(186, 160, 255), rgb(130, 226, 255), rgb(240, 246, 255)
 
@@ -219,11 +227,35 @@ local function egg(import: Instance)
 	replace((ReplicatedStorage:FindFirstChild("SeaEgg") :: Instance):FindFirstChild("Models"):FindFirstChild("Eggs"), model)
 end
 
+-- Gives every colour of the creature its depth. Its stars, eyes and edges stay as bright as they were painted. Safe to run
+-- twice, and needs no import: it can be run on what is already in the place.
+function Tool.deepen(): number
+	assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
+	local shared = ReplicatedStorage:FindFirstChild("SeaEgg") :: Instance
+	local model = shared:FindFirstChild("Models"):FindFirstChild("Creatures"):FindFirstChild("Veilwing") :: Model
+	local count = 0
+	for i, name in { "Scales", "Veil" } do
+		local part = model:FindFirstChild(name) :: MeshPart
+		if not part:FindFirstChildOfClass("SurfaceAppearance") then
+			skin(part, ATLAS).Parent = part
+		end
+		(part:FindFirstChildOfClass("SurfaceAppearance") :: SurfaceAppearance).Color = DEPTH.Normal[i]
+		count += 1
+		for look in SKINS do
+			local own = (shared:FindFirstChild("VeilwingSkins") :: Instance):FindFirstChild(look):FindFirstChild(name) :: SurfaceAppearance
+			own.Color = DEPTH[look][i]
+			count += 1
+		end
+	end
+	return count
+end
+
 function Tool.build(): string
 	assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
 	local import = ServerStorage:FindFirstChild("VeilwingImport")
 	assert(import, "Import the two GLB files into ServerStorage.VeilwingImport first")
 	local done = creature(import)
+	Tool.deepen()
 	egg(import)
 	return "ready: " .. done
 end

@@ -21,6 +21,8 @@ local LINGER = 3 -- frames the old shape stays while the new one gets ready
 -- kelp: the share of the blades that is drawn.
 type Tier = { near: number, soonest: number, gone: number, least: number, past: number, across: number, kelp: number }
 local FULL: Tier = { near = 1, soonest = 0, gone = 70, least = 0, past = 60, across = 0.55, kelp = 1 }
+-- Saved level 4 to 6. Its near share matches `fish` in ReefAmbience.
+local MID: Tier = { near = 0.72, soonest = 36, gone = 46, least = 100, past = 40, across = 0.7, kelp = 0.8 }
 local LOW: Tier = { near = 0.45, soonest = 36, gone = 24, least = 150, past = 20, across = 1, kelp = 0.5 }
 local tier = FULL
 
@@ -251,8 +253,12 @@ local function lite(): boolean
 	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
 end
 
-local function setTier(low: boolean)
-	tier = if low then LOW else FULL
+local function pickTier(): Tier
+	local level = UserSettings.SavedQualityLevel.Value
+	return if lite() then LOW elseif level > 3 and level <= 6 then MID else FULL
+end
+local function setTier(new: Tier)
+	tier = new
 	for _, list in { still, moving } do
 		for _, item in list do
 			measure(item)
@@ -263,16 +269,16 @@ local function setTier(low: boolean)
 		task.spawn(thin, model)
 	end
 end
-local current = lite()
+local current = pickTier()
 setTier(current)
 
 -- A new setting has to last a second, so dragging the graphics slider does not redraw the reef at every step.
 local changed = 0
 local function checkTier(dt: number)
-	changed = if lite() == current then 0 else changed + dt
+	changed = if pickTier() == current then 0 else changed + dt
 	if changed > 1 then
 		changed = 0
-		current = not current
+		current = pickTier()
 		setTier(current)
 	end
 end

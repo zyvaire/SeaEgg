@@ -5,7 +5,7 @@ local rgb = Color3.fromRGB
 
 export type Look = { main: Color3, second: Color3, bright: Color3, cycle: boolean? } -- of its light, for each mutation
 local Looks: { [string]: Look } = {
-	Normal = { main = rgb(178, 150, 255), second = rgb(120, 224, 255), bright = rgb(240, 246, 255) },
+	Normal = { main = rgb(150, 112, 255), second = rgb(104, 214, 255), bright = rgb(226, 232, 255) },
 	Silver = { main = rgb(198, 214, 236), second = rgb(150, 192, 238), bright = rgb(255, 255, 255) },
 	Golden = { main = rgb(255, 190, 60), second = rgb(255, 228, 140), bright = rgb(255, 248, 222) },
 	Diamond = { main = rgb(120, 228, 255), second = rgb(170, 255, 240), bright = rgb(240, 255, 255) },
@@ -23,6 +23,8 @@ return table.freeze({
 	Dust = 3, -- star dust a second from each of three places along its body
 	Edge = 2.2, -- the same from each of the six points of its wings' edges
 	Trail = 0.85, -- seconds the light behind its star lasts at its usual pace
+	WingTrail = 0.4, -- the same behind the tips of its wings
+	Sway = 0.085, -- radians each of the last three bones of its tail swings out in a bend, a moment after the rest of it
 	Wave = 11, -- seconds from one wave of light, gem to wingtips, to the next
 	Ripple = 26, -- seconds from one ring in the water to the next
 	Call = 31, -- the same for its voice

@@ -14,12 +14,19 @@ local UserSettings = UserSettings():GetService("UserGameSettings")
 -- rest: only fish close by move on every step, the rest on every other.
 type Tier = { rate: number, kelp: number, fish: number, net: number, fine: boolean, bends: number, rest: boolean }
 local FULL: Tier = { rate = 40, kelp = 170, fish = 1, net = 1, fine = true, bends = 7, rest = false }
+-- Saved level 4 to 6: everything is there, over a shorter distance.
+local MID: Tier = { rate = 30, kelp = 125, fish = 0.72, net = 0.8, fine = true, bends = 5, rest = true }
 local LOW: Tier = { rate = 30, kelp = 90, fish = 0.45, net = 0.6, fine = false, bends = 4, rest = true }
 
 -- The same rule in every reef script: a touch device, or saved level 1 to 3. On Automatic the saved level is 0.
 local function lite(): boolean
 	local level = UserSettings.SavedQualityLevel.Value
 	return UserInputService.TouchEnabled or (level > 0 and level <= 3)
+end
+
+local function middling(): boolean
+	local level = UserSettings.SavedQualityLevel.Value
+	return level > 3 and level <= 6
 end
 
 -- What moves this step. The two lists are reused, so a step makes no new tables.
@@ -59,6 +66,7 @@ end
 
 local EASE = 30 -- studs over which the sway dies away at the edge, so a blade never stops or starts with a jump
 local function swayKelp(now: number, eye: Vector3, look: Vector3, reach: number)
+	local gust = (script:GetAttribute("Gust") or 0) :: number -- a passing current, from ReefEvents
 	for _, blade in blades do
 		local to = blade.at - eye
 		local away = to.Magnitude
@@ -70,7 +78,7 @@ local function swayKelp(now: number, eye: Vector3, look: Vector3, reach: number)
 		local moved = CFrame.identity
 		for i = 1, 3 do
 			local t = now * 0.75 + blade.phase - i * 0.7
-			local bend = CFrame.Angles(math.sin(t) * 0.045 * i * much, 0, math.sin(t * 0.7 + 1) * 0.03 * i * much)
+			local bend = CFrame.Angles((math.sin(t) * 0.045 + gust * 0.1) * i * much, 0, math.sin(t * 0.7 + 1) * 0.03 * i * much)
 			moved = moved * blade.joints[i] * bend * blade.back[i]
 			move(blade.parts[i], moved * blade.rest[i])
 		end
@@ -374,14 +382,14 @@ task.spawn(function()
 	HOME_Z = sheet.Position.Z - sheet.Size.Z / 2 + 2
 	FAR_Z = sheet.Position.Z + sheet.Size.Z / 2 - 2
 	table.insert(nets, {
-		y = sheet.Position.Y + 0.02, pitch = 6.6, reach = 74, wander = 1.1, speed = 0.8, down = false,
-		fine = { { width = 2, alpha = 0.1 }, { width = 0.55, alpha = 0.2 } }, plain = { { width = 1.4, alpha = 0.25 } },
-		color = Color3.fromRGB(255, 226, 160), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		y = sheet.Position.Y + 0.02, pitch = 8.4, reach = 96, wander = 1.4, speed = 0.8, down = false,
+		fine = { { width = 4.2, alpha = 0.2 }, { width = 1.15, alpha = 0.55 } }, plain = { { width = 2, alpha = 0.5 } },
+		color = Color3.fromRGB(255, 226, 140), anchor = sheet, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 	table.insert(nets, {
 		y = surface.Position.Y - 1.2, pitch = 44, reach = 400, wander = 6, speed = 0.6, down = true,
-		fine = { { width = 15, alpha = 0.11 }, { width = 4, alpha = 0.13 } }, plain = { { width = 9, alpha = 0.26 } },
-		color = Color3.fromRGB(150, 238, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
+		fine = { { width = 16, alpha = 0.16 }, { width = 5, alpha = 0.26 } }, plain = { { width = 9, alpha = 0.34 } },
+		color = Color3.fromRGB(180, 250, 255), anchor = surface, looks = {}, tier = nil, nodes = {}, strands = {}, spare = {},
 	})
 end)
 
@@ -389,7 +397,7 @@ end)
 local elapsed, clock, step = 0, 0, 0
 RunService.PreRender:Connect(function(dt)
 	elapsed += dt
-	local tier = if lite() then LOW else FULL
+	local tier = if lite() then LOW elseif middling() then MID else FULL
 	if elapsed < 1 / tier.rate - 0.002 then
 		return
 	end

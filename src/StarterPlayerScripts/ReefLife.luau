@@ -73,12 +73,13 @@ local function updateMood(eye: Vector3, dt: number)
 	tint.TintColor = current.tint
 	-- Low graphics leave out the far walls of water, and bare sky shows as a pale band past the deep end. There the wall
 	-- behind the reef stands closer, just past the whale's turn, and a little darker, as it has no haze in front.
-	local wall = if few then current.water:Lerp(Color3.new(), 0.12) else current.water
+	local sea, dim = current.water, if few then 0.88 else 1
+	local wall = Color3.new(sea.R * 0.45 * dim, sea.G * 0.91 * dim, sea.B * dim) -- bluer than the surface: light fades with distance
 	if waters[3] then
 		waters[3].CFrame = CFrame.new(0, 110, if few then 1130 else 1404)
 	end
 	for i, part in waters do
-		part.Color = if i == 1 then current.water else wall
+		part.Color = if i == 1 then sea else wall
 	end
 end
 

@@ -20,7 +20,7 @@ local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
 local TAU = 2 * math.pi
 local HIT = 3.4
 local TEAR = 2 -- when the water tears
-local CLOSE = 2.45 -- seconds after the burst that the tear begins to close
+local CLOSE = 2.7 -- seconds after the burst that the tear begins to close: it swims off as it does
 local SHUT = 0.95 -- and how long that takes
 local LOUD = Config.Hatch.Loud
 local HUSH = 0.32 -- how long everything holds its breath before the burst
@@ -47,7 +47,8 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 	local shift = mouth - ground
 	local turn = stage.hatch.at.Rotation
 	local ringed = 2.4 * scale + studs * 0.05 -- how wide the ring of stars on the sand is
-	local wide = math.clamp(-stage.past(mouth) - 1, 6, studs * 0.7) -- the ring of starlight stays in its owner's reef
+	-- The ring of starlight stays in its owner's reef, and never washes over the camera.
+	local wide = math.clamp(math.min(-stage.past(mouth) - 1, (flight.eye - flight.middle).Magnitude * 0.62), 6, studs * 0.7)
 	local thin = 0.05 + 0.03 * scale
 
 	-- The ring on the sand: stars, some near and some far, and which of them are joined.
@@ -73,7 +74,7 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 		part:ClearAllChildren()
 		local size = random:NextNumber(0.5, 1) * (0.55 + 0.4 * scale)
 		part.Name, part.TextureID, part.Material = "Shard", "", Enum.Material.Neon
-		part.Color = if i % 3 == 0 then colours.bright elseif i % 2 == 0 then colours.second else colours.main
+		part.Color = if i % 3 == 0 then colours.second else colours.main:Lerp(colours.dark, if i % 2 == 0 then 0.35 else 0.1)
 		part.Size = source.Size * Vector3.new(0.3, 0.75, 0.3) * size
 		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 		part.Transparency = 1
@@ -230,8 +231,27 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 			end
 		end
 	end
-	-- The tear in `frame`: `w`, `h` how far open it is each way, `t` for what moves in it.
+	-- The tear in `frame`: `w`, `h` how far open it is each way, `t` for what moves in it. It is a well, not a picture: ring
+	-- behind ring goes back into the night, each smaller and darker and turning its own way, so it has depth from any side.
 	local STEPS = if lite then 12 else 24
+	local RINGS = if lite then 3 else 5
+	local WELL = 0.085 * studs -- from its face to its floor
+	local shades: { Color3 } = {}
+	for i = 1, RINGS do
+		shades[i] = colours.main:Lerp(colours.dark, 0.12 + 0.66 * (i - 1) / (RINGS - 1))
+	end
+	local violet = colours.main:Lerp(colours.dark, 0.25)
+	local cracks: { { Vector3 } } = {}
+	for i = 1, if lite then 4 else 9 do -- where the water round it has split
+		local a = i * 2.4 + random:NextNumber(-0.3, 0.3)
+		local line, r, turned = {}, 0.94, a
+		for k = 1, 4 do
+			line[k] = Vector3.new(cos(turned) * r, sin(turned) * r, 0)
+			r += random:NextNumber(0.07, 0.17)
+			turned += random:NextNumber(-0.16, 0.16)
+		end
+		cracks[i] = line
+	end
 	local function tear(frame: CFrame, w: number, h: number, t: number, seen: number)
 		local function at(x: number, y: number, deep: number): Vector3
 			local jag = (1 - math.min(1, w)) * 0.035 * tall * (sin(y * 9 + 1) + 0.6 * sin(y * 21)) -- a crack before it is a door
@@ -239,65 +259,82 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 		end
 		local shown = if seen > 0.02 and h > 0.02 and w > 0.08 then 1 - seen else 1
 		night.Transparency = shown
-		local back = 0.035 * studs
-		night.CFrame = CFrame.new(ground) * frame * CFrame.new(0, 0, back)
-		local size = Vector3.new(across * 1.96 * w, tall * 2.04 * h, 0)
+		night.CFrame = CFrame.new(ground) * frame * CFrame.new(0, 0, WELL)
+		local size = Vector3.new(across * 2.02 * w, tall * 2.04 * h, 0)
 		night.Size = size + Z * 0.2
-		for i, depth in depths do
-			depth.Transparency = 1 - (1 - shown) * 0.5
-			depth.CFrame = night.CFrame * CFrame.new(0.05 * i * across * w, -0.05 * i * tall * h, -0.005 * i * studs)
-			depth.Size = size * (0.95 - 0.24 * i) + Z * 0.1
+		for i, depth in depths do -- a dim heart far down in it
+			depth.Transparency = 1 - (1 - shown) * 0.4
+			depth.CFrame = night.CFrame * CFrame.new(0.04 * i * across * w * sin(t * 0.7), 0.03 * i * tall * h * cos(t * 0.5), -0.004 * i * studs)
+			depth.Size = size * (0.72 - 0.2 * i) + Z * 0.1
 		end
 		if seen <= 0.02 or h <= 0.02 then
 			return
 		end
 		local function edge(a: number, layer: number): (number, number)
-			local r = 1 + 0.07 * sin(3 * a + t * 0.9 + layer * 2) + 0.05 * sin(7 * a - t * 1.4 + layer)
+			local r = 1 + 0.07 * sin(3 * a + t * 0.9 + layer * 2) + 0.05 * sin(7 * a - t * 1.4 + layer) + 0.035 * sin(13 * a + t * 2.3)
 			local c, s = cos(a), sin(a)
 			return c * (1 - 0.3 * math.abs(s) ^ 3) * r, s * r
 		end
-		for layer = 1, if lite then 2 else 3 do
-			local far = 1.02 - 0.16 * (layer - 1)
-			local deep = (layer - 1) * 0.011 * studs
-			local colour = if layer == 1 then colours.main elseif layer == 2 then colours.second else colours.main
-			local strong = if layer == 1 then 1 else 0.55
-			local width = studs * (if layer == 1 then 0.02 else 0.012) * (0.35 + 0.65 * math.min(1, w))
-			local x0, y0 = edge(0, layer)
-			for i = 1, STEPS do
-				local a = i / STEPS * TAU
-				local x1, y1 = edge(a, layer)
+		for ring = RINGS, 1, -1 do
+			local down = (ring - 1) / (RINGS - 1)
+			local far, deep = 1.02 - 0.5 * down ^ 0.8, WELL * 0.92 * down
+			local turned = (if ring % 2 == 0 then -1 else 1) * t * (0.25 + 0.3 * down) + ring
+			local width = studs * (0.05 - 0.018 * down) * (0.25 + 0.75 * math.min(1, w))
+			local strong = (0.62 - 0.3 * down) * seen
+			local many = if ring == 1 then STEPS else STEPS * 2 // 3
+			local x0, y0 = edge(0, ring)
+			for i = 1, many do
+				local a = i / many * TAU
+				local x1, y1 = edge(a, ring)
 				local p, q = at(x0 * far, y0 * far, deep), at(x1 * far, y1 * far, deep)
-				local flicker = 0.75 + 0.25 * sin(a * 5 - t * 6 + layer)
-				pen.line(p, q, width * 2.6, width * 2.6, colour, 0.36 * strong * seen * flicker)
-				if layer < 3 then
-					pen.line(p, q, width * 0.55, width * 0.55, if layer == 1 then colours.bright else colours.second, 0.95 * strong * seen * flicker, 0.1)
+				-- Thick here and thin there, and the thick part goes round: that is what is seen to turn.
+				local swell = 0.5 + 0.5 * sin(2 * a - turned * 2)
+				pen.line(p, q, width * (0.5 + swell), width * (0.5 + swell), shades[ring], strong * (0.55 + 0.45 * swell))
+				if ring == 1 then
+					local flicker = 0.7 + 0.3 * sin(a * 5 - t * 6)
+					local cold = sin(3 * a + t * 1.1) > 0.35
+					local thick = studs * 0.011 * (0.4 + 0.6 * math.min(1, w)) * (0.6 + 0.6 * swell)
+					pen.line(p, q, thick, thick, if cold then colours.second else violet:Lerp(colours.bright, 0.35), 0.9 * seen * flicker, 0.1)
+				elseif swell > 0.6 then
+					pen.line(p, q, width * 0.16, width * 0.16, if ring % 2 == 0 then colours.second else colours.main, 0.55 * seen * swell * (1 - 0.5 * down), 0.05)
 				end
 				x0, y0 = x1, y1
+			end
+		end
+		-- The water round it has cracked; light runs out along the splits.
+		local split = smooth((w - 0.2) / 0.6)
+		for i, line in cracks do
+			local lit = (0.45 + 0.55 * math.max(0, sin(t * 2.6 + i * 1.9))) * seen * split
+			for k = 1, #line - 1 do
+				local thick = studs * 0.012 * (1 - (k - 1) / 3.4)
+				local p, q = at(line[k].X, line[k].Y, 0), at(line[k + 1].X, line[k + 1].Y, 0)
+				pen.line(p, q, thick * 2.4, thick * 1.7, violet, 0.5 * lit, 0.05)
+				pen.line(p, q, thick * 0.6, thick * 0.35, if i % 3 == 0 then colours.second else colours.main, 0.95 * lit, 0.1)
 			end
 		end
 		if w < 0.3 then
 			return
 		end
-		-- Inside: arms of light winding slowly inward, and stars that go with them.
+		-- Inside: arms of light winding down to its floor, and stars that go with them.
 		local inner = smooth((w - 0.3) / 0.5) * seen
 		for arm = 1, if lite then 2 else 3 do
 			for k = 0, 5 do
 				local function on(u: number): Vector3
-					local a, r = arm / 3 * TAU + u * 3.4 + t * 0.8, 0.08 + 0.72 * u
-					return at(cos(a) * r, sin(a) * r, back * (1 - u) * 0.6)
+					local a, r = arm / 3 * TAU + u * 3.4 + t * 0.8, 0.06 + 0.78 * u
+					return at(cos(a) * r, sin(a) * r, WELL * 0.95 * (1 - u) ^ 0.8)
 				end
 				local u = k / 6
-				pen.line(on(u), on(u + 1 / 6), studs * (0.012 + 0.03 * u), studs * (0.016 + 0.03 * u), if k < 2 then colours.second else colours.main, 0.2 * (1 - u * 0.6) * inner)
+				pen.line(on(u), on(u + 1 / 6), studs * (0.01 + 0.026 * u), studs * (0.014 + 0.026 * u), if k < 2 then colours.second else violet, 0.26 * (1 - u * 0.5) * inner)
 			end
 		end
 		for i, spark in sparks do
-			local r = 0.88 * (1 - (spark.r + t * 0.09) % 1)
+			local r = 0.9 * (1 - (spark.r + t * 0.12) % 1)
 			local a = spark.a + t * 0.45 + (1 - r) * 2.4
-			local p = at(cos(a) * r, sin(a) * r, back * 0.5 - spark.deep * 0.4)
-			local size = studs * 0.009 * spark.size
-			local colour, lit = if i % 3 == 0 then colours.second else colours.bright, inner * (0.55 + 0.45 * sin(t * 3 + i)) * math.min(1, r * 4)
-			pen.line(p - Y * size, p, 0, size * 0.9, colour, lit, 0.1)
-			pen.line(p, p + Y * size, size * 0.9, 0, colour, lit, 0.1)
+			local p = at(cos(a) * r, sin(a) * r, WELL * 0.9 * (1 - r) - spark.deep * 0.3)
+			local wide = studs * 0.008 * spark.size
+			local colour, lit = if i % 3 == 0 then colours.second elseif i % 3 == 1 then colours.main else colours.bright, inner * (0.55 + 0.45 * sin(t * 3 + i)) * math.min(1, r * 4)
+			pen.line(p - Y * wide, p, 0, wide * 0.9, colour, lit, 0.1)
+			pen.line(p, p + Y * wide, wide * 0.9, 0, colour, lit, 0.1)
 		end
 	end
 	local function pace(since: number): number
@@ -307,6 +344,7 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 	local calm = if stage.calm then flight.still() else nil
 	return {
 		length = HIT + flight.finish + 0.3, hit = HIT,
+		title = { 1.75, 3.35 },
 		path = function(s)
 			local at, turned = flight.pose(s)
 			return at, turned / pace(s)
@@ -376,8 +414,8 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 					local seen = 1 - smooth((s - 0.3) / 1)
 					local u, v = X, (Z + Y * 0.14).Unit
 					local r = studs * 0.1 + (wide - studs * 0.1) * go
-					pen.ring(middle, u, v, r, 0, 0, studs * 0.03 * (1 - go) + 0.15, colours.main, 0.55 * seen, 8, -0.3)
-					pen.ring(middle, u, v, r * 0.96, 0.4, 0, studs * 0.006 + 0.08, colours.bright, 0.9 * seen, 8, -0.2)
+					pen.ring(middle, u, v, r, 0, 0, studs * 0.022 * (1 - go) + 0.12, colours.main, 0.4 * seen, 8, -0.3)
+					pen.ring(middle, u, v, r * 0.96, 0.4, 0, studs * 0.004 + 0.06, colours.second, 0.8 * seen, 8, -0.2)
 					for i = 1, if lite then 6 else 12 do
 						local a = i / (if lite then 6 else 12) * TAU + 0.2 * go
 						star(middle + (u * cos(a) + v * sin(a)) * r, studs * 0.018, colours.bright, seen)
@@ -402,14 +440,21 @@ function HatchVeil.new(stage: HatchStage.Stage): HatchStage.Show
 				end
 			end
 
-			for _, crystal in crystals do
+			for i, crystal in crystals do
 				local rising = smooth((math.min(t, HIT) - crystal.after) / 1.3)
 				local s = math.max(0, since)
 				local a = crystal.a + 0.4 * t + 0.6 * out(s / 2)
 				local far = crystal.r * (1 - 0.12 * rising) + studs * 0.16 * out(s / 1.4)
 				local lift = -crystal.size * 1.4 + rising * (crystal.high + crystal.size) + 0.3 * sin(t * 1.9 + crystal.a) * rising + studs * 0.2 * smooth(s / 3)
-				crystal.part.Transparency = if rising <= 0 then 1 else 0.08 + 0.92 * smooth((since - 1.5) / 1.3)
-				crystal.part.CFrame = CFrame.new(ground + move + Vector3.new(cos(a) * far, lift, sin(a) * far)) * CFrame.Angles(0.3 * sin(t + crystal.a), t * 0.9 + crystal.a, 0.2)
+
+				local spot = move + Vector3.new(cos(a) * far, lift, sin(a) * far)
+				if i % 2 == 0 then -- every other one goes to the tear as it opens, and rides round it until it shuts
+					local b = crystal.a + t * 0.7
+					local rim = 1.16 - 0.9 * smooth((since - CLOSE) / SHUT)
+					spot = spot:Lerp(door * Vector3.new(cos(b) * across * rim, sin(b) * tall * rim, -0.02 * studs * (1 + sin(b * 2))), smooth((t - TEAR - 0.1 * i / 2) / 1.1))
+				end
+				crystal.part.Transparency = if rising <= 0 then 1 else 0.05 + 0.95 * smooth((since - (if i % 2 == 0 then CLOSE + 0.3 else 1.5)) / (if i % 2 == 0 then 0.6 else 1.3))
+				crystal.part.CFrame = CFrame.new(ground + spot) * CFrame.Angles(0.3 * sin(t + crystal.a), t * 0.9 + crystal.a, 0.2)
 			end
 
 			if since < 0 then

@@ -16,6 +16,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/SwimClient/EggWater.luau` | `...SwimClient.EggWater` (sand and bubbles, cosmetic only) | ModuleScript |
 | `src/StarterPlayerScripts/ReefAmbience.luau` | `StarterPlayer.StarterPlayerScripts.ReefAmbience` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/ReefDetail.luau` | `StarterPlayer.StarterPlayerScripts.ReefDetail` (cosmetic only) | LocalScript |
+| `src/StarterPlayerScripts/ReefEvents.luau` | `StarterPlayer.StarterPlayerScripts.ReefEvents` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/BaseMarker.luau` | `StarterPlayer.StarterPlayerScripts.BaseMarker` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/GuardianVisual.client.luau` | `StarterPlayer.StarterPlayerScripts.GuardianVisual` (cosmetic only) | LocalScript |
 | `src/StarterPlayerScripts/EggClient/init.client.luau` | `StarterPlayer.StarterPlayerScripts.EggClient` | LocalScript |
@@ -104,6 +105,7 @@ Files do not auto-sync. Copy each file into the script at the listed Studio path
 | `src/StarterPlayerScripts/Collection/HatchRift.luau` | `...Collection.HatchRift` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/RiftFlight.luau` | `...Collection.RiftFlight` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchVeil.luau` | `...Collection.HatchVeil` | ModuleScript |
+| `src/StarterPlayerScripts/Collection/HatchTitle.luau` | `...Collection.HatchTitle` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/VeilFlight.luau` | `...Collection.VeilFlight` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/FilmSet.luau` | `...Collection.FilmSet` | ModuleScript |
 | `src/StarterPlayerScripts/Collection/HatchDirector.luau` | `...Collection.HatchDirector` | ModuleScript |
@@ -425,3 +427,27 @@ The stage and showcase scripts below were retired by Task 11F. The import steps 
 3. On a Play server run `CheckExoticStorage()` from `SeaEggTools`: PASS, and it removes its own key.
 
 - Rollback: place version 157. Saved as version 162. Older code ignores and keeps `inventory.hotbar`.
+
+## Official reef art (Task 12B.2 to 12E)
+
+Asset ids and rebuild steps: `Docs/ArtDirection/Reef-Asset-Manifest.md`.
+
+| Local file | Studio path | Type |
+|---|---|---|
+| `tools/ReefArtShape.luau` | `ServerStorage.ReefTools.ReefArtShape` | ModuleScript, made by `tools/art` |
+| `tools/BuildReefArt.luau` | `ServerStorage.ReefTools.BuildReefArt` | ModuleScript, run by hand in Edit |
+| `tools/BuildHeartbloom.luau`, `HeartbloomShape.luau` | `ServerStorage.ReefTools.*` | ModuleScripts. Helpers, and the older temporary kit |
+
+- `Workspace.SeaEggHeartbloom`: the built reef, 1,414 parts, of which 644 are invisible collision boxes.
+- `ServerStorage.SeaEggReefArt`: the 47 templates. `Models/ReefArt/SeaEggReefArt.glb` is the exact file uploaded.
+- `ServerStorage.SeaEggReefKit`: the temporary kit, no longer placed.
+- `ServerStorage.SeaEggOldReef`: scenery taken out of the way. Each piece has a `From` attribute with its old parent.
+- `ServerStorage.ReefTerrainBefore12D`: the terrain before this task.
+
+Changed only in Studio:
+
+- **Water:** `Surface` and `FarWater1` to `4` are Neon without shadow, (44,128,146) and (20,116,146). `ReefLifeConfig` drives them in play.
+- **SunShafts:** 12 beams, colour (255,240,200), brightness 1.7, LightEmission 1, LightInfluence 0.
+- **Lighting:** Brightness 2.3, Ambient (154,152,164), OutdoorAmbient (172,170,182), ColorShift_Top (60,40,10). Atmosphere (78,218,252), decay (32,146,220), density 0.34, haze 1.6. SeaEggTint saturation 0.12, contrast 0.03, tint (255,252,246).
+- **Colours:** OuterSeabed (36,150,196), SandFloor (255,206,138), terrain Sand (236,196,136). Shell gate pinks are stronger.
+- **Terrain:** hills trimmed behind the new cliffs.

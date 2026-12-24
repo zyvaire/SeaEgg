@@ -1,0 +1,478 @@
+{
+  "Arch1": {
+    "dimensions": [
+      11.5698,
+      4.1362,
+      8.8298
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Arch1_Stone": 2652,
+      "Arch1_Garden": 17492,
+      "Arch1_Fronds": 1188
+    }
+  },
+  "Arch2": {
+    "dimensions": [
+      13.575,
+      4.145,
+      7.7219
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Arch2_Stone": 2652,
+      "Arch2_Garden": 17492,
+      "Arch2_Fronds": 1188
+    }
+  },
+  "Arch3": {
+    "dimensions": [
+      9.7449,
+      4.1894,
+      9.7931
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Arch3_Stone": 2652,
+      "Arch3_Garden": 17492,
+      "Arch3_Fronds": 1344
+    }
+  },
+  "Cliff1": {
+    "dimensions": [
+      4.3617,
+      3.493,
+      3.4872
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff1_Reef": 3058
+    }
+  },
+  "Cliff2": {
+    "dimensions": [
+      4.2559,
+      3.5873,
+      4.3043
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff2_Reef": 3058
+    }
+  },
+  "Cliff3": {
+    "dimensions": [
+      4.7055,
+      3.4569,
+      3.1155
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff3_Reef": 3318
+    }
+  },
+  "Cliff4": {
+    "dimensions": [
+      4.5628,
+      3.6146,
+      4.1772
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff4_Reef": 3058
+    }
+  },
+  "Cliff5": {
+    "dimensions": [
+      4.477,
+      3.5291,
+      3.1916
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff5_Reef": 3318
+    }
+  },
+  "Cliff6": {
+    "dimensions": [
+      4.0072,
+      3.1927,
+      4.6198
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff6_Reef": 2274
+    }
+  },
+  "Cliff7": {
+    "dimensions": [
+      4.0772,
+      4.3607,
+      3.0143
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff7_Reef": 3058
+    }
+  },
+  "Cliff8": {
+    "dimensions": [
+      3.6026,
+      2.9696,
+      4.516
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Cliff8_Reef": 3064
+    }
+  },
+  "Sand1": {
+    "dimensions": [
+      4.3579,
+      3.2795,
+      2.2972
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand1_Shelf": 2854
+    }
+  },
+  "Sand2": {
+    "dimensions": [
+      4.2102,
+      3.3272,
+      2.6343
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand2_Shelf": 2854
+    }
+  },
+  "Sand3": {
+    "dimensions": [
+      4.7468,
+      3.0887,
+      1.9855
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand3_Shelf": 3098
+    }
+  },
+  "Sand4": {
+    "dimensions": [
+      4.5343,
+      2.6865,
+      2.5772
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand4_Shelf": 2854
+    }
+  },
+  "Sand5": {
+    "dimensions": [
+      4.5748,
+      3.2935,
+      1.6016
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand5_Shelf": 3098
+    }
+  },
+  "Sand6": {
+    "dimensions": [
+      3.8383,
+      2.5386,
+      2.3398
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Sand6_Shelf": 2070
+    }
+  },
+  "Rock01": {
+    "dimensions": [
+      1.6007,
+      1.3492,
+      1.1234
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock01_Blue": 52
+    }
+  },
+  "Rock02": {
+    "dimensions": [
+      1.1739,
+      0.7834,
+      1.0584
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock02_Blue": 44
+    }
+  },
+  "Rock03": {
+    "dimensions": [
+      1.3239,
+      1.217,
+      1.1234
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock03_Blue": 60
+    }
+  },
+  "Rock04": {
+    "dimensions": [
+      1.8692,
+      1.4565,
+      1.1178
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock04_Blue": 36
+    }
+  },
+  "Rock05": {
+    "dimensions": [
+      1.6739,
+      1.1943,
+      0.7025
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock05_Blue": 52
+    }
+  },
+  "Rock06": {
+    "dimensions": [
+      1.165,
+      0.907,
+      0.6952
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock06_Blue": 44
+    }
+  },
+  "Rock07": {
+    "dimensions": [
+      1.456,
+      1.0979,
+      0.7026
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock07_Blue": 60
+    }
+  },
+  "Rock08": {
+    "dimensions": [
+      1.6724,
+      1.5139,
+      0.6997
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock08_Blue": 36
+    }
+  },
+  "Rock09": {
+    "dimensions": [
+      1.6564,
+      1.4435,
+      0.4575
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock09_Blue": 52
+    }
+  },
+  "Rock10": {
+    "dimensions": [
+      1.1731,
+      1.1097,
+      0.4517
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock10_Blue": 44
+    }
+  },
+  "Rock11": {
+    "dimensions": [
+      1.3481,
+      1.1182,
+      0.456
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock11_Blue": 60
+    }
+  },
+  "Rock12": {
+    "dimensions": [
+      1.8085,
+      1.1472,
+      0.4493
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Rock12_Blue": 36
+    }
+  },
+  "Island1": {
+    "dimensions": [
+      5.1666,
+      2.81,
+      4.2666
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Island1_Reef": 5506,
+      "Island1_Fronds": 1712
+    }
+  },
+  "Island2": {
+    "dimensions": [
+      5.2042,
+      2.7509,
+      4.1349
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Island2_Reef": 3998,
+      "Island2_Fronds": 1580
+    }
+  },
+  "Island3": {
+    "dimensions": [
+      5.1574,
+      2.4166,
+      5.5292
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Island3_Reef": 3274,
+      "Island3_Fronds": 1396
+    }
+  },
+  "Vine1": {
+    "dimensions": [
+      0.6118,
+      0.228,
+      2.254
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Vine1_Fronds": 448
+    }
+  },
+  "Vine2": {
+    "dimensions": [
+      0.3068,
+      0.2542,
+      2.854
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Vine2_Fronds": 184
+    }
+  },
+  "Vine3": {
+    "dimensions": [
+      0.7628,
+      0.2324,
+      2.6
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Vine3_Fronds": 528
+    }
+  },
+  "Vine4": {
+    "dimensions": [
+      0.4586,
+      0.2575,
+      2.354
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Vine4_Fronds": 368
+    }
+  },
+  "Vine5": {
+    "dimensions": [
+      0.8955,
+      0.2611,
+      3.654
+    ],
+    "pivot": "top",
+    "triangles": {
+      "Vine5_Fronds": 712
+    }
+  },
+  "Ember1": {
+    "dimensions": [
+      4.9592,
+      3.9413,
+      2.8633
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Ember1_Stone": 944,
+      "Ember1_Lava": 504
+    }
+  },
+  "Ember2": {
+    "dimensions": [
+      4.9527,
+      3.9962,
+      2.01
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Ember2_Stone": 944,
+      "Ember2_Lava": 504
+    }
+  },
+  "Ember3": {
+    "dimensions": [
+      4.9851,
+      4.0249,
+      3.4524
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Ember3_Stone": 944,
+      "Ember3_Lava": 504
+    }
+  },
+  "Ember4": {
+    "dimensions": [
+      5.0725,
+      3.9518,
+      2.5418
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Ember4_Stone": 944,
+      "Ember4_Lava": 504
+    }
+  },
+  "Ember5": {
+    "dimensions": [
+      4.9999,
+      3.9835,
+      3.0029
+    ],
+    "pivot": "ground",
+    "triangles": {
+      "Ember5_Stone": 944,
+      "Ember5_Lava": 504
+    }
+  }
+}

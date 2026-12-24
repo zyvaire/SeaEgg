@@ -312,6 +312,10 @@ function EggService.start(sanctuary: Instance, remotes: Instance): RemoteEvent
 	end)
 
 	local solids: { Instance } = { sanctuary }
+	local cliffs = workspace:FindFirstChild("SeaEggHeartbloom") -- the rock guardians have to swim round
+	if cliffs then
+		table.insert(solids, cliffs)
+	end
 	local anchors = CollectionService:GetTagged("SeaEggGuardian")
 	for _, anchor in anchors do
 		local region = anchor:FindFirstAncestorWhichIsA("Model")

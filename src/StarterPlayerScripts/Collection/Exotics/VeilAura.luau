@@ -13,7 +13,7 @@ type Crystal = { part: BasePart, turn: number, pace: number, wide: number, long:
 type Spray = { emitter: ParticleEmitter, rate: number, level: number }
 export type Aura = {
 	scale: number, look: Config.Look, lines: { Line }, crystals: { Crystal }, parts: { BasePart }, frames: { CFrame },
-	sprays: { Spray }, trail: Trail, lamp: PointLight, skins: { SurfaceAppearance }, glow: { number }, shine: number,
+	sprays: { Spray }, trail: Trail, wings: { Trail }, lamp: PointLight, skins: { SurfaceAppearance }, glow: { number }, shine: number,
 	ring: BasePart, pen: HatchLines.Painter, ringAt: CFrame?, ringed: number,
 	level: number, still: boolean, checked: number,
 }
@@ -114,6 +114,25 @@ function Aura.new(socket: Socket, scale: number, look: Config.Look, skins: { Sur
 		dust.Size = swell(0.3 * grain, 0.14 * grain)
 	end
 
+	-- The tips of its wings draw a short thin line in the water.
+	local wings: { Trail } = {}
+	for side = -1, 1, 2 do
+		local bone = if side < 0 then "L2" else "R2"
+		local streak = Instance.new("Trail")
+		streak.Name = "WingTrail"
+		streak.Attachment0, streak.Attachment1 = socket(bone, Vector3.new(side * 9.05, 2.5, -0.1)), socket(bone, Vector3.new(side * 8.75, 2.3, 0.15))
+		streak.FaceCamera = true
+		streak.LightInfluence, streak.LightEmission = 0, 0.6
+		streak.Color = ColorSequence.new(look.second, look.main)
+		streak.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 1) })
+		streak.WidthScale = NumberSequence.new(0.7, 0)
+		streak.MinLength = 0.12 * scale
+		streak.Lifetime = Config.WingTrail
+		streak.Enabled = false
+		streak.Parent = streak.Attachment0
+		table.insert(wings, streak)
+	end
+
 	local tail = socket("Spine5", Vector3.new(0, -0.23, 7.3))
 	local sparks = spray("TailStars", Config.Pictures.Star, tail, 7, 2, ColorSequence.new(look.bright, look.second))
 	sparks.Lifetime = NumberRange.new(0.6, 1.3)
@@ -139,7 +158,7 @@ function Aura.new(socket: Socket, scale: number, look: Config.Look, skins: { Sur
 		part.Name = "VeilCrystal"
 		part.TextureID = ""
 		part.Material = Enum.Material.Neon
-		part.Color = if i % 3 == 0 then look.bright elseif i % 2 == 0 then look.second else look.main
+		part.Color = if i % 3 == 0 then look.second else look.main:Lerp(Color3.new(), if i % 2 == 0 then 0.45 else 0.25) -- deep, so that it stays a colour and not a white spot
 		part.Size = source.Size * Vector3.new(0.12, 0.3, 0.12) * scale * (0.8 + 0.5 * (i * 0.618 % 1))
 		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 		part.Transparency = 1
@@ -158,7 +177,7 @@ function Aura.new(socket: Socket, scale: number, look: Config.Look, skins: { Sur
 	end
 	return {
 		scale = scale, look = look, lines = lines, crystals = crystals, parts = parts, frames = table.create(#parts, CFrame.identity),
-		sprays = sprays, trail = trail, lamp = lamp, skins = skins, glow = glow, shine = -1,
+		sprays = sprays, trail = trail, wings = wings, lamp = lamp, skins = skins, glow = glow, shine = -1,
 		ring = ring, pen = HatchLines.new(ring), ringAt = nil, ringed = 0, level = 0, still = true, checked = -1,
 	}
 end
@@ -173,6 +192,9 @@ local function refresh(aura: Aura)
 	aura.trail.Enabled = moving and aura.level >= 1
 	if not aura.trail.Enabled then
 		aura.trail:Clear()
+	end
+	for _, streak in aura.wings do
+		streak.Enabled = moving and aura.level >= 2
 	end
 	aura.lamp.Enabled = aura.level >= 3
 	for i, crystal in aura.crystals do

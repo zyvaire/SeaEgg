@@ -1,8 +1,107 @@
 # Sea Egg | Handoff
 
-Current task: 12F, environment quality correction with the Habitats 03 art. Awaiting owner and ChatGPT review. Art direction is not finished.
+Current task: 12G, ocean and atmosphere overhaul. Awaiting owner and ChatGPT review. Art direction is not finished.
 
 Available: 16 concept sheets, art direction, four static GLB prototypes, editable Blender scene. Art/15 and Art/16 supersede older plot layouts.
+
+## 12G | Ocean and atmosphere overhaul · 2026-12-23
+
+Branch `task/12g-ocean-overhaul`. Pull request base: `task/12f-environment-quality`. Started from **version 231**, which is also the **rollback point**. Place saved as **version 241**. Not published, not merged. The art direction is **not** declared finished, and the reference pictures are **not** fully matched.
+
+### Files changed
+
+| Path | Change |
+|---|---|
+| `ReefLifeConfig` | Darker, bluer water for home, reef and deep end; own mood for each guardian; more bubble rocks; a quiet sound bed at Heartbloom |
+| `ReefSunlight` | Rewritten: 19 to 20 places, each with one broad and 2 to 3 narrow shafts, one common slant |
+| `ReefAmbience` | Rippling surface, softer and patchy sand light that fades under rock and in the deep, a top quality level |
+| `ReefLife` | Slow change in sunlight, falling petals, rare plankton, glow of the heart, far water |
+| `ReefDetail` | The top quality level |
+| `tools/BuildHabitats` | Light, sand and surface values; the far walls of water lean outward |
+| `tools/BuildReefArt` | Larger Heartbloom with its own light and smaller trees round it, stepped cliffs, giant far bluffs, more Ember, Moon and Puffer pieces, coral at the lane corners |
+| `tools/ReefTerrain09B` | Midnight blue ground round the Moon Manta |
+
+No server script, saved data, price, chance, speed or creature changed. Nothing was uploaded.
+
+### Light settings
+
+| | Home | Reef | Deep end | Ember | Puffer | Moon |
+|---|---|---|---|---|---|---|
+| Sun brightness | 2.45 | 2.5 | 2.4 | 2.25 | 2.6 | 1.65 |
+| Air colour | 22,113,167 | 26,123,177 | 20,92,158 | 24,66,128 | 18,104,142 | 24,54,138 |
+| Air decay | 7,53,119 | 9,65,134 | 7,39,105 | 16,20,72 | 6,50,104 | 14,14,78 |
+| Air density | 0.335 | 0.35 | 0.38 | 0.36 | 0.34 | 0.39 |
+| Ambient | 83,96,132 | 84,97,135 | 79,93,135 | 92,76,104 | 92,96,118 | 64,68,130 |
+| Outdoor ambient | 111,122,153 | 111,120,155 | 103,116,153 | 118,98,122 | 120,118,132 | 80,86,148 |
+| Tint | 244,249,255 | 245,250,255 | 232,243,255 | 255,243,232 | 255,249,234 | 238,238,255 |
+
+Everywhere: exposure -0.08, shadow softness 0.24, haze 1.65, glare 0.12, contrast 0.11, saturation 0.055, colour brightness -0.015, bloom 0.18 / 24 / 1.15. The sun also drifts by up to 5% very slowly.
+
+### Observed results
+
+All in Studio, with Mock storage unless stated.
+
+| Check | Result |
+|---|---|
+| Brightness against version 231, 23 fixed views | 17.5% darker on average. The usual home camera 18%, the reef route 13 to 16%, King Puffer 11%, Moon Manta 18%, looking up 23 to 27%. The plot view in that average was a wrong frame, so read it as about 17% |
+| Light comparison, same camera | B 10%, C 15% and D 22% darker (18% and 25% were asked for). The final setting lies between B and C: 12% in that view |
+| Titanic Veilwing egg home from Ember, Puffer, Moon | 12.8, 12.4 and 16.0 s, always stored. The Ember swim ended 30 studs further than in 12F; to the 12F end point an ordinary egg took 11.4 s |
+| Staying at the nest: Ember, Puffer, Moon | Egg lost after 2.7, 2.0 and 1.5 s (12F: 2.7, 2.0, 1.6) |
+| Two clients | One gets the egg; the other cannot hatch or pick up what is not theirs; both hatch at once, worst frames 20 and 21 ms; leaving mid-hatch leaves nothing behind. The test clients logged 2 and 4 error lines that were not read |
+| Hatches: Large twice, then Titanic | Worst frames 20.5, 20.6 and 20.4 ms. The very first one after a graphics change showed a single 55 ms frame |
+| Place, pick up, collect Shells | Works |
+| `TestPlayerData` / `TestReefLayouts` / `CheckReefRoutes` | 51 of 51 / PASS / PASS |
+| `CheckExoticStorage` | **Real development store**, own test key, removed after: PASS |
+| Touch buttons, stealing and swimming home | Work on the iPhone 7 emulator |
+| Script copies | Every live script matches this branch |
+
+Desktop, 1920 x 1080, quality 10, same views, both measured this session. CPU / GPU ms, draw calls, triangles:
+
+| View | Version 231 | New |
+|---|---|---|
+| Home, player camera | 6.48 / 1.69, 578, 590k | 6.90 / 1.73, 521, 566k |
+| Home with Veilwing | 6.39 / 1.52, 487, 549k | 6.68 / 1.84, 433, 524k |
+| Lane | 5.86 / 1.50, 474, 527k | 6.42 / 1.65, 427, 555k |
+| Swim out | 5.46 / 1.70, 528, 473k | 5.99 / 1.89, 488, 488k |
+| Swim home | 5.99 / 2.28, 470, 655k | 6.32 / 2.48, 463, **732k** |
+| Ember Lion | 5.58 / 1.98, 460, 383k | 5.79 / 2.28, 457, 400k |
+| Moon Manta | 5.59 / 1.71, 347, 194k | 5.96 / 1.64, 326, 189k |
+| King Puffer | 5.59 / 1.85, 385, 392k | 5.05 / 2.50, 389, 410k |
+| Whole reef from above | 5.64 / 1.72, 433, 540k | 5.26 / 2.57, 368, 565k |
+| Heartbloom | 5.25 / 1.30, 380, 307k | 4.91 / 2.56, 342, 385k |
+| Memory | 3,480 MB | 3,759 MB |
+
+Every view kept 60 frames a second; the slowest 1% of frames stayed under 20 ms. **Swimming home draws more than the 660,000 triangles our standard allows**, by about 70,000 on Medium and 170,000 on Ultra. **Memory did not come down.** Meshes, textures and terrain together take about 165 MB of it; most of the rest is Studio itself, and it grows with each play session, so the two totals were not taken under equal conditions. How much this task added was not separated out. GPU readings moved between 1.7 and 4.4 ms for the same picture during the session, probably because of other programs on this PC.
+
+The four levels, CPU / GPU ms and triangles:
+
+| View | Low (1) | Medium (10) | High (14) | Ultra (21) | iPhone 7 emulator, low | Galaxy A16 emulator, lowest |
+|---|---|---|---|---|---|---|
+| Home | 5.81 / 1.00, 361k | 6.90 / 1.73, 566k | 6.77 / 3.30, 615k | 7.31 / 5.43, 781k | 5.98 / 0.88 | 5.75 / 0.82 |
+| Swim out | 4.91 / 0.99, 445k | 5.99 / 1.89, 488k | 7.14 / 4.00, 526k | 6.83 / 5.82, 596k | 4.68 / 0.69 | 4.80 / 0.56 |
+| Swim home | 5.22 / 1.22, 547k | 6.32 / 2.48, 732k | 7.27 / 4.30, 743k | 7.43 / 5.68, 828k | 5.34 / 0.94 | 5.22 / 0.81 |
+| Moon Manta | 4.56 / 1.15, 184k | 5.96 / 1.64, 189k | 6.53 / 3.29, 193k | 5.94 / 3.86, 207k | 4.66 / 0.70 | 4.65 / 0.59 |
+
+The numbers in brackets are Studio's own quality steps, 1 to 21. Step 10 is what earlier tasks called "quality 10"; in the game's own setting that is level 5, so all earlier desktop numbers were for Medium. **An emulator uses this PC's processor and does not show how a real phone will run.**
+
+### Differences from the reference pictures that remain
+
+- The cliffs are still strong blue with white tops. The reference has slate, terracotta and purple. A plain colour setting does not tint them, but a new palette picture does (tested after version 241). The request is in `Docs/ArtDirection/Cliff-Request.md`.
+- The home cliffs are lower and look more alike than in the reference, and the open sand still takes up much of the picture. It has to stay clear for creatures.
+- Heartbloom is about a third of the picture height by calculation from the Veilwing camera. The crown is flat and blocky where the reference is round and full, with thinner roots.
+- Ember has less tall coral close to the camera than the reference. The old rocks round the nest remain.
+- Trainer tubes, upgrade pads, signs and lantern posts are still the older models.
+- On Low the heart of the tree is dull gold, because Roblox leaves out its light. On the lowest step the far cliffs past 500 studs are missing; plain dark water stands there instead.
+- A hanging island blocks part of the view from above, and one tree crown fills a corner of the sun shaft picture.
+- Small pieces under about 6 studs have no shadow of their own.
+
+### Not tested
+
+Physical phones. Listening to sound: the new Heartbloom sound bed and every other sound need a person to listen. Leaving and rejoining on this build.
+
+**Decision, 2026-12-23:** the owner chose the recoloured cliffs as the next art job.
+
+**Next task:** the artist makes the three cliff palettes in `Docs/ArtDirection/Cliff-Request.md`.
 
 ## 12F | Environment quality correction · 2026-12-23
 
@@ -81,7 +180,7 @@ Physical phones, listening to sound, a player leaving and rejoining on this buil
 
 Captures: `Captures/12f-environment-quality/`: `boards` (13 three-way comparisons), `v219`, `after`, `low`, `phone`, and three unedited recordings in `video`.
 
-**Next task:** the owner and ChatGPT review the comparison boards and choose which missing pieces in `Reef-Asset-Manifest.md` the artist makes first.
+Its next task was the review of the comparison boards; 12G followed.
 
 ## 12B.2 to 12E | Official reef art, water, light and Veilwing corrections · 2026-12-23
 

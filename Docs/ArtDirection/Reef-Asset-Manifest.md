@@ -118,3 +118,17 @@ Import the new file, put the mesh in the same-named template in `SeaEggReefArt` 
 | Low coral hedge, about 12 studs long and 3 high, under 900 triangles | To frame open sand at the front of each reef, outside the usable area |
 | Very light skyline strip, under 600 triangles for 120 studs | Lowest graphics stops drawing the far bluffs |
 | Large ember fan and tube corals for the front of Ember's nest | The target has tall orange coral close to the camera |
+
+## Used in 12G, and what the artist would need to make
+
+No new assets. Copies in the world at version 241: Bluff1 22, Bluff2 16, Bluff3 20, Blossom 113, Bed1 43, Bed2 65, Caldera1 1, Caldera2 2, Crown1 4, Crown2 5, Moon1 4, Moon2 5, Moon3 4, Heartbloom 2.
+
+Wanted from Blender, most useful first:
+
+1. **Bluff1 to 3 in slate, terracotta and purple.** **Chosen by the owner as the next job.** Needs three new palette pictures and no new meshes: see `Cliff-Request.md`.
+2. **Heartbloom canopy.** Rounder, layered clumps in place of flat blocks, with a lighter top and magenta underside. Mesh to replace: `Canopy`.
+3. **Heartbloom braid.** More and thinner intertwined roots that spread over the rock. Mesh to replace: `Braid`.
+4. **Heartbloom heart** as its own mesh with a plain bright material, so that it still glows on low graphics.
+5. **A tall background cliff** made of fewer triangles, 60 to 100 studs high, for the skyline.
+6. **Tall Ember coral** for close to the camera, and dark nest rocks.
+7. Trainer tube, upgrade pad, sign and lantern post in the same style.

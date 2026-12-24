@@ -14,11 +14,11 @@ local X0, X1, Z0, Z1, Y0, Y1 = -288, 288, 512, 1008, 40, 176
 local M = Enum.Material
 local SLOTS = {
 	pale = { 23, M.Sand, rgb(236, 184, 126) }, gold = { 24, M.Sand, rgb(226, 160, 88) }, damp = { 25, M.Sand, rgb(218, 168, 114) },
-	emberSand = { 26, M.Sand, rgb(214, 132, 80) }, moonSand = { 27, M.Sand, rgb(88, 108, 156) },
+	emberSand = { 26, M.Sand, rgb(214, 132, 80) }, moonSand = { 27, M.Sand, rgb(52, 66, 118) },
 	rockA = { 28, M.Limestone, rgb(96, 118, 136) }, rockB = { 29, M.Slate, rgb(70, 94, 122) },
 	kingA = { 30, M.Limestone, rgb(182, 144, 94) }, kingB = { 31, M.Slate, rgb(152, 118, 92) },
 	emberA = { 32, M.Slate, rgb(110, 62, 66) }, emberB = { 33, M.Basalt, rgb(66, 42, 58) },
-	moonA = { 34, M.Slate, rgb(70, 76, 142) }, moonB = { 35, M.Limestone, rgb(92, 114, 168) },
+	moonA = { 34, M.Slate, rgb(48, 52, 112) }, moonB = { 35, M.Limestone, rgb(62, 78, 134) },
 	deepA = { 36, M.Slate, rgb(44, 82, 112) }, deepB = { 37, M.Limestone, rgb(62, 104, 130) },
 	grass = { 38, M.Grass, rgb(64, 140, 92) }, moonGrass = { 39, M.Grass, rgb(48, 128, 150) }, emberGrass = { 40, M.Grass, rgb(178, 84, 58) },
 	stone = { 41, M.Limestone, rgb(178, 152, 112) },
